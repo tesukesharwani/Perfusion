@@ -22,12 +22,13 @@ import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect, useRef, useState } from "react";
 import { AppState, Platform, Pressable, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { BrandedLoading } from "@/components/BrandedLoading";
 import { IncomingCallOverlay } from "@/components/IncomingCallOverlay";
+import { InAppCallContainer } from "@/components/InAppCallContainer";
 import { AppAlertHost } from "@/components/AppAlert";
 import { PersistentCallScreen } from "@/app/call/[bookingId]";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
@@ -54,7 +55,6 @@ const queryClient = new QueryClient({
 
 function ActiveCallHost() {
   const { activeCall, callMinimized, setCallMinimized } = useCall();
-  const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const isInPiPMode = useIsInPiPMode();
   const [appState, setAppState] = useState(AppState.currentState);
@@ -85,16 +85,7 @@ function ActiveCallHost() {
   if (!activeCall) return null;
   const mini = callMinimized && !isInPiPMode;
   return (
-    <View
-      pointerEvents="box-none"
-      style={[
-        StyleSheet.absoluteFillObject,
-        mini
-          ? { top: insets.top + 62, right: 12, bottom: undefined, left: undefined, width: 156, height: 220 }
-          : null,
-        { zIndex: 20 },
-      ]}
-    >
+    <InAppCallContainer minimized={mini}>
       <View style={{
         flex: 1,
         overflow: "hidden",
@@ -120,7 +111,7 @@ function ActiveCallHost() {
           />
         )}
       </View>
-    </View>
+    </InAppCallContainer>
   );
 }
 
