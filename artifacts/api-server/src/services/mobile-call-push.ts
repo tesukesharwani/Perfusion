@@ -238,3 +238,85 @@ export async function notifyMobileCallEnded(
     }
   }
 }
+
+/** A normal notification, never an incoming-call/Telecom event. */
+export async function notifyMobileMissedCall(
+  userId: string,
+  call: Pick<IncomingCallPush, "bookingId" | "sessionGeneration" | "callerId" | "callerName" | "callerRole" | "callType" | "serviceName" | "recipientInstallationId">,
+): Promise<void> {
+  if (userId === call.callerId) return;
+  const lookup = buildIncomingCallTokenLookup(userId, call.callerRole, call.recipientInstallationId);
+  if (!lookup) return;
+  const pool = getPool();
+  const { rows } = await pool.query<TokenRow>(lookup.query, lookup.values);
+  const data = {
+    type: "missed_call",
+    bookingId: call.bookingId,
+    sessionGeneration: call.sessionGeneration,
+    callerId: call.callerId,
+    callerName: call.callerName,
+    callerRole: call.callerRole,
+    callType: call.callType,
+    serviceName: call.serviceName,
+    recipientUserId: userId,
+    installationId: call.recipientInstallationId || undefined,
+  };
+  const title = "Missed consultation call";
+  const body = `You missed a ${call.callType === "voice" ? "voice" : "video"} call from ${call.callerName}.`;
+  const expoRows = rows.filter(row => row.token_type === "EXPO" && Expo.isExpoPushToken(row.token));
+  const deliveredDevices = new Set<string>();
+  const expo = new Expo();
+  const messages: ExpoPushMessage[] = expoRows.map(row => ({
+    to: row.token, title, body, sound: "default", priority: "high", data,
+  }));
+  for (const chunk of expo.chunkPushNotifications(messages)) {
+    try {
+      const tickets = await expo.sendPushNotificationsAsync(chunk);
+      for (let i = 0; i < tickets.length; i++) {
+        const ticket = tickets[i];
+        const row = expoRows.find(candidate => candidate.token === chunk[i].to);
+        if (ticket.status === "ok") {
+          if (row?.device_id) deliveredDevices.add(row.device_id);
+        } else {
+          logger.warn({ error: ticket.details?.error }, "[MobilePush] Missed-call delivery failed");
+          if (ticket.details?.error === "DeviceNotRegistered") {
+            await pool.query("DELETE FROM mobile_push_tokens WHERE token = $1", [chunk[i].to]);
+          }
+        }
+      }
+    } catch (error) {
+      logger.error({ err: error }, "[MobilePush] Missed-call Expo delivery failed");
+    }
+  }
+
+  // FCM-only installations still receive an ordinary notification. Prefer Expo
+  // per device so registering both token types doesn't show two missed calls.
+  const nativeRows = rows.filter(row =>
+    row.platform === "android" && row.token_type === "FCM" &&
+    (row.device_id ? !deliveredDevices.has(row.device_id) : expoRows.length === 0));
+  const firebase = nativeRows.length ? getFirebaseMessaging() : null;
+  if (!firebase) return;
+  for (let offset = 0; offset < nativeRows.length; offset += 500) {
+    const batch = nativeRows.slice(offset, offset + 500);
+    try {
+      const result = await firebase.sendEachForMulticast({
+        tokens: batch.map(row => row.token),
+        notification: { title, body },
+        // expo-notifications unwraps the JSON "body" into content.data on taps.
+        data: { type: "missed_call", bookingId: call.bookingId, sessionGeneration: call.sessionGeneration, body: JSON.stringify(data) },
+        android: { priority: "high", ttl: 86_400_000, notification: { tag: `missed-call-${call.sessionGeneration}` } },
+      });
+      for (let i = 0; i < result.responses.length; i++) {
+        const response = result.responses[i];
+        if (response.success) continue;
+        const code = response.error?.code;
+        logger.warn({ code }, "[MobilePush] Missed-call FCM delivery failed");
+        if (code === "messaging/registration-token-not-registered" || code === "messaging/invalid-registration-token") {
+          await pool.query("DELETE FROM mobile_push_tokens WHERE token = $1", [batch[i].token]);
+        }
+      }
+    } catch (error) {
+      logger.error({ err: error }, "[MobilePush] Missed-call FCM delivery failed");
+    }
+  }
+}

@@ -51,7 +51,11 @@ import type {
   GetConsultantBookableSlotsParams,
   GetProviderRegistrationDocumentSignedUrl200,
   HealthStatus,
+  ListMissedCallsParams,
+  MarkMissedCallRead200,
+  MarkMissedCallReadInput,
   MessageResponse,
+  MissedCallsResponse,
   PasswordResetPassword,
   PasswordResetRequest,
   PasswordResetSessionUser,
@@ -1949,6 +1953,162 @@ export function useGetCallStatus<TData = Awaited<ReturnType<typeof getCallStatus
 
 
 
+
+export const getListMissedCallsUrl = (params?: ListMissedCallsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/call/missed?${stringifiedParams}` : `/api/call/missed`
+}
+
+/**
+ * @summary List missed calls for the signed-in recipient
+ */
+export const listMissedCalls = async (params?: ListMissedCallsParams, options?: RequestInit): Promise<MissedCallsResponse> => {
+
+  return customFetch<MissedCallsResponse>(getListMissedCallsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMissedCallsQueryKey = (params?: ListMissedCallsParams,) => {
+    return [
+    `/api/call/missed`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListMissedCallsQueryOptions = <TData = Awaited<ReturnType<typeof listMissedCalls>>, TError = ErrorType<void>>(params?: ListMissedCallsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMissedCalls>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMissedCallsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMissedCalls>>> = ({ signal }) => listMissedCalls(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMissedCalls>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMissedCallsQueryResult = NonNullable<Awaited<ReturnType<typeof listMissedCalls>>>
+export type ListMissedCallsQueryError = ErrorType<void>
+
+
+/**
+ * @summary List missed calls for the signed-in recipient
+ */
+
+export function useListMissedCalls<TData = Awaited<ReturnType<typeof listMissedCalls>>, TError = ErrorType<void>>(
+ params?: ListMissedCallsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMissedCalls>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMissedCallsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getMarkMissedCallReadUrl = (id: string,) => {
+
+
+
+
+  return `/api/call/missed/${id}/read`
+}
+
+/**
+ * @summary Mark one recipient-owned missed call as read
+ */
+export const markMissedCallRead = async (id: string,
+    markMissedCallReadInput?: MarkMissedCallReadInput, options?: RequestInit): Promise<MarkMissedCallRead200> => {
+
+  return customFetch<MarkMissedCallRead200>(getMarkMissedCallReadUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      markMissedCallReadInput,)
+  }
+);}
+
+
+
+
+export const getMarkMissedCallReadMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markMissedCallRead>>, TError,{id: string;data?: BodyType<MarkMissedCallReadInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markMissedCallRead>>, TError,{id: string;data?: BodyType<MarkMissedCallReadInput>}, TContext> => {
+
+const mutationKey = ['markMissedCallRead'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markMissedCallRead>>, {id: string;data?: BodyType<MarkMissedCallReadInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  markMissedCallRead(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkMissedCallReadMutationResult = NonNullable<Awaited<ReturnType<typeof markMissedCallRead>>>
+    export type MarkMissedCallReadMutationBody = BodyType<MarkMissedCallReadInput> | undefined
+    export type MarkMissedCallReadMutationError = ErrorType<void>
+
+    /**
+ * @summary Mark one recipient-owned missed call as read
+ */
+export const useMarkMissedCallRead = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markMissedCallRead>>, TError,{id: string;data?: BodyType<MarkMissedCallReadInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markMissedCallRead>>,
+        TError,
+        {id: string;data?: BodyType<MarkMissedCallReadInput>},
+        TContext
+      > => {
+      return useMutation(getMarkMissedCallReadMutationOptions(options));
+    }
 
 export const getGetStreamCallCredentialsUrl = (bookingId: string,) => {
 

@@ -14,3 +14,9 @@ Selected-installation identifiers are routing labels, not proof that an authenti
 **Why:** Everyone uses the same seeker account; a client with that account can submit an installation identifier belonging to another registered staff device. Preventing accidental account-wide ringing and preventing deliberate device impersonation are different guarantees.
 
 **How to apply:** Keep provider-to-seeker incoming events and push scoped to the booking's chosen installation while preserving provider-side call behavior. Do not claim physical-device identity verification without adding a separate enrollment proof and server-side binding.
+
+Unanswered-call alerts belong to the recipient, never to the caller of that outgoing call. Treat server-confirmed ringing expiry as missed; an explicit Decline or caller cancellation is not missed. Passive OS/browser notification dismissal must not act as Decline.
+
+**Why:** The missed-call feature was requested specifically for the person who did not answer, while preserving existing explicit call actions. Notification visibility and call acceptance are different states.
+
+**How to apply:** Retain the selected seeker installation's scope for missed-call history and delivery. Do not infer missed calls from terminal events broadcast to both participants, and do not alter ringing durations without a separate product decision.

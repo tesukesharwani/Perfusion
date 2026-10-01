@@ -30,6 +30,20 @@ if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
 
 export type PushPayload =
   | {
+      type: "missed_call";
+      bookingId: string;
+      sessionGeneration: string;
+      callerId: string;
+      callerName: string;
+      callerRole: "seeker" | "provider";
+      callType: string;
+      serviceName: string;
+      recipientUserId?: string;
+      installationId?: string;
+      title: string;
+      body: string;
+    }
+  | {
       type: "callback_device_reminder";
       bookingId: string;
       title: string;

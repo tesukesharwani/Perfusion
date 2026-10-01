@@ -573,6 +573,54 @@ export const GetCallStatusResponse = zod.object({
 
 
 /**
+ * @summary List missed calls for the signed-in recipient
+ */
+export const ListMissedCallsQueryParams = zod.object({
+  "installationId": zod.coerce.string().optional()
+})
+
+export const listMissedCallsResponseUnreadCountMin = 0;
+
+
+
+export const ListMissedCallsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "sessionGeneration": zod.string(),
+  "bookingId": zod.string(),
+  "callerId": zod.string(),
+  "callerName": zod.string(),
+  "callerRole": zod.enum(['seeker', 'provider']),
+  "callType": zod.enum(['voice', 'video']),
+  "serviceName": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "readAt": zod.coerce.date().nullable()
+})),
+  "unreadCount": zod.number().min(listMissedCallsResponseUnreadCountMin)
+})
+
+
+/**
+ * @summary Mark one recipient-owned missed call as read
+ */
+export const MarkMissedCallReadParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const markMissedCallReadBodyInstallationIdMax = 120;
+
+
+
+export const MarkMissedCallReadBody = zod.object({
+  "installationId": zod.string().min(1).max(markMissedCallReadBodyInstallationIdMax).optional()
+})
+
+export const MarkMissedCallReadResponse = zod.object({
+  "success": zod.boolean()
+})
+
+
+/**
  * @summary Get short-lived Stream Video credentials for an accepted call
  */
 export const GetStreamCallCredentialsParams = zod.object({

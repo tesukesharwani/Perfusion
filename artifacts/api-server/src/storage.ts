@@ -1,6 +1,6 @@
 import { eq, and, desc, gte, lte, or, ne, inArray, notInArray } from "drizzle-orm";
 import { randomUUID } from "crypto";
-import { db } from "./db";
+import { db, getPool } from "./db";
 import {
   buildConsultationCaseFileSummaryValues,
   type ConsultationClinicalFields,
@@ -252,6 +252,44 @@ export interface IStorage {
   endExpiredAcceptedCallSession(bookingId: string, generation: string): Promise<DbCallSession | undefined>;
   deleteCallSession(bookingId: string, generation: string, statuses: string[], onlyIfExpired?: boolean): Promise<void>;
   getActiveCallSessionsForRecipient(recipientUserId: string, installationId?: string): Promise<DbCallSession[]>;
+  expireDueRingingCallSessions(limit?: number, bookingId?: string): Promise<DbCallSession[]>;
+  getMissedCallNotifications(recipientUserId: string, installationId?: string): Promise<MissedCallNotification[]>;
+  markMissedCallNotificationRead(recipientUserId: string, sessionGeneration: string, installationId?: string): Promise<boolean>;
+}
+
+export interface MissedCallNotification {
+  id: string;
+  sessionGeneration: string;
+  bookingId: string;
+  callerId: string;
+  callerName: string;
+  callerRole: "seeker" | "provider";
+  callType: string;
+  serviceName: string;
+  recipientUserId: string;
+  recipientInstallationId: string | null;
+  createdAt: Date;
+  readAt: Date | null;
+}
+
+function mapCallSessionRow(row: any): DbCallSession {
+  return {
+    bookingId: row.booking_id,
+    sessionGeneration: row.session_generation,
+    callerId: row.caller_id,
+    callerName: row.caller_name,
+    callerRole: row.caller_role,
+    recipientUserId: row.recipient_user_id,
+    recipientInstallationId: row.recipient_installation_id,
+    videoRoomUrl: row.video_room_url,
+    callType: row.call_type,
+    serviceName: row.service_name,
+    subtitle: row.subtitle,
+    status: row.status,
+    twilioCallSid: row.twilio_call_sid,
+    expiresAt: row.expires_at,
+    createdAt: row.created_at,
+  };
 }
 
 export class DatabaseStorage implements IStorage {
@@ -987,11 +1025,11 @@ export class DatabaseStorage implements IStorage {
     const [row] = await db.insert(callSessionsTable).values(data).onConflictDoUpdate({
       target: callSessionsTable.bookingId,
       set: data,
-      // Never replace an unexpired ringing/accepted session. A terminal or
-      // expired row can be reused atomically without a delete/insert window.
+      // Never replace a ringing row until expiry has atomically recorded its
+      // missed-call notification. Expired accepted or terminal rows are reusable.
       setWhere: or(
         notInArray(callSessionsTable.status, ["ringing", "accepted"]),
-        lte(callSessionsTable.expiresAt, now),
+        and(eq(callSessionsTable.status, "accepted"), lte(callSessionsTable.expiresAt, now)),
       ),
     }).returning();
     return row;
@@ -1019,13 +1057,99 @@ export class DatabaseStorage implements IStorage {
   }
 
   async expireRingingCallSession(bookingId: string, generation: string): Promise<DbCallSession | undefined> {
-    const [row] = await db.update(callSessionsTable).set({ status: "timeout" }).where(and(
-      eq(callSessionsTable.bookingId, bookingId),
-      eq(callSessionsTable.sessionGeneration, generation),
-      eq(callSessionsTable.status, "ringing"),
-      lte(callSessionsTable.expiresAt, new Date()),
-    )).returning();
-    return row;
+    const { rows } = await getPool().query<Record<string, any>>(
+      `WITH expired AS (
+         UPDATE call_sessions
+         SET status = 'timeout'
+         WHERE booking_id = $1 AND session_generation = $2
+           AND status = 'ringing' AND expires_at <= now()
+         RETURNING *
+       ), recorded AS (
+         INSERT INTO missed_call_notifications
+           (session_generation, booking_id, caller_id, caller_name, caller_role, call_type, service_name,
+            recipient_user_id, recipient_installation_id, created_at)
+         SELECT session_generation, booking_id, caller_id, caller_name, caller_role, call_type, service_name,
+                recipient_user_id, recipient_installation_id, now()
+         FROM expired
+         WHERE caller_id <> recipient_user_id
+         ON CONFLICT (session_generation) DO NOTHING
+         RETURNING session_generation
+       )
+       SELECT * FROM expired`,
+      [bookingId, generation],
+    );
+    return rows[0] ? mapCallSessionRow(rows[0]) : undefined;
+  }
+
+  async expireDueRingingCallSessions(limit = 50, bookingId?: string): Promise<DbCallSession[]> {
+    const { rows } = await getPool().query(
+      `WITH due AS (
+         SELECT booking_id
+         FROM call_sessions
+         WHERE status = 'ringing' AND expires_at <= now()
+           AND ($2::varchar IS NULL OR booking_id = $2)
+         ORDER BY expires_at
+         FOR UPDATE SKIP LOCKED
+         LIMIT $1
+       ), expired AS (
+         UPDATE call_sessions AS sessions
+         SET status = 'timeout'
+         FROM due
+         WHERE sessions.booking_id = due.booking_id AND sessions.status = 'ringing'
+           AND sessions.expires_at <= now()
+         RETURNING sessions.*
+       ), recorded AS (
+         INSERT INTO missed_call_notifications
+           (session_generation, booking_id, caller_id, caller_name, caller_role, call_type, service_name,
+            recipient_user_id, recipient_installation_id, created_at)
+         SELECT session_generation, booking_id, caller_id, caller_name, caller_role, call_type, service_name,
+                recipient_user_id, recipient_installation_id, now()
+         FROM expired
+         WHERE caller_id <> recipient_user_id
+         ON CONFLICT (session_generation) DO NOTHING
+         RETURNING session_generation
+       )
+       SELECT * FROM expired`,
+      [limit, bookingId ?? null],
+    );
+    return rows.map(mapCallSessionRow);
+  }
+
+  async getMissedCallNotifications(
+    recipientUserId: string,
+    installationId?: string,
+  ): Promise<MissedCallNotification[]> {
+    const { rows } = await getPool().query(
+      `SELECT id, session_generation AS "sessionGeneration", booking_id AS "bookingId",
+              caller_id AS "callerId", caller_name AS "callerName", caller_role AS "callerRole",
+              call_type AS "callType", service_name AS "serviceName",
+              recipient_user_id AS "recipientUserId",
+              recipient_installation_id AS "recipientInstallationId",
+              created_at AS "createdAt", read_at AS "readAt"
+       FROM missed_call_notifications
+       WHERE recipient_user_id = $1 AND caller_id <> recipient_user_id
+         AND (recipient_installation_id IS NULL OR
+              ($2::varchar IS NOT NULL AND recipient_installation_id = $2))
+       ORDER BY created_at DESC`,
+      [recipientUserId, installationId ?? null],
+    );
+    return rows as MissedCallNotification[];
+  }
+
+  async markMissedCallNotificationRead(
+    recipientUserId: string,
+    sessionGeneration: string,
+    installationId?: string,
+  ): Promise<boolean> {
+    const { rowCount } = await getPool().query(
+      `UPDATE missed_call_notifications
+       SET read_at = COALESCE(read_at, now())
+       WHERE recipient_user_id = $1 AND caller_id <> recipient_user_id AND session_generation = $2
+         AND (recipient_installation_id IS NULL OR
+              ($3::varchar IS NOT NULL AND recipient_installation_id = $3))`,
+      [recipientUserId, sessionGeneration, installationId ?? null],
+    );
+    return (rowCount ?? 0) > 0;
   }
 
   async endExpiredAcceptedCallSession(bookingId: string, generation: string): Promise<DbCallSession | undefined> {

@@ -535,6 +535,22 @@ export const callSessionsTable = pgTable("call_sessions", {
 export type DbCallSession = typeof callSessionsTable.$inferSelect;
 export type InsertDbCallSession = typeof callSessionsTable.$inferInsert;
 
+// Missed calls remain available to their intended recipient after call-session cleanup.
+export const missedCallNotificationsTable = pgTable("missed_call_notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sessionGeneration: varchar("session_generation").notNull().unique(),
+  bookingId: varchar("booking_id").notNull(),
+  callerId: varchar("caller_id").notNull(),
+  callerName: varchar("caller_name", { length: 255 }).notNull(),
+  callerRole: varchar("caller_role", { length: 20 }).notNull(),
+  callType: varchar("call_type", { length: 10 }).notNull(),
+  serviceName: varchar("service_name", { length: 255 }).notNull().default(""),
+  recipientUserId: varchar("recipient_user_id").notNull(),
+  recipientInstallationId: varchar("recipient_installation_id", { length: 120 }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  readAt: timestamp("read_at", { withTimezone: true }),
+});
+
 // Mobile push tokens for FCM/APNs (Expo push)
 export const mobilePushTokens = pgTable("mobile_push_tokens", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

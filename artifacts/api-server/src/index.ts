@@ -35,6 +35,21 @@ async function startServer() {
     await pool.query(`ALTER TABLE call_sessions ADD COLUMN IF NOT EXISTS call_type varchar(10) NOT NULL DEFAULT 'video'`);
     await pool.query(`ALTER TABLE call_sessions ADD COLUMN IF NOT EXISTS session_generation varchar NOT NULL DEFAULT gen_random_uuid()`);
     await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS call_sessions_generation_idx ON call_sessions(session_generation)`);
+    await pool.query(`CREATE TABLE IF NOT EXISTS missed_call_notifications (
+      id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+      session_generation varchar NOT NULL UNIQUE,
+      booking_id varchar NOT NULL,
+      caller_id varchar NOT NULL,
+      caller_name varchar(255) NOT NULL,
+      caller_role varchar(20) NOT NULL,
+      call_type varchar(10) NOT NULL,
+      service_name varchar(255) NOT NULL DEFAULT '',
+      recipient_user_id varchar NOT NULL,
+      recipient_installation_id varchar(120),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      read_at timestamptz
+    )`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS missed_call_notifications_recipient_idx ON missed_call_notifications(recipient_user_id, created_at DESC)`);
     await pool.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS reminder_fired_at timestamptz`);
     await pool.query(`ALTER TABLE consultants ADD COLUMN IF NOT EXISTS contact_phone varchar(20)`);
     await pool.query(`CREATE TABLE IF NOT EXISTS consultant_profile_media (

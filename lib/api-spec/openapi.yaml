@@ -519,6 +519,50 @@ paths:
           description: Access denied
         "404":
           description: Booking not found
+  /call/missed:
+    get:
+      operationId: listMissedCalls
+      tags: [calls]
+      summary: List missed calls for the signed-in recipient
+      parameters:
+        - name: installationId
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Missed calls and unread count
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MissedCallsResponse" }
+        "401": { description: Not authenticated }
+  /call/missed/{id}/read:
+    post:
+      operationId: markMissedCallRead
+      tags: [calls]
+      summary: Mark one recipient-owned missed call as read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MarkMissedCallReadInput" }
+      responses:
+        "200":
+          description: Missed call marked as read
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success]
+                properties:
+                  success: { type: boolean }
+        "401": { description: Not authenticated }
+        "404": { description: Missed call not found for this user or installation }
   /call/stream-credentials/{bookingId}:
     get:
       operationId: getStreamCallCredentials
@@ -939,6 +983,32 @@ components:
       required:
         - status
         - mediaProvider
+    MissedCall:
+      type: object
+      required: [id, sessionGeneration, bookingId, callerId, callerName, callerRole, callType, serviceName, createdAt, readAt]
+      properties:
+        id: { type: string }
+        sessionGeneration: { type: string }
+        bookingId: { type: string }
+        callerId: { type: string }
+        callerName: { type: string }
+        callerRole: { type: string, enum: [seeker, provider] }
+        callType: { type: string, enum: [voice, video] }
+        serviceName: { type: string }
+        createdAt: { type: string, format: date-time }
+        readAt: { type: ["string", "null"], format: date-time }
+    MissedCallsResponse:
+      type: object
+      required: [items, unreadCount]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MissedCall" }
+        unreadCount: { type: integer, minimum: 0 }
+    MarkMissedCallReadInput:
+      type: object
+      properties:
+        installationId: { type: string, minLength: 1, maxLength: 120 }
     StreamCallCredentials:
       type: object
       required: [apiKey, token, callId, callType, userId, userName, sessionGeneration, mediaProvider]

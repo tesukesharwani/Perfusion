@@ -10,8 +10,12 @@ import {
   Sora_600SemiBold,
   Sora_700Bold,
 } from "@expo-google-fonts/sora";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { setBaseUrl } from "@workspace/api-client-react";
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  getListMissedCallsQueryKey,
+  markMissedCallRead,
+  setBaseUrl,
+} from "@workspace/api-client-react";
 import { Redirect, Stack, router, usePathname, type Href } from "expo-router";
 import * as Notifications from "expo-notifications";
 import * as SplashScreen from "expo-splash-screen";
@@ -32,6 +36,8 @@ import { useColors } from "@/hooks/useColors";
 import { getBaseUrl } from "@/hooks/useApi";
 import { getPushDeviceId } from "@/lib/push-device";
 import { useIsInPiPMode } from "@/lib/stream-pip";
+import { MissedCallsNotice } from "@/components/MissedCallsNotice";
+import { AppAlert } from "@/components/AppAlert";
 
 setBaseUrl(getBaseUrl());
 SplashScreen.setOptions({ duration: 220, fade: true });
@@ -120,17 +126,24 @@ function ActiveCallHost() {
 
 function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
   const { user, loading, callbackDevices, callbackDevicesLoading, callbackDevicesError } = useAuth();
+  const { activeCall } = useCall();
+  const queryClient = useQueryClient();
   const currentInstallation = useQuery({
     queryKey: ["mobile-push-device-id"],
     queryFn: getPushDeviceId,
-    enabled: user?.role === "care_seeker" && user.approvalStatus === "approved" && !user.needsProfile,
+    enabled: !!user,
     staleTime: Infinity,
   });
   const colors = useColors();
   const pathname = usePathname();
   const splashDismissed = useRef(false);
-  const handledReminderResponses = useRef(new Set<string>());
-  const [notificationHref, setNotificationHref] = useState<string | null>(null);
+  const handledCallNotificationResponses = useRef(new Set<string>());
+  const [pendingNotificationResponse, setPendingNotificationResponse] =
+    useState<Notifications.NotificationResponse | null>(null);
+  const [notificationTarget, setNotificationTarget] = useState<{
+    href: string;
+    recipientUserId: string;
+  } | null>(null);
 
   const seekerNeedsCallbackDevice = Boolean(
     user &&
@@ -207,34 +220,21 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
   if (
     !loading &&
     !waitingForCallbackDevice &&
-    seekerNeedsCallbackDevice &&
     user &&
     !user.needsProfile &&
     user.approvalStatus === "approved" &&
-    linkedCurrentInstallation &&
-    !callbackDevicesError &&
-    notificationHref &&
-    pathname !== notificationHref
+    (user.role !== "care_seeker" || (linkedCurrentInstallation && !callbackDevicesError)) &&
+    notificationTarget?.recipientUserId === user?.id &&
+    notificationTarget.href &&
+    pathname !== notificationTarget.href
   ) {
-    redirectHref = notificationHref as Href;
+    redirectHref = notificationTarget.href as Href;
   }
 
   useEffect(() => {
     if (Platform.OS === "web") return;
     const handleResponse = (response: Notifications.NotificationResponse) => {
-      const data = response.notification.request.content.data as Record<string, unknown>;
-      if (data.type !== "callback_device_reminder") return;
-      const bookingId = typeof data.bookingId === "string"
-        ? data.bookingId
-        : typeof data.booking_id === "string"
-          ? data.booking_id
-          : "";
-      if (!bookingId) return;
-      const responseId = response.notification.request.identifier;
-      if (handledReminderResponses.current.has(responseId)) return;
-      handledReminderResponses.current.add(responseId);
-      setNotificationHref(`/case-file/${encodeURIComponent(bookingId)}`);
-      void Notifications.clearLastNotificationResponseAsync().catch(() => {});
+      setPendingNotificationResponse(response);
     };
     const subscription = Notifications.addNotificationResponseReceivedListener(handleResponse);
     void Notifications.getLastNotificationResponseAsync()
@@ -246,8 +246,119 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
   }, []);
 
   useEffect(() => {
-    if (notificationHref && pathname === notificationHref) setNotificationHref(null);
-  }, [notificationHref, pathname]);
+    if (Platform.OS === "web" || !pendingNotificationResponse || loading || !user) return;
+
+    const response = pendingNotificationResponse;
+    const responseId = response.notification.request.identifier;
+    if (handledCallNotificationResponses.current.has(responseId)) {
+      setPendingNotificationResponse(null);
+      return;
+    }
+
+    const data = response.notification.request.content.data as Record<string, unknown>;
+    const isMissedCall = data.type === "missed_call";
+    if (data.type !== "callback_device_reminder" && !isMissedCall) {
+      handledCallNotificationResponses.current.add(responseId);
+      setPendingNotificationResponse(null);
+      return;
+    }
+
+    const recipientUserId = typeof data.recipientUserId === "string" ? data.recipientUserId : undefined;
+    const installationId = typeof data.installationId === "string" ? data.installationId : undefined;
+    const needsInstallationCheck = !!installationId || (isMissedCall && user.role === "care_seeker");
+    if (needsInstallationCheck && currentInstallation.isLoading) return;
+
+    const bookingId = typeof data.bookingId === "string"
+      ? data.bookingId
+      : typeof data.booking_id === "string"
+        ? data.booking_id
+        : "";
+    const sessionGeneration = typeof data.sessionGeneration === "string"
+      ? data.sessionGeneration
+      : "";
+    const identityMatches =
+      (!recipientUserId || recipientUserId === user.id) &&
+      (!needsInstallationCheck ||
+        (typeof currentInstallation.data === "string" &&
+          !!installationId &&
+          currentInstallation.data === installationId));
+    const missedCallIdentityValid =
+      !isMissedCall ||
+      (recipientUserId === user.id &&
+        !!sessionGeneration &&
+        (user.role !== "care_seeker" || !!installationId));
+
+    if (
+      !bookingId ||
+      !identityMatches ||
+      !missedCallIdentityValid ||
+      (data.type === "callback_device_reminder" && user.role !== "care_seeker")
+    ) {
+      handledCallNotificationResponses.current.add(responseId);
+      if (isMissedCall) {
+        AppAlert.alert(
+          "Missed call not available",
+          "This notification belongs to a different account or device.",
+        );
+      }
+      setPendingNotificationResponse(null);
+      void Notifications.clearLastNotificationResponseAsync().catch(() => {});
+      return;
+    }
+
+    if (isMissedCall) {
+      handledCallNotificationResponses.current.add(responseId);
+      const missedCallsQueryKey = getListMissedCallsQueryKey(
+        installationId ? { installationId } : undefined,
+      );
+      void markMissedCallRead(
+        sessionGeneration,
+        installationId ? { installationId } : {},
+      ).then((result) => {
+        if (!result.success) throw new Error("The missed call could not be marked as read.");
+        setNotificationTarget({
+          href: `/case-file/${encodeURIComponent(bookingId)}`,
+          recipientUserId: user.id,
+        });
+      }).catch((error) => {
+        handledCallNotificationResponses.current.delete(responseId);
+        console.warn("Could not mark missed call as read", error);
+        AppAlert.alert(
+          "Couldn't open missed call",
+          "This call could not be verified for the current account or installation.",
+        );
+      }).finally(() => {
+        setPendingNotificationResponse(null);
+        void Notifications.clearLastNotificationResponseAsync().catch(() => {});
+        void queryClient.invalidateQueries({ queryKey: missedCallsQueryKey });
+      });
+      return;
+    }
+    handledCallNotificationResponses.current.add(responseId);
+    setNotificationTarget({
+      href: `/case-file/${encodeURIComponent(bookingId)}`,
+      recipientUserId: user.id,
+    });
+    setPendingNotificationResponse(null);
+    void Notifications.clearLastNotificationResponseAsync().catch(() => {});
+  }, [
+    currentInstallation.data,
+    currentInstallation.isLoading,
+    loading,
+    pendingNotificationResponse,
+    queryClient,
+    user,
+  ]);
+
+  useEffect(() => {
+    if (
+      notificationTarget &&
+      (notificationTarget.recipientUserId !== user?.id ||
+        (pathname === notificationTarget.href && !redirectHref))
+    ) {
+      setNotificationTarget(null);
+    }
+  }, [notificationTarget, user?.id, pathname, redirectHref]);
   const showingWelcome = loading || waitingForCallbackDevice;
   const canDismissSplash = fontsReady && (showingWelcome || redirectHref === null);
 
@@ -313,6 +424,17 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
         />
       </Stack>
       {redirectHref && <Redirect href={redirectHref} />}
+      {user &&
+        user.approvalStatus === "approved" &&
+        !user.needsProfile &&
+        !activeCall &&
+        !pathname.startsWith("/call/") &&
+        (user.role !== "care_seeker" || typeof currentInstallation.data === "string") && (
+        <MissedCallsNotice
+          userId={user.id}
+          installationId={user.role === "care_seeker" ? currentInstallation.data : undefined}
+        />
+      )}
       {user && <IncomingCallOverlay />}
       {user && <ActiveCallHost />}
     </>

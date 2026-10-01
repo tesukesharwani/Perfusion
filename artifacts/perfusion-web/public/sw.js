@@ -45,6 +45,75 @@ self.addEventListener("push", (event) => {
     return;
   }
 
+  if (type === "missed_call") {
+    if (
+      !bookingId ||
+      !sessionGeneration ||
+      typeof payload.recipientUserId !== "string" ||
+      !payload.recipientUserId
+    ) return;
+    const installationId = typeof payload.installationId === "string"
+      ? payload.installationId.trim()
+      : "";
+    // Provider-originated calls are assigned to one seeker installation.
+    if (payload.callerRole === "provider" && !installationId) return;
+    const missedCallsUrl = installationId
+      ? `/api/call/missed?installationId=${encodeURIComponent(installationId)}`
+      : "/api/call/missed";
+    event.waitUntil((async () => {
+      try {
+        const userResponse = await fetch("/api/auth/user", {
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (!userResponse.ok) return;
+        const authenticatedUser = await userResponse.json();
+        if (authenticatedUser?.id !== payload.recipientUserId) return;
+
+        const missedCallsResponse = await fetch(missedCallsUrl, {
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (!missedCallsResponse.ok) return;
+        const missedCalls = await missedCallsResponse.json();
+        const verifiedCall = Array.isArray(missedCalls?.items)
+          ? missedCalls.items.find((item) =>
+              item?.sessionGeneration === sessionGeneration &&
+              item?.bookingId === bookingId &&
+              (item?.readAt === null || item?.readAt === undefined))
+          : null;
+        if (!verifiedCall) return;
+
+        const caseFileUrl = caseFilePath(verifiedCall.bookingId);
+        const notificationData = {
+          type: "missed_call",
+          bookingId: verifiedCall.bookingId,
+          sessionGeneration: verifiedCall.sessionGeneration,
+          recipientUserId: authenticatedUser.id,
+          callerId: verifiedCall.callerId,
+          callerName: verifiedCall.callerName,
+          callerRole: verifiedCall.callerRole,
+          callType: verifiedCall.callType,
+          serviceName: verifiedCall.serviceName,
+          installationId: installationId || undefined,
+          url: caseFileUrl,
+        };
+        const callTypeLabel = verifiedCall.callType === "voice" ? "voice" : "video";
+        await self.registration.showNotification("Missed consultation call", {
+          body: `You missed a ${callTypeLabel} call from ${verifiedCall.callerName}.`,
+          icon: "/favicon.png",
+          badge: "/favicon.png",
+          tag: `missed-call-${verifiedCall.bookingId}-${verifiedCall.sessionGeneration}`,
+          renotify: false,
+          data: notificationData,
+        });
+      } catch (error) {
+        console.error("[SW] Could not verify missed-call push", error);
+      }
+    })());
+    return;
+  }
+
   if (type === "incoming_call") {
     if (!bookingId || !sessionGeneration) {
       console.warn("[SW] Ignoring incoming call without a session generation");
@@ -156,6 +225,74 @@ self.addEventListener("notificationclick", (event) => {
     return;
   }
 
+  if (data.type === "missed_call") {
+    if (!bookingId || !sessionGeneration) return;
+    const targetUrl = url || caseFilePath(bookingId);
+    const missedCallInstallationId = data.installationId;
+    event.waitUntil((async () => {
+      let readResponse;
+      try {
+        readResponse = await fetch(`/api/call/missed/${encodeURIComponent(sessionGeneration)}/read`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(missedCallInstallationId ? { installationId: missedCallInstallationId } : {}),
+        });
+      } catch (error) {
+        console.error("[SW] Could not mark missed call as read", error);
+        await self.registration.showNotification("Couldn't open missed call", {
+          body: "Check your connection, then tap again.",
+          icon: "/favicon.png",
+          badge: "/favicon.png",
+          tag: `missed-call-${bookingId}-${sessionGeneration}`,
+          data,
+        });
+        return;
+      }
+      if (!readResponse.ok) {
+        const message = readResponse.status === 401 || readResponse.status === 403
+          ? "Sign in with the account that received this missed call."
+          : readResponse.status === 404
+            ? "This missed call isn't available to this account or browser."
+            : "Couldn't verify this missed call. Please try again.";
+        console.warn("[SW] Missed-call read was not authorized", readResponse.status);
+        await self.registration.showNotification(
+          readResponse.status === 401 || readResponse.status === 403
+            ? "Sign in to open missed call"
+            : "Missed call not available",
+          {
+            body: message,
+            icon: "/favicon.png",
+            badge: "/favicon.png",
+            tag: `missed-call-${bookingId}-${sessionGeneration}`,
+            data,
+          },
+        );
+        return;
+      }
+      const readResult = await readResponse.json().catch(() => null);
+      if (readResult?.success !== true) {
+        await self.registration.showNotification("Missed call not available", {
+          body: "This missed call could not be verified for the current account or browser.",
+          icon: "/favicon.png",
+          badge: "/favicon.png",
+          tag: `missed-call-${bookingId}-${sessionGeneration}`,
+          data,
+        });
+        return;
+      }
+      const allClients = await clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of allClients) {
+        if (client.url.includes(self.location.origin) && "focus" in client) {
+          client.navigate(targetUrl);
+          return client.focus();
+        }
+      }
+      if (clients.openWindow) return clients.openWindow(targetUrl);
+    })());
+    return;
+  }
+
   if (event.action === "decline" && bookingId && sessionGeneration) {
     // Bind the action to the generation that created this notification.
     event.waitUntil(
@@ -207,21 +344,3 @@ self.addEventListener("notificationclick", (event) => {
   );
 });
 
-self.addEventListener("notificationclose", (event) => {
-  // Notification dismissed without action — treat as decline
-  const data = event.notification.data || {};
-  const { bookingId, sessionGeneration, type } = data;
-  if (type === "incoming_call" && bookingId && sessionGeneration) {
-    event.waitUntil(fetch(`/api/call/decline/${bookingId}`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        sessionGeneration,
-        ...((data.installationId || callbackInstallationId)
-          ? { installationId: data.installationId || callbackInstallationId }
-          : {}),
-      }),
-    }).catch((error) => console.error("[SW] Could not decline dismissed incoming call", error)));
-  }
-});

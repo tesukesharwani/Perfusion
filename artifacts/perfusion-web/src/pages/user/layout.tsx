@@ -28,6 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { getListCallbackDeviceRemindersQueryKey, useListCallbackDeviceReminders } from "@workspace/api-client-react";
+import { MissedCallsMenu } from "@/components/missed-calls-menu";
 import {
   Home,
   FlaskConical,
@@ -157,6 +158,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
           <header className="flex h-14 items-center justify-between gap-4 border-b bg-background px-4">
             <SidebarTrigger data-testid="button-sidebar-toggle" />
             <div className="flex items-center gap-2">
+              <MissedCallsMenu />
               {user?.role === "care_seeker" && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>

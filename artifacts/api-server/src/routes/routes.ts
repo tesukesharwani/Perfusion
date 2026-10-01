@@ -23,9 +23,10 @@ import { AGREEMENT_VERSION, AGREEMENT_FULL_TEXT, partnerTypeLabel } from "../ser
 import { sendPushNotification, getVapidPublicKey, type PushPayload } from "../services/push-notifications";
 import { getCallWindow } from "../services/call-window";
 import { resolveConsultationLifecycle } from "../services/consultation-lifecycle";
-import { notifyMobileCallEnded, notifyMobileIncomingCall } from "../services/mobile-call-push";
+import { notifyMobileCallEnded, notifyMobileIncomingCall, notifyMobileMissedCall } from "../services/mobile-call-push";
 import { getConsultantAvailabilityPreview, getConsultantBookableSlots } from "../services/consultant-availability";
 import { normalizeComorbidities } from "../services/patient-comorbidities";
+import { logger } from "../lib/logger";
 import { createHash, randomUUID } from "crypto";
 import { inspectCaseFileVideo, isCaseFileVideo } from "../services/case-file-video";
 import { StreamClient } from "@stream-io/node-sdk";
@@ -6803,6 +6804,59 @@ export async function registerRoutes(
     }
   });
 
+  // Durable missed-call inbox, scoped to the recipient and selected installation.
+  app.get("/api/call/missed", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ error: "Not authenticated" });
+      const rawInstallationId = req.query.installationId;
+      if (rawInstallationId !== undefined && typeof rawInstallationId !== "string") {
+        return res.status(400).json({ error: "Invalid installationId" });
+      }
+      const installationId = typeof rawInstallationId === "string" ? rawInstallationId.trim() : undefined;
+      const records = await storage.getMissedCallNotifications(userId, installationId || undefined);
+      const items = records.map((record) => ({
+        id: record.sessionGeneration,
+        sessionGeneration: record.sessionGeneration,
+        bookingId: record.bookingId,
+        callerId: record.callerId,
+        callerName: record.callerName,
+        callerRole: record.callerRole,
+        callType: record.callType,
+        serviceName: record.serviceName,
+        createdAt: record.createdAt.toISOString(),
+        readAt: record.readAt?.toISOString() ?? null,
+      }));
+      return res.json({ items, unreadCount: items.filter((item) => !item.readAt).length });
+    } catch (error) {
+      req.log.error({ err: error }, "Failed to fetch missed calls");
+      return res.status(500).json({ error: "Failed to fetch missed calls" });
+    }
+  });
+
+  app.post("/api/call/missed/:id/read", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ error: "Not authenticated" });
+      const rawInstallationId = req.body?.installationId;
+      if (rawInstallationId !== undefined &&
+          (typeof rawInstallationId !== "string" || !rawInstallationId.trim())) {
+        return res.status(400).json({ error: "Invalid installationId" });
+      }
+      const installationId = typeof rawInstallationId === "string" ? rawInstallationId.trim() : undefined;
+      const updated = await storage.markMissedCallNotificationRead(
+        userId,
+        req.params.id,
+        installationId,
+      );
+      if (!updated) return res.status(404).json({ error: "Missed call not found" });
+      return res.json({ success: true });
+    } catch (error) {
+      req.log.error({ err: error }, "Failed to mark missed call as read");
+      return res.status(500).json({ error: "Failed to mark missed call as read" });
+    }
+  });
+
   // ─── Call Session State (DB-backed — shared across all autoscale instances) ──
   const sseClients = new Map<string, Set<{ res: any; installationId?: string }>>(); // key = userId
 
@@ -6819,7 +6873,7 @@ export async function registerRoutes(
   function broadcastTerminalCallEvent(
     session: { bookingId: string; sessionGeneration: string; callerId: string; recipientUserId: string },
     event: object,
-    pushType: Exclude<PushPayload["type"], "incoming_call" | "callback_device_reminder">,
+    pushType: Exclude<PushPayload["type"], "incoming_call" | "callback_device_reminder" | "missed_call">,
     log: any,
   ) {
     const userIds = new Set([session.callerId, session.recipientUserId]);
@@ -6843,6 +6897,131 @@ export async function registerRoutes(
         .then(subscriptions => Promise.all(subscriptions.map(subscription => sendPushNotification(subscription, payload))))
         .catch(error => log.warn({ err: error, bookingId: session.bookingId, sessionGeneration: session.sessionGeneration, userId }, "Could not deliver terminal call push"));
     }
+  }
+
+  async function dispatchMissedCallNotification(
+    session: {
+      bookingId: string;
+      sessionGeneration: string;
+      callerId: string;
+      callerName: string;
+      callerRole: string;
+      callType: string;
+      serviceName: string;
+      recipientUserId: string;
+      recipientInstallationId: string | null;
+    },
+    log: any,
+  ) {
+    if (session.callerId === session.recipientUserId) return;
+    if (session.callerRole !== "seeker" && session.callerRole !== "provider") {
+      log.error({ bookingId: session.bookingId, sessionGeneration: session.sessionGeneration },
+        "Cannot notify for missed call with invalid caller role");
+      return;
+    }
+    const installationId = session.recipientInstallationId || undefined;
+    const payload: PushPayload = {
+      type: "missed_call",
+      bookingId: session.bookingId,
+      sessionGeneration: session.sessionGeneration,
+      callerId: session.callerId,
+      callerName: session.callerName,
+      callerRole: session.callerRole,
+      callType: session.callType,
+      serviceName: session.serviceName,
+      recipientUserId: session.recipientUserId,
+      installationId,
+      title: "Missed consultation call",
+      body: `Missed call from ${session.callerName}`,
+    };
+
+    try {
+      const subscriptions = await storage.getPushSubscriptionsByUserId(
+        session.recipientUserId,
+        installationId,
+      );
+      await Promise.all(subscriptions.map(async (subscription) => {
+        try {
+          const result = await sendPushNotification(subscription, payload);
+          if (result.expired) {
+            await storage.deletePushSubscription(session.recipientUserId, subscription.endpoint);
+          }
+        } catch (error) {
+          log.warn({ err: error, bookingId: session.bookingId, sessionGeneration: session.sessionGeneration },
+            "Missed-call web push failed");
+        }
+      }));
+    } catch (error) {
+      log.warn({ err: error, bookingId: session.bookingId, sessionGeneration: session.sessionGeneration },
+        "Could not load missed-call web push subscriptions");
+    }
+
+    try {
+      await notifyMobileMissedCall(session.recipientUserId, {
+        bookingId: session.bookingId,
+        sessionGeneration: session.sessionGeneration,
+        callerId: session.callerId,
+        callerName: session.callerName,
+        callerRole: session.callerRole,
+        callType: session.callType,
+        serviceName: session.serviceName,
+        recipientInstallationId: session.recipientInstallationId,
+      });
+    } catch (error) {
+      log.warn({ err: error, bookingId: session.bookingId, sessionGeneration: session.sessionGeneration },
+        "Missed-call mobile push failed");
+    }
+  }
+
+  function handleExpiredRingingCall(session: {
+    bookingId: string;
+    sessionGeneration: string;
+    callerId: string;
+    callerName: string;
+    callerRole: string;
+    callType: string;
+    serviceName: string;
+    recipientUserId: string;
+    recipientInstallationId: string | null;
+    videoRoomUrl: string;
+    twilioCallSid: string | null;
+  }, log: any) {
+    endStreamMediaSession(session).catch((error) =>
+      log.warn({ err: error, bookingId: session.bookingId }, "Could not close timed-out Stream call"));
+    if (session.twilioCallSid) cancelVoiceCall(session.twilioCallSid).catch(() => {});
+    broadcastTerminalCallEvent(
+      session,
+      {
+        type: "call_timeout",
+        bookingId: session.bookingId,
+        sessionGeneration: session.sessionGeneration,
+        mediaProvider: callMediaProvider(session.videoRoomUrl),
+      },
+      "call_timeout",
+      log,
+    );
+
+    // The timeout lifecycle reaches both call participants; the missed-call
+    // inbox event and push are intentionally limited to the unanswered callee.
+    broadcastCallEvent(session.recipientUserId, {
+      type: "missed_call",
+      bookingId: session.bookingId,
+      sessionGeneration: session.sessionGeneration,
+      callerId: session.callerId,
+      callerName: session.callerName,
+      callerRole: session.callerRole,
+      callType: session.callType,
+      serviceName: session.serviceName,
+      createdAt: new Date().toISOString(),
+    }, session.recipientInstallationId);
+    void dispatchMissedCallNotification(session, log);
+    setTimeout(() => {
+      storage.deleteCallSession(session.bookingId, session.sessionGeneration, ["timeout"])
+        .catch((error) => log.warn(
+          { err: error, bookingId: session.bookingId, sessionGeneration: session.sessionGeneration },
+          "Could not delete timed-out call session",
+        ));
+    }, 5000);
   }
 
   function requireCallSessionGeneration(
@@ -6913,7 +7092,12 @@ export async function registerRoutes(
             serviceName: s.serviceName,
             subtitle: s.subtitle,
           })}\n\n`);
-        } catch {}
+        } catch (error) {
+          req.log.warn(
+            { err: error, bookingId: s.bookingId, sessionGeneration: s.sessionGeneration },
+            "Could not replay incoming call over SSE",
+          );
+        }
       }
     }).catch(() => {});
 
@@ -6929,6 +7113,8 @@ export async function registerRoutes(
       const callerId = req.user?.id;
       if (!callerId) return res.status(401).json({ error: "Not authenticated" });
 
+      // Recover stale ringing sessions before a redial can reuse their booking row.
+      await sweepMissedCalls();
       const { bookingId } = req.params;
       const callType: "voice" | "video" = req.body?.callType === "voice" ? "voice" : "video";
       const booking = await storage.getBookingById(bookingId);
@@ -7056,6 +7242,13 @@ export async function registerRoutes(
           req.log.info({ bookingId, videoRoomUrl }, "Created replacement Daily room");
         }
       }
+      // The global expiry sweep is batched. Expire this booking's prior ring
+      // explicitly before the upsert can reuse its call_sessions row.
+      const expiredSessionsForBooking = await storage.expireDueRingingCallSessions(1, bookingId);
+      for (const expiredSession of expiredSessionsForBooking) {
+        handleExpiredRingingCall(expiredSession, req.log);
+      }
+
       const createdSession = await storage.createCallSession({
         bookingId,
         sessionGeneration,
@@ -7081,18 +7274,11 @@ export async function registerRoutes(
         try {
           const expired = await storage.expireRingingCallSession(bookingId, sessionGeneration);
           if (expired) {
-            endStreamMediaSession(expired).catch((error) =>
-              req.log.warn({ err: error, bookingId }, "Could not close timed-out Stream call"));
-            if (expired.twilioCallSid) cancelVoiceCall(expired.twilioCallSid).catch(() => {});
-            broadcastTerminalCallEvent(
-              expired,
-              { type: "call_timeout", bookingId, sessionGeneration, mediaProvider: callMediaProvider(expired.videoRoomUrl) },
-              "call_timeout",
-              req.log,
-            );
-            setTimeout(() => storage.deleteCallSession(bookingId, sessionGeneration, ["timeout"]), 5000);
+            handleExpiredRingingCall(expired, req.log);
           }
-        } catch {}
+        } catch (error) {
+          req.log.error({ err: error, bookingId, sessionGeneration }, "Timed-out call cleanup failed");
+        }
       }, SESSION_TTL_MS + 1000);
 
       // Notify recipient via SSE if they're online
@@ -8213,6 +8399,20 @@ export async function registerRoutes(
       return res.status(500).json({ error: error?.message || "Unknown error" });
     }
   });
+
+  async function sweepMissedCalls() {
+    try {
+      const expiredSessions = await storage.expireDueRingingCallSessions();
+      for (const session of expiredSessions) {
+        handleExpiredRingingCall(session, logger);
+      }
+    } catch (error) {
+      logger.error({ err: error }, "Expired ringing-call sweep failed");
+    }
+  }
+  void sweepMissedCalls();
+  const missedCallSweepTimer = setInterval(() => void sweepMissedCalls(), 15_000);
+  missedCallSweepTimer.unref?.();
 
   return httpServer;
 }

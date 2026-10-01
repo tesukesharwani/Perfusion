@@ -194,6 +194,50 @@ export interface CallStatus {
   isCaller?: boolean;
 }
 
+export type MissedCallCallerRole = typeof MissedCallCallerRole[keyof typeof MissedCallCallerRole];
+
+
+export const MissedCallCallerRole = {
+  seeker: 'seeker',
+  provider: 'provider',
+} as const;
+
+export type MissedCallCallType = typeof MissedCallCallType[keyof typeof MissedCallCallType];
+
+
+export const MissedCallCallType = {
+  voice: 'voice',
+  video: 'video',
+} as const;
+
+export interface MissedCall {
+  id: string;
+  sessionGeneration: string;
+  bookingId: string;
+  callerId: string;
+  callerName: string;
+  callerRole: MissedCallCallerRole;
+  callType: MissedCallCallType;
+  serviceName: string;
+  createdAt: string;
+  /** @nullable */
+  readAt: string | null;
+}
+
+export interface MissedCallsResponse {
+  items: MissedCall[];
+  /** @minimum 0 */
+  unreadCount: number;
+}
+
+export interface MarkMissedCallReadInput {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  installationId?: string;
+}
+
 export type StreamCallCredentialsCallType = typeof StreamCallCredentialsCallType[keyof typeof StreamCallCredentialsCallType];
 
 
@@ -620,6 +664,14 @@ export const UpdateBookingStatusBodyStatus = {
 
 export type UpdateBookingStatusBody = {
   status: UpdateBookingStatusBodyStatus;
+};
+
+export type ListMissedCallsParams = {
+installationId?: string;
+};
+
+export type MarkMissedCallRead200 = {
+  success: boolean;
 };
 
 export type GetCaseFileMessagesParams = {
