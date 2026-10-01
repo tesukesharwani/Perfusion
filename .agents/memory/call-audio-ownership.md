@@ -14,3 +14,9 @@ Explicit speaker-off on an iOS video call must account for both `defaultToSpeake
 **Why:** Clearing the speaker override alone can leave video audio on the loudspeaker even when the command succeeds.
 
 **How to apply:** Use receiver-compatible routing for the explicit off action and confirm the actual output. Recheck these native SDK assumptions when upgrading dependencies; a successful JavaScript check does not verify native routing.
+
+The current Expo CallKit Telecom iOS pod also depends on LiveKit's WebRTC fork, while this app uses Stream's WebRTC fork. The CallKit package directs integrators to replace an existing React Native WebRTC fork, not install both.
+
+**Why:** Adding LiveKit WebRTC beside Stream WebRTC creates two native WebRTC stacks and violates the package's documented integration constraint; CocoaPods needs the CallKit pods to build.
+
+**How to apply:** Treat iOS CallKit prebuilds as blocked until the WebRTC ownership is deliberately resolved. Do not add LiveKit WebRTC as a quick peer-dependency fix to a Stream app.
