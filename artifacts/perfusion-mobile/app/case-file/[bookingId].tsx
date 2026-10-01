@@ -31,6 +31,7 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import {
   CaseFileAttachmentPreview,
   CaseFileMediaViewer,
+  isCaseFileMediaAttachment,
 } from "@/components/CaseFileMedia";
 import { SkeletonBlock, StateCard } from "@/components/SharedStates";
 import { BRAND_GRADIENT, designTokens } from "@/constants/designTokens";
@@ -738,6 +739,7 @@ function MessageBubble({
 }) {
   const palette = useColors();
   const advisory = message.kind === "advisory";
+  const media = !advisory && !!message.attachment && isCaseFileMediaAttachment(message.attachment);
   const senderLabel = own
     ? "You"
     : message.senderRole === "provider"
@@ -769,7 +771,7 @@ function MessageBubble({
           onOpen={onOpenAttachment}
         />
       )}
-      {!!visibleMessageText && <Text style={[styles.messageText, { color: own && !advisory ? palette.conversationPrimaryForeground : palette.foreground }]}>{visibleMessageText}</Text>}
+      {!!visibleMessageText && <Text style={[styles.messageText, { color: own && !advisory && !media ? palette.conversationPrimaryForeground : palette.foreground }]}>{visibleMessageText}</Text>}
       {advisory && (
         <View style={styles.advisoryFooter}>
           <Feather name="lock" size={11} color={palette.advisoryForeground} />
@@ -777,7 +779,7 @@ function MessageBubble({
           <Text style={[styles.fullAdvisory, { color: palette.advisoryForeground }]}>View full</Text>
         </View>
       )}
-       {!advisory && <Text style={[styles.messageTime, { color: own ? palette.conversationPrimaryForeground : palette.conversationMuted }]}>{time}</Text>}
+       {!advisory && <Text style={[styles.messageTime, { color: own && !media ? palette.conversationPrimaryForeground : palette.conversationMuted }]}>{time}</Text>}
     </>
   );
 
@@ -802,6 +804,8 @@ function MessageBubble({
           <Pressable onPress={onAdvisory} style={bubbleStyle} accessibilityRole="button" accessibilityLabel="View Clinical Advisory">
             {bubbleContent}
           </Pressable>
+        ) : media ? (
+          bubbleContent
         ) : own ? (
           <LinearGradient colors={BRAND_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={bubbleStyle}>
             {bubbleContent}

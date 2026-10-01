@@ -9,7 +9,7 @@ Use the unified warm Coral/Plum consumer design across the mobile Case File, not
 
 **How to apply:** Use the shared Coral/Plum tokens for the header, chat, cards, and controls. Keep clinical context concise, and never style a signed Clinical Advisory like an editable chat bubble.
 
-For Case File chat, show images and videos as clean, bounded media previews rather than filename-first file cards. Portrait media should have enough height to be recognizable inside the conversation, and filenames should not appear in chat or its media viewer. A WhatsApp example was supplied only to illustrate media placement and proportions, not to adopt its palette, fonts, or other styling.
+For Case File chat, show images and videos directly without an outer colored message card or nested preview border; subtle rounding on the media itself is appropriate. Documents retain file-style cards. Portrait media should have enough height to be recognizable inside the conversation, and filenames should not appear in chat or its media viewer. A WhatsApp example was supplied only to illustrate media placement and proportions, not to adopt its palette, fonts, or other styling.
 
 **Why:** People reviewing clinical conversations need to recognize the media without opening every file, while raw upload names add noise and can expose unnecessary information.
 

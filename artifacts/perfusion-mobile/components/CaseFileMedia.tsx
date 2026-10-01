@@ -37,6 +37,11 @@ function getMediaKind(attachment: CaseFileAttachment): MediaKind {
   return "document";
 }
 
+export function isCaseFileMediaAttachment(attachment: CaseFileAttachment): boolean {
+  const kind = getMediaKind(attachment);
+  return kind === "image" || kind === "video";
+}
+
 function getFileTypeLabel(attachment: CaseFileAttachment, kind: MediaKind): string {
   if (kind === "image") return "Image";
   if (kind === "video") return "Video";
@@ -99,6 +104,7 @@ export function CaseFileAttachmentPreview({
   const palette = useColors();
   const { width: screenWidth } = useWindowDimensions();
   const kind = getMediaKind(attachment);
+  const isMedia = isCaseFileMediaAttachment(attachment);
   const [url, setUrl] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState(false);
   const [mediaAspect, setMediaAspect] = useState(kind === "video" ? 4 / 5 : 4 / 3);
@@ -132,13 +138,14 @@ export function CaseFileAttachmentPreview({
         style={({ pressed }) => [
           styles.previewPressable,
           { opacity: pressed ? 0.9 : 1, borderColor: palette.conversationBorder },
+          isMedia && styles.mediaPressable,
         ]}
       >
         {kind === "image" ? (
           url && !previewError ? (
             <Image
               source={{ uri: url }}
-              style={[styles.imagePreview, { width: previewWidth, aspectRatio: mediaAspect }]}
+              style={[styles.imagePreview, { width: "100%", aspectRatio: mediaAspect }]}
               resizeMode="contain"
               onLoad={(event) => {
                 const { width, height } = event.nativeEvent.source;
@@ -147,7 +154,7 @@ export function CaseFileAttachmentPreview({
               onError={() => setPreviewError(true)}
             />
           ) : (
-            <View style={[styles.loadingPreview, styles.imagePreview, { width: previewWidth, aspectRatio: mediaAspect }]}>
+            <View style={[styles.loadingPreview, styles.imagePreview, { width: "100%", aspectRatio: mediaAspect }]}>
               {previewError
                 ? <Feather name="image" size={25} color={palette.conversationPrimary} />
                 : <ActivityIndicator color={palette.conversationPrimary} />}
@@ -155,7 +162,7 @@ export function CaseFileAttachmentPreview({
             </View>
           )
         ) : kind === "video" ? (
-          <View style={[styles.videoPreview, { width: previewWidth, aspectRatio: mediaAspect }]}>
+          <View style={[styles.videoPreview, { width: "100%", aspectRatio: mediaAspect }]}>
             {url && !previewError ? (
               <CaseFileVideoThumbnail uri={url} onAspectRatio={setMediaAspect} />
             ) : (
@@ -455,6 +462,7 @@ function CaseFileVideo({
 const styles = StyleSheet.create({
   preview: { alignSelf: "stretch", marginBottom: 8 },
   previewPressable: { alignSelf: "flex-start", maxWidth: "100%", overflow: "hidden", borderRadius: 14, borderWidth: 1 },
+  mediaPressable: { alignSelf: "stretch", borderWidth: 0 },
   imagePreview: { backgroundColor: designTokens.color.callScrim },
   loadingPreview: { alignItems: "center", justifyContent: "center", gap: 8 },
   previewHint: { fontSize: 11, fontFamily: "Inter_500Medium" },
