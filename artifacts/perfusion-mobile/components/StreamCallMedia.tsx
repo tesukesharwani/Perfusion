@@ -9,6 +9,7 @@ import React, {
 import {
   Animated,
   Linking,
+  NativeModules,
   PanResponder,
   Pressable,
   Platform,
@@ -23,6 +24,7 @@ import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  CallingState,
   ParticipantView,
   StreamCall,
   StreamVideo,
@@ -30,14 +32,13 @@ import {
   useCall,
   useAutoEnterPiPEffect,
   useCallStateHooks,
-  callManager,
-  useAudioDeviceStatus,
 } from "@stream-io/video-react-native-sdk";
 
 import { useColors } from "@/hooks/useColors";
 import { AppAlert } from "@/components/AppAlert";
 import { BRAND_GRADIENT, END_CALL_GRADIENT, designTokens } from "@/constants/designTokens";
 import { elevatedShadow } from "@/constants/nativeShadows";
+import { useCallAudioRouting } from "@/hooks/useCallAudioRouting";
 
 interface StreamCredentials {
   apiKey: string;
@@ -64,6 +65,19 @@ interface StreamCallMediaProps {
 }
 
 const STREAM_CONNECT_TIMEOUT_MS = 25000;
+let streamCallTeardownTail: Promise<void> = Promise.resolve();
+
+/**
+ * Serialize teardown across call-host mounts. A failed native stop deliberately
+ * leaves the tail rejected so a replacement cannot take over an uncertain
+ * audio manager.
+ */
+function enqueueStreamCallTeardown(teardown: () => Promise<void>): Promise<void> {
+  const retirement = streamCallTeardownTail.then(teardown);
+  streamCallTeardownTail = retirement;
+  void retirement.catch(() => undefined);
+  return retirement;
+}
 
 export function StreamCallMedia({
   credentials,
@@ -82,7 +96,10 @@ export function StreamCallMedia({
   const [client, setClient] = useState<StreamVideoClient | null>(null);
   const [call, setCall] = useState<ReturnType<StreamVideoClient["call"]> | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [cleanupPending, setCleanupPending] = useState(false);
+  const [cleanupFailed, setCleanupFailed] = useState(false);
   const [retryAttempt, setRetryAttempt] = useState(0);
+  const [audioOwner, setAudioOwner] = useState<"native" | "stream">("stream");
 
   useEffect(() => {
     let disposed = false;
@@ -90,8 +107,91 @@ export function StreamCallMedia({
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let activeClient: StreamVideoClient | null = null;
     let activeCall: ReturnType<StreamVideoClient["call"]> | null = null;
+    let connectionPromise: Promise<void> | null = null;
+    let mediaSetupPromise: Promise<void> | null = null;
+    let retirementPromise: Promise<void> | null = null;
+    let connectedAudioOwner: "native" | "stream" = "stream";
+    const isLive = () => !disposed && !timedOut;
+
+    const retireAttempt = () => {
+      if (!retirementPromise) {
+        retirementPromise = enqueueStreamCallTeardown(async () => {
+          // Finish in-flight device changes before stopping their shared manager.
+          if (mediaSetupPromise) await mediaSetupPromise.catch(() => undefined);
+
+          let teardownError: unknown;
+          if (activeCall) {
+            try {
+              // Stream advances its leave generation so a late join cannot restore
+              // the cancelled call to JOINED.
+              await activeCall.leave();
+            } catch (error) {
+              teardownError = error;
+            }
+          }
+          if (activeClient) {
+            try {
+              // Disconnect after leave to abort a coordinator/SFU join still pending.
+              await activeClient.disconnectUser();
+            } catch (error) {
+              teardownError ??= error;
+            }
+          }
+          // A cancelled join can continue its internal retry loop after the
+          // first leave. Wait for its complete result, then check the real SDK
+          // state and retire anything that late setup rejoined.
+          if (connectionPromise) await connectionPromise.catch(() => undefined);
+          if (activeCall && activeCall.state.callingState !== CallingState.LEFT) {
+            try {
+              await activeCall.leave();
+            } catch (error) {
+              teardownError ??= error;
+            }
+          }
+          // The late join may also have completed client setup; finish client
+          // cleanup after the final call leave and before releasing the queue.
+          if (activeClient) {
+            try {
+              await activeClient.disconnectUser();
+            } catch (error) {
+              teardownError ??= error;
+            }
+          }
+          if (teardownError) {
+            const reason = teardownError instanceof Error ? ` ${teardownError.message}` : "";
+            throw new Error(`Could not safely finish closing the previous call.${reason}`);
+          }
+        });
+      }
+      return retirementPromise;
+    };
 
     const connect = async () => {
+      // A replacement host may mount before the previous component's async leave
+      // finishes; wait on the module-level barrier before acquiring audio ownership.
+      await streamCallTeardownTail;
+      if (!isLive()) return;
+
+      const nativeCalls = await import("expo-callkit-telecom");
+      const nativeSession = await nativeCalls.getActiveCallSession();
+      if (!isLive()) return;
+      const metadata = nativeSession?.incomingCallEvent?.metadata;
+      const nativeOwnsAudio =
+        metadata?.bookingId === bookingId &&
+        metadata?.sessionGeneration === credentials.sessionGeneration &&
+        (nativeSession?.status === "connecting" || nativeSession?.status === "connected");
+      connectedAudioOwner = nativeOwnsAudio ? "native" : "stream";
+      const setExternalOwner = NativeModules.StreamInCallManager?.setExternalAudioSessionManaged;
+      if (nativeOwnsAudio && typeof setExternalOwner !== "function") {
+        throw new Error("Please update the app to use reliable audio routing for native incoming calls.");
+      }
+      // Set BEFORE join: Stream starts its native audio manager during join.
+      // The native integration keeps Telecom/CallKit ownership intact even when
+      // Stream's CallingX-only setup would otherwise reset its managed flag.
+      if (typeof setExternalOwner === "function") {
+        await setExternalOwner(nativeOwnsAudio);
+        if (!isLive()) return;
+      }
       activeClient = new StreamVideoClient({
         apiKey: credentials.apiKey,
         user: { id: credentials.userId, name: credentials.userName },
@@ -99,15 +199,17 @@ export function StreamCallMedia({
       });
       activeCall = activeClient.call(credentials.callType, credentials.callId);
       await activeCall.join({ create: false });
-      if (disposed || timedOut) return;
-      if (voiceCall) {
-        await activeCall.camera.disable();
-      }
-      await activeCall.microphone.enable();
-      if (disposed || timedOut) return;
-      if (!voiceCall) {
-        await activeCall.camera.enable();
-      }
+      if (!isLive()) return;
+      mediaSetupPromise = (async () => {
+        if (voiceCall) {
+          await activeCall!.camera.disable();
+          if (!isLive()) return;
+        }
+        await activeCall!.microphone.enable();
+        if (!isLive()) return;
+        if (!voiceCall) await activeCall!.camera.enable();
+      })();
+      await mediaSetupPromise;
     };
 
     setClient(null);
@@ -121,34 +223,45 @@ export function StreamCallMedia({
       }, STREAM_CONNECT_TIMEOUT_MS);
     });
 
-    void Promise.race([connect(), timeoutPromise])
+    connectionPromise = connect();
+    void Promise.race([connectionPromise, timeoutPromise])
       .then(() => {
+        if (timeout) clearTimeout(timeout);
         if (disposed || timedOut || !activeClient || !activeCall) return;
+        setAudioOwner(connectedAudioOwner);
         setClient(activeClient);
         setCall(activeCall);
       })
       .catch(async (error: unknown) => {
-        if (!disposed) {
-          setConnectionError(
-            error instanceof Error
-              ? error.message
-              : "Could not join the secure Stream call. Check your connection and try again.",
-          );
-        }
-        if (activeCall) await activeCall.leave().catch(() => undefined);
-        if (activeClient) await activeClient.disconnectUser().catch(() => undefined);
-      })
-      .finally(() => {
         if (timeout) clearTimeout(timeout);
+        if (!disposed) setCleanupPending(true);
+        let retirementSucceeded = true;
+        let message = error instanceof Error
+          ? error.message
+          : "Could not join the secure Stream call. Check your connection and try again.";
+        try {
+          await retireAttempt();
+        } catch (cleanupError) {
+          retirementSucceeded = false;
+          const detail = cleanupError instanceof Error ? ` ${cleanupError.message}` : "";
+          message = `The call could not be safely reset. Please restart the app before trying again.${detail}`;
+        }
+        if (!disposed) {
+          setConnectionError(message);
+          setCleanupPending(false);
+          setCleanupFailed(!retirementSucceeded);
+        }
       });
 
     return () => {
       disposed = true;
       if (timeout) clearTimeout(timeout);
-      if (activeCall) void activeCall.leave().catch(() => undefined);
-      if (activeClient) void activeClient.disconnectUser().catch(() => undefined);
+      void retireAttempt().catch((error: unknown) => {
+        const reason = error instanceof Error ? ` ${error.message}` : "";
+        console.error(`Stream call teardown failed; new calls are blocked for audio safety.${reason}`);
+      });
     };
-  }, [credentials.apiKey, credentials.callId, credentials.callType, credentials.sessionGeneration, credentials.token, credentials.userId, credentials.userName, retryAttempt, voiceCall]);
+  }, [bookingId, credentials.apiKey, credentials.callId, credentials.callType, credentials.sessionGeneration, credentials.token, credentials.userId, credentials.userName, retryAttempt, voiceCall]);
 
   if (connectionError) {
     return (
@@ -161,13 +274,28 @@ export function StreamCallMedia({
         </Text>
         <Pressable
           onPress={() => {
+            if (cleanupPending || cleanupFailed) return;
             setConnectionError(null);
             setRetryAttempt((attempt) => attempt + 1);
           }}
+          disabled={cleanupPending || cleanupFailed}
+          accessibilityState={{ disabled: cleanupPending || cleanupFailed }}
           testID="retry-stream-connection"
         >
-          <LinearGradient colors={BRAND_GRADIENT} style={styles.retryButton}>
-            <Text style={styles.retryButtonText}>Try again</Text>
+          <LinearGradient
+            colors={BRAND_GRADIENT}
+            style={[
+              styles.retryButton,
+              (cleanupPending || cleanupFailed) && styles.retryButtonDisabled,
+            ]}
+          >
+            <Text style={styles.retryButtonText}>
+              {cleanupPending
+                ? "Finishing cleanup…"
+                : cleanupFailed
+                  ? "Restart app to retry"
+                  : "Try again"}
+            </Text>
           </LinearGradient>
         </Pressable>
       </View>
@@ -189,6 +317,7 @@ export function StreamCallMedia({
     <StreamVideo client={client}>
       <StreamCall call={call}>
         <ActiveStreamCall
+          audioOwner={audioOwner}
           voiceCall={voiceCall}
           compact={compact}
           bookingId={bookingId}
@@ -207,6 +336,7 @@ export function StreamCallMedia({
 }
 
 function ActiveStreamCall({
+  audioOwner,
   voiceCall,
   compact,
   bookingId,
@@ -219,6 +349,7 @@ function ActiveStreamCall({
   endPending,
   endError,
 }: {
+  audioOwner: "native" | "stream";
   voiceCall: boolean;
   compact: boolean;
   bookingId: string;
@@ -237,7 +368,13 @@ function ActiveStreamCall({
   const participants = useParticipants();
   const localParticipant = useLocalParticipant();
   const callingState = useCallCallingState();
-  const audioDeviceStatus = useAudioDeviceStatus();
+  const {
+    speakerOn,
+    routingPending,
+    routeReady,
+    routeError,
+    toggleSpeaker: changeSpeakerRoute,
+  } = useCallAudioRouting(audioOwner);
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const [muted, setMuted] = useState(false);
@@ -455,20 +592,11 @@ function ActiveStreamCall({
   };
 
   const toggleSpeaker = async () => {
-    const devices = audioDeviceStatus?.devices || [];
-    const speakerOn = audioDeviceStatus?.currentEndpointType === "Speaker";
-    const target = speakerOn
-      ? devices.find((device) => device.type === "Earpiece") || devices.find((device) => device.type !== "Speaker")
-      : devices.find((device) => device.type === "Speaker");
-    if (!target) {
-      setControlError("Speaker routing is not available on this device.");
-      return;
-    }
     try {
-      await callManager.audioDevices.select(target.id);
+      await changeSpeakerRoute();
       setControlError(null);
-    } catch {
-      setControlError("Audio output could not be changed.");
+    } catch (error) {
+      setControlError(error instanceof Error ? error.message : "Audio output could not be changed.");
     }
   };
 
@@ -493,7 +621,6 @@ function ActiveStreamCall({
       ? designTokens.color.gold
       : designTokens.color.coral;
   const durationLabel = `${String(Math.floor(elapsedSeconds / 60)).padStart(2, "0")}:${String(elapsedSeconds % 60).padStart(2, "0")}`;
-  const speakerOn = audioDeviceStatus?.currentEndpointType === "Speaker";
   const fallbackName = participantTitle.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("");
 
   if (compact) {
@@ -658,7 +785,8 @@ function ActiveStreamCall({
                 active={speakerOn}
                 onPress={() => void toggleSpeaker()}
                 onPressIn={revealControls}
-                accessibilityLabel={speakerOn ? "Use earpiece audio" : "Use speaker audio"}
+                disabled={routingPending || !routeReady || endPending}
+                accessibilityLabel={speakerOn ? "Use headset or earpiece audio" : "Use speaker audio"}
                 testID="stream-toggle-speaker"
               />
               {videoActive && (
@@ -686,8 +814,8 @@ function ActiveStreamCall({
                 <Text style={styles.controlLabel}>End</Text>
               </Pressable>
             </View>
-            {(controlError || endError) && (
-              <Text style={styles.controlError} accessibilityRole="alert">{endError || controlError}</Text>
+            {(controlError || routeError || endError) && (
+              <Text style={styles.controlError} accessibilityRole="alert">{endError || controlError || routeError}</Text>
             )}
           </View>
         </Animated.View>
@@ -779,6 +907,7 @@ const styles = StyleSheet.create({
   connectionError: { color: "#FFFFFF", fontSize: 15, lineHeight: 22, fontFamily: "Inter_400Regular", textAlign: "center" },
   retryButton: { minHeight: 48, minWidth: 132, paddingHorizontal: 24, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   retryButtonText: { color: "#FFFFFF", fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  retryButtonDisabled: { opacity: 0.55 },
   compactStage: { flex: 1, overflow: "hidden", backgroundColor: designTokens.color.callScrim },
   compactWaiting: { flex: 1, alignItems: "center", justifyContent: "center" },
   compactInitials: { color: "#FFFFFF", fontSize: 24, fontFamily: "Sora_700Bold" },

@@ -1,0 +1,58 @@
+I need to prepare the existing Perfusion mobile app for an iOS development build using Expo EAS and my Apple Developer account.
+
+IMPORTANT:
+
+* This is an existing production project.
+* Mobile project path: artifacts/perfusion-mobile
+* It uses Expo SDK 54.
+* Do NOT upgrade Expo, React Native, Expo Router, or any major dependency.
+* Do NOT modify artifacts/perfusion-web.
+* Do NOT modify the backend unless absolutely required for the iOS build.
+* Do NOT create a new Expo project.
+* Preserve all existing functionality and existing Android configuration.
+* Make the minimum changes necessary for iOS EAS development builds.
+
+First inspect the existing project and report:
+
+1. Expo SDK version
+2. React Native version
+3. Expo Router version
+4. Current app.json/app.config configuration
+5. Current eas.json
+6. Existing iOS configuration, if any
+7. Current ios.bundleIdentifier, if any
+8. Whether an ios/ directory already exists
+9. Whether expo-dev-client is already installed
+10. Any existing iOS-specific plugins/configuration
+
+Then configure the existing project for iOS EAS development builds.
+
+Requirements:
+
+1. Keep the existing Expo SDK 54 setup.
+2. Ensure the project has a valid unique iOS bundle identifier.
+3. Preserve the existing Android package/application ID.
+4. Ensure eas.json contains a development profile with:
+   "developmentClient": true
+5. Add/configure the iOS development build profile only if it is missing.
+6. Do not overwrite existing EAS profiles unnecessarily.
+7. Do not expose, print, commit, or modify any Apple certificates, private keys, API keys, or secrets.
+8. Do not ask me to manually edit files if you can safely make the changes yourself.
+9. Do not run an iOS production/App Store submission.
+10. Do not change the UI or application behavior.
+
+After making changes:
+
+* Run the appropriate Expo validation checks.
+* Run expo-doctor if compatible with the existing SDK.
+* Validate eas.json.
+* Check that the project can be submitted to EAS for an iOS development build.
+* If something prevents the build, identify the exact blocker instead of changing unrelated dependencies.
+
+At the end, show me:
+A. Every file you changed.
+B. The exact changes made.
+C. The exact commands I should run next to authenticate with Expo/Apple and build the iOS development version.
+D. Any issue that must be fixed before running the build.
+
+Do not start a production build or App Store submission.

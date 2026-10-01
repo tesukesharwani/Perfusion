@@ -98,6 +98,7 @@
           "cameraPermission": "Perfusion uses the camera for secure video consultations."
         }
       ],
+      "./plugins/withCallAudioRouting",
       [
         "expo-build-properties",
         {
@@ -105,7 +106,8 @@
             "minSdkVersion": 24
           }
         }
-      ]
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,
