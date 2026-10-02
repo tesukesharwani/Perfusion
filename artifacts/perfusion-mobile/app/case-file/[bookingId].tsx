@@ -736,7 +736,8 @@ function MessageBubble({
   onOpenAttachment: (attachment: NonNullable<CaseFileMessage["attachment"]>) => void;
 }) {
   const palette = useColors();
-  const advisory = message.kind === "advisory";
+  const advisory =
+    message.kind === "clinical_advisory_reference" || message.kind === "advisory";
   const media = !advisory && !!message.attachment && isCaseFileMediaAttachment(message.attachment);
   const senderLabel = own
     ? "You"
