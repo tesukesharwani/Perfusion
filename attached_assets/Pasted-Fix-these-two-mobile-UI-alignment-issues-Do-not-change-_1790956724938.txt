@@ -1,0 +1,95 @@
+Fix these two mobile UI alignment issues. Do not change functionality or redesign unrelated parts of the app.
+
+## 1. CONSULTATIONS SCREEN — FILTER TABS AND CARDS
+
+On the Consultations screen, the filter tabs:
+
+- All
+- Scheduled
+- Ongoing
+- Completed
+- Missed
+
+are positioned too close to the first consultation card.
+
+The current layout makes the first consultation card appear to overlap/touch the filter-tab section visually.
+
+Fix the spacing so there is a clear and intentional vertical gap between:
+
+Filter tabs
+↓
+First consultation card
+
+Requirements:
+- Add appropriate vertical spacing below the filter-tab container before the consultation list begins.
+- Keep the existing tab design, shape, typography, colors, and functionality unchanged.
+- Do not move the tabs unnecessarily.
+- Do not change the consultation card design.
+- The spacing should remain consistent when switching between All/Scheduled/Ongoing/Completed/Missed.
+- Make sure the first card does not visually overlap the tabs.
+- Preserve the existing scrolling behavior.
+- Account for the horizontal scrolling/filter-tab container if it is implemented as a horizontal ScrollView.
+- Avoid using arbitrary large fixed spacing that looks wrong on different screen sizes.
+
+Use the existing spacing conventions/design system used elsewhere in the mobile app.
+
+---
+
+## 2. PROFILE SCREEN — DARK MODE CARD
+
+On the Profile screen, the Dark mode section is visually broken.
+
+Problems visible in the current UI:
+- The Dark mode card is not aligned properly with the other profile cards.
+- The card/content appears to extend or sit incorrectly relative to the screen margins.
+- "Dark mode" is using a different font size/style from the rest of the Profile screen.
+- The description text is also poorly aligned.
+- The toggle is not vertically/visually aligned with the content.
+- The overall section looks like a separate component rather than part of the existing Profile design system.
+
+Fix this section so it looks like a normal Profile settings card consistent with the other cards on the screen.
+
+Expected structure:
+
+Dark mode                         [toggle]
+Use a darker color scheme
+across the app.
+
+Requirements:
+- Use the same horizontal margins as the other Profile cards.
+- Use the same card styling, border radius, background, padding, and shadow conventions already used in Profile.
+- Align the Dark mode title with the other section/content typography.
+- Use the existing application typography rather than introducing a new font or arbitrary font styling.
+- Make the title's font size/weight consistent with comparable settings/section labels.
+- Properly align the description below the title.
+- Vertically center the toggle relative to the setting content.
+- Make sure the toggle remains inside the card boundaries.
+- Make sure no text is clipped or positioned outside the card.
+- Preserve the existing Dark mode functionality and state.
+- Do not replace the existing toggle implementation unless it is actually responsible for the layout problem.
+- Make the card responsive to different screen widths.
+- Keep the bottom navigation unaffected.
+- Keep the existing Profile layout unchanged outside this Dark mode section.
+
+IMPORTANT:
+
+First inspect the existing components/styles responsible for:
+- Consultation filter tabs
+- Consultation list/card container
+- Profile settings cards
+- Dark mode setting/toggle
+
+Identify the actual layout/spacing issue before changing code.
+
+Do not fix these issues by adding random absolute positioning or hardcoded coordinates.
+
+Reuse the existing spacing, typography, card, and settings components wherever possible.
+
+Do not redesign either screen.
+
+After making the changes, report:
+1. Files changed.
+2. What caused the consultation tab/card spacing problem.
+3. What caused the Dark mode card alignment/typography problem.
+4. What was changed to fix each issue.
+5. Confirm that Dark mode functionality itself was preserved.

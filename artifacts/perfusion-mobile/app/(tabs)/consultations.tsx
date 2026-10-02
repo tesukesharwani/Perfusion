@@ -20,6 +20,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { apiFetch } from "@/hooks/useApi";
 import { useColors } from "@/hooks/useColors";
 import { Booking } from "@/lib/mobile-models";
+import { designTokens } from "@/constants/designTokens";
 
 const STATUS_FILTERS = ["All", "Scheduled", "Ongoing", "Completed", "Missed", "Cancelled", "Rejected", "Expired"];
 
@@ -102,7 +103,7 @@ const styles = StyleSheet.create({
   filters: { paddingHorizontal: 18, paddingVertical: 12, gap: 7 },
   filter: { height: 32, paddingHorizontal: 13, borderRadius: 16, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   filterText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
-  list: { paddingHorizontal: 16 },
+  list: { paddingHorizontal: 16, paddingTop: designTokens.spacing.sm },
   cards: { gap: 12 },
   empty: { alignItems: "center", paddingTop: 70, gap: 9 },
   emptyTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },

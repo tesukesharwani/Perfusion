@@ -73,7 +73,13 @@ function ProfileRow({
   );
 }
 
-function AppearanceSetting() {
+function AppearanceSetting({
+  marginHorizontal = 0,
+  marginTop = 0,
+}: {
+  marginHorizontal?: number;
+  marginTop?: number;
+}) {
   const colors = useColors();
   const { theme, setTheme } = useAppTheme();
   const [saving, setSaving] = useState(false);
@@ -99,31 +105,33 @@ function AppearanceSetting() {
         {
           backgroundColor: colors.card,
           borderColor: colors.border,
-          flexDirection: "row",
-          alignItems: "center",
+          marginHorizontal,
+          marginTop,
         },
       ]}
     >
-      <View style={{ flex: 1, paddingRight: 12 }}>
-        <Text style={{ color: colors.foreground, fontFamily: "Inter_600SemiBold", fontSize: 15 }}>
-          Dark mode
-        </Text>
-        <Text style={{ color: colors.mutedForeground, fontSize: 12, marginTop: 4 }}>
-          Use a darker color scheme across the app.
-        </Text>
+      <View style={styles.appearanceCardContent}>
+        <View style={styles.appearanceCopy}>
+          <Text style={[styles.cardTitle, styles.appearanceTitle, { color: colors.foreground }]}>
+            Dark mode
+          </Text>
+          <Text style={[styles.rowLabel, styles.appearanceDescription, { color: colors.mutedForeground }]}>
+            Use a darker color scheme across the app.
+          </Text>
+        </View>
+        <Switch
+          value={theme === "dark"}
+          onValueChange={(enabled) => void updateTheme(enabled)}
+          disabled={saving}
+          trackColor={{ false: colors.border, true: colors.primary }}
+          thumbColor={theme === "dark" ? colors.primaryForeground : colors.card}
+          ios_backgroundColor={colors.border}
+          accessibilityRole="switch"
+          accessibilityLabel="Dark mode"
+          accessibilityState={{ checked: theme === "dark", disabled: saving }}
+          testID="profile-theme-toggle"
+        />
       </View>
-      <Switch
-        value={theme === "dark"}
-        onValueChange={(enabled) => void updateTheme(enabled)}
-        disabled={saving}
-        trackColor={{ false: colors.border, true: colors.primary }}
-        thumbColor={theme === "dark" ? colors.primaryForeground : colors.card}
-        ios_backgroundColor={colors.border}
-        accessibilityRole="switch"
-        accessibilityLabel="Dark mode"
-        accessibilityState={{ checked: theme === "dark", disabled: saving }}
-        testID="profile-theme-toggle"
-      />
     </View>
   );
 }
@@ -1016,7 +1024,10 @@ function ProviderMyProfile() {
             <ProfileValue label="Contact Phone" value={account.data?.phone || provider.data?.phone} colors={colors} last />
           </ProfileSection>
 
-          <AppearanceSetting />
+          <AppearanceSetting
+            marginHorizontal={designTokens.spacing.gutter}
+            marginTop={designTokens.spacing.md}
+          />
 
           <ProfileSection title="PROFESSIONAL DETAILS" colors={colors} style={sectionStyle}>
             <ProfileValue label="Qualification" value={selectedConsultant?.qualification} colors={colors} />
@@ -1355,6 +1366,25 @@ const styles = StyleSheet.create({
     fontFamily: "Sora_600SemiBold",
     padding: 16,
     paddingBottom: 12,
+  },
+  appearanceCardContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: designTokens.spacing.gutter,
+    paddingVertical: designTokens.spacing.gutter,
+  },
+  appearanceCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  appearanceTitle: {
+    padding: 0,
+    paddingBottom: 0,
+  },
+  appearanceDescription: {
+    marginTop: 4,
+    lineHeight: 17,
   },
   row: {
     flexDirection: "row",
