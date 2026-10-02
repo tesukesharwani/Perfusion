@@ -364,9 +364,12 @@ function ActiveStreamCall({
 }) {
   useAutoEnterPiPEffect(false);
   const call = useCall();
-  const { useParticipants, useLocalParticipant, useCallCallingState } = useCallStateHooks();
-  const participants = useParticipants();
+  const { useRemoteParticipants, useLocalParticipant, useCallCallingState } = useCallStateHooks();
+  const remoteParticipants = useRemoteParticipants();
   const localParticipant = useLocalParticipant();
+  const remoteParticipant = remoteParticipants.find(
+    (participant) => participant.userId !== localParticipant?.userId,
+  ) ?? null;
   const callingState = useCallCallingState();
   const {
     speakerOn,
@@ -387,17 +390,16 @@ function ActiveStreamCall({
   const hideControlsTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const callStartedAt = useRef<number | null>(null);
   const cameraActionInFlight = useRef(false);
-  const remoteUpgradeHandled = useRef(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const dragPosition = useRef({ x: 0, y: 0 });
   const dragOrigin = useRef({ x: 0, y: 0 });
   const pan = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
 
   useEffect(() => {
-    if (participants.length > 0 && callStartedAt.current === null) {
+    if (remoteParticipant && callStartedAt.current === null) {
       callStartedAt.current = Date.now();
     }
-  }, [participants.length]);
+  }, [remoteParticipant]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -460,7 +462,7 @@ function ActiveStreamCall({
     });
   }, [insets.bottom, insets.top, pan, revealControls, window.height, window.width]);
 
-  const remoteVideoActive = participants.some((participant) => {
+  const remoteVideoActive = remoteParticipants.some((participant) => {
     if (participant.userId === localParticipant?.userId || !participant.videoStream) return false;
     return participant.videoStream
       .getVideoTracks()
@@ -545,13 +547,9 @@ function ActiveStreamCall({
   useEffect(() => {
     if (!voiceCall || !remoteVideoActive) return;
 
-    // A published remote video track is the signal to switch this same call
-    // into its existing video layout and make the local camera available.
+    // Show incoming video without opting this participant into camera use.
     setVideoActive(true);
-    if (remoteUpgradeHandled.current) return;
-    remoteUpgradeHandled.current = true;
-    if (!cameraOn) void enableLocalCameraForVideo();
-  }, [cameraOn, enableLocalCameraForVideo, remoteVideoActive, voiceCall]);
+  }, [remoteVideoActive, voiceCall]);
 
   const toggleMicrophone = async () => {
     try {
@@ -612,7 +610,7 @@ function ActiveStreamCall({
   const stateText = String(callingState || "").toLowerCase();
   const connectionLabel = stateText.includes("reconnect")
     ? "Reconnecting"
-    : participants.length > 0
+    : remoteParticipant
       ? "Connected"
       : "Connecting";
   const statusColor = connectionLabel === "Connected"
@@ -626,9 +624,9 @@ function ActiveStreamCall({
   if (compact) {
     return (
       <View style={styles.compactStage}>
-        {participants.length ? (
+        {remoteParticipant ? (
           <ParticipantView
-            participant={participants[0]}
+            participant={remoteParticipant}
             style={styles.participantFill}
             objectFit="cover"
             videoZOrder={0}
@@ -645,7 +643,7 @@ function ActiveStreamCall({
 
   return (
     <View style={styles.container} onTouchStart={revealControls}>
-      {!videoActive || participants.length === 0 ? (
+      {!videoActive || !remoteParticipant ? (
         <LinearGradient colors={BRAND_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.waitingStage}>
           <View style={styles.waitingAvatar}>
             <Text style={styles.waitingInitials}>{fallbackName || "P"}</Text>
@@ -657,7 +655,7 @@ function ActiveStreamCall({
       ) : (
         <View style={styles.remoteStage}>
           <ParticipantView
-            participant={participants[0]}
+            participant={remoteParticipant}
             style={styles.participantFill}
             objectFit="cover"
             videoZOrder={0}
@@ -770,12 +768,12 @@ function ActiveStreamCall({
               ) : videoActive ? (
                 <StreamControl
                   icon={cameraOn ? "videocam" : "videocam-off"}
-                  label={upgradingToVideo ? "Enabling…" : cameraOn ? "Camera" : "Camera off"}
+                  label={upgradingToVideo ? "Enabling…" : cameraOn ? "Camera on" : "Camera off"}
                   active={!cameraOn}
                   onPress={() => void toggleCamera()}
                   onPressIn={revealControls}
                   disabled={upgradingToVideo}
-                  accessibilityLabel={upgradingToVideo ? "Enabling camera" : cameraOn ? "Turn camera off" : "Turn camera on"}
+                  accessibilityLabel={upgradingToVideo ? "Enabling camera" : cameraOn ? "Turn your camera off; call audio continues" : "Turn your camera on"}
                   testID="stream-toggle-camera"
                 />
               ) : null}
@@ -814,6 +812,9 @@ function ActiveStreamCall({
                 <Text style={styles.controlLabel}>End</Text>
               </Pressable>
             </View>
+            {videoActive && !cameraOn && (
+              <Text style={styles.cameraOffNote}>Your camera is off. Call audio continues.</Text>
+            )}
             {(controlError || routeError || endError) && (
               <Text style={styles.controlError} accessibilityRole="alert">{endError || controlError || routeError}</Text>
             )}
@@ -957,5 +958,6 @@ const styles = StyleSheet.create({
   endCallPressable: { width: 58, minHeight: 64, alignItems: "center", justifyContent: "center", gap: 4 },
   endCallButton: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
   hangupIcon: { transform: [{ rotate: "135deg" }] },
+  cameraOffNote: { color: "rgba(255,255,255,.88)", fontSize: 11, lineHeight: 15, textAlign: "center", fontFamily: "Inter_500Medium", paddingHorizontal: 8 },
   controlError: { color: "#FFFFFF", fontSize: 11, lineHeight: 15, textAlign: "center", fontFamily: "Inter_500Medium", paddingHorizontal: 8 },
 });
