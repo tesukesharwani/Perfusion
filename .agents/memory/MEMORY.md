@@ -38,4 +38,4 @@
 - [Native welcome splash limits](native-welcome-splash.md) — Android's native splash is a solid-color, centered-logo frame; use the in-app welcome view for gradient and bottom tagline.
 - [Mobile account email immutability](mobile-account-email-immutability.md) — profile editors display email but never submit it; self-service updates ignore it.
 - [Mobile font packaging](mobile-font-packaging.md) — use weight-specific font imports; loading fewer weights alone does not remove barrel-imported assets from Metro exports.
-- [Expo preview capture timing](expo-preview-capture-timing.md) — web screenshots do not verify native cold starts or Android picker lifecycle behavior.
+- [Expo preview capture timing](expo-preview-capture-timing.md) — Expo web captures may show transient blank/splash frames; native cold starts and picker lifecycle still need device checks.
