@@ -15,6 +15,7 @@ import {
   getListMissedCallsQueryKey,
   markMissedCallRead,
   setBaseUrl,
+  setCookieGetter,
 } from "@workspace/api-client-react";
 import { Redirect, Stack, router, usePathname, type Href } from "expo-router";
 import * as Notifications from "expo-notifications";
@@ -34,13 +35,14 @@ import { PersistentCallScreen } from "@/app/call/[bookingId]";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { CallProvider, useCall } from "@/contexts/CallContext";
 import { useColors } from "@/hooks/useColors";
-import { getBaseUrl } from "@/hooks/useApi";
+import { getBaseUrl, getStoredCookie } from "@/hooks/useApi";
 import { getPushDeviceId } from "@/lib/push-device";
 import { useIsInPiPMode } from "@/lib/stream-pip";
 import { MissedCallsNotice } from "@/components/MissedCallsNotice";
 import { AppAlert } from "@/components/AppAlert";
 
 setBaseUrl(getBaseUrl());
+setCookieGetter(Platform.OS === "web" ? null : getStoredCookie);
 SplashScreen.setOptions({ duration: 220, fade: true });
 SplashScreen.preventAutoHideAsync();
 

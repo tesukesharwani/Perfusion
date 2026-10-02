@@ -11,6 +11,25 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /profile:
+    patch:
+      operationId: updateOwnProfile
+      tags: [profile]
+      summary: Update editable details on the signed-in user's account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnProfileUpdate"
+      responses:
+        "200":
+          description: Updated account profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnProfileUpdateResponse"
+        "401": { description: Not authenticated }
   /profile/callback-device:
     get:
       operationId: getCallbackDevice
@@ -841,6 +860,22 @@ components:
       required: true
       schema: { type: string }
   schemas:
+    OwnProfileUpdate:
+      type: object
+      properties:
+        firstName: { type: ["string", "null"], maxLength: 255 }
+        lastName: { type: ["string", "null"], maxLength: 255 }
+        phone: { type: ["string", "null"], maxLength: 50 }
+        hospitalName: { type: ["string", "null"], maxLength: 255 }
+        hospitalAddress: { type: ["string", "null"], maxLength: 500 }
+        hospitalRegistrationNo: { type: ["string", "null"], maxLength: 255 }
+        hospitalRegisteredOrg: { type: ["string", "null"], maxLength: 255 }
+        profileImageUrl: { type: ["string", "null"] }
+        registrationDocumentUrl: { type: ["string", "null"] }
+      additionalProperties: false
+    OwnProfileUpdateResponse:
+      type: object
+      additionalProperties: true
     CallbackDevice:
       type: object
       required: [deviceName, phoneNumber, updatedAt]

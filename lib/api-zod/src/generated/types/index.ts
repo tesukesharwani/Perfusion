@@ -64,6 +64,8 @@ export * from './missedCall';
 export * from './missedCallCallerRole';
 export * from './missedCallCallType';
 export * from './missedCallsResponse';
+export * from './ownProfileUpdate';
+export * from './ownProfileUpdateResponse';
 export * from './passwordResetPassword';
 export * from './passwordResetRequest';
 export * from './passwordResetSessionUser';

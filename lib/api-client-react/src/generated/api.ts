@@ -56,6 +56,8 @@ import type {
   MarkMissedCallReadInput,
   MessageResponse,
   MissedCallsResponse,
+  OwnProfileUpdate,
+  OwnProfileUpdateResponse,
   PasswordResetPassword,
   PasswordResetRequest,
   PasswordResetSessionUser,
@@ -77,6 +79,77 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+
+export const getUpdateOwnProfileUrl = () => {
+
+
+
+
+  return `/api/profile`
+}
+
+/**
+ * @summary Update editable details on the signed-in user's account
+ */
+export const updateOwnProfile = async (ownProfileUpdate: OwnProfileUpdate, options?: RequestInit): Promise<OwnProfileUpdateResponse> => {
+
+  return customFetch<OwnProfileUpdateResponse>(getUpdateOwnProfileUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      ownProfileUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateOwnProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOwnProfile>>, TError,{data: BodyType<OwnProfileUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateOwnProfile>>, TError,{data: BodyType<OwnProfileUpdate>}, TContext> => {
+
+const mutationKey = ['updateOwnProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateOwnProfile>>, {data: BodyType<OwnProfileUpdate>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateOwnProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateOwnProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateOwnProfile>>>
+    export type UpdateOwnProfileMutationBody = BodyType<OwnProfileUpdate>
+    export type UpdateOwnProfileMutationError = ErrorType<void>
+
+    /**
+ * @summary Update editable details on the signed-in user's account
+ */
+export const useUpdateOwnProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOwnProfile>>, TError,{data: BodyType<OwnProfileUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateOwnProfile>>,
+        TError,
+        {data: BodyType<OwnProfileUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateOwnProfileMutationOptions(options));
+    }
 
 export const getGetCallbackDeviceUrl = () => {
 

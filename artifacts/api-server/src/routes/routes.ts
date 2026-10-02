@@ -4420,7 +4420,7 @@ export async function registerRoutes(
       const userId = req.user?.id;
       if (!userId) return res.status(401).json({ message: "Unauthorized" });
       const allowedFields = [
-        "firstName", "lastName", "phone", "email",
+        "firstName", "lastName", "phone",
         "hospitalName", "hospitalAddress", "hospitalRegistrationNo", "hospitalRegisteredOrg",
         "profileImageUrl", "registrationDocumentUrl",
       ] as const;

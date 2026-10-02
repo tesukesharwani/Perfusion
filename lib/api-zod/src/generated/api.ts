@@ -9,6 +9,40 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Update editable details on the signed-in user's account
+ */
+export const updateOwnProfileBodyFirstNameMax = 255;
+
+export const updateOwnProfileBodyLastNameMax = 255;
+
+export const updateOwnProfileBodyPhoneMax = 50;
+
+export const updateOwnProfileBodyHospitalNameMax = 255;
+
+export const updateOwnProfileBodyHospitalAddressMax = 500;
+
+export const updateOwnProfileBodyHospitalRegistrationNoMax = 255;
+
+export const updateOwnProfileBodyHospitalRegisteredOrgMax = 255;
+
+
+
+export const UpdateOwnProfileBody = zod.object({
+  "firstName": zod.string().max(updateOwnProfileBodyFirstNameMax).nullish(),
+  "lastName": zod.string().max(updateOwnProfileBodyLastNameMax).nullish(),
+  "phone": zod.string().max(updateOwnProfileBodyPhoneMax).nullish(),
+  "hospitalName": zod.string().max(updateOwnProfileBodyHospitalNameMax).nullish(),
+  "hospitalAddress": zod.string().max(updateOwnProfileBodyHospitalAddressMax).nullish(),
+  "hospitalRegistrationNo": zod.string().max(updateOwnProfileBodyHospitalRegistrationNoMax).nullish(),
+  "hospitalRegisteredOrg": zod.string().max(updateOwnProfileBodyHospitalRegisteredOrgMax).nullish(),
+  "profileImageUrl": zod.string().nullish(),
+  "registrationDocumentUrl": zod.string().nullish()
+})
+
+export const UpdateOwnProfileResponse = zod.record(zod.string(), zod.unknown())
+
+
+/**
  * @summary Get the signed-in user's callback device
  */
 export const GetCallbackDeviceResponse = zod.union([zod.object({

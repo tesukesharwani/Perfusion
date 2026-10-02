@@ -72,6 +72,7 @@ export interface User {
   lastName?: string;
   approvalStatus?: string;
   requiresAgreement?: boolean;
+  phone?: string;
   hospitalName?: string;
   hospitalAddress?: string;
   city?: string;
@@ -163,6 +164,7 @@ function normalizeUser(data: Record<string, unknown>): User {
     lastName: lastName || undefined,
     approvalStatus,
     requiresAgreement: data.requiresAgreement === true,
+    phone: typeof data.phone === "string" ? data.phone : undefined,
     hospitalName,
     hospitalAddress,
     city,

@@ -1,5 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useUpdateOwnProfile } from "@workspace/api-client-react";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
@@ -53,7 +54,6 @@ type ConsultantProfile = {
 
 type FormValues = {
   displayName: string;
-  email: string;
   city: string;
   state: string;
   phone: string;
@@ -199,6 +199,7 @@ function EditProfileForm({
   const [values, setValues] = useState<FormValues>(() => initialValues(account, provider, consultant));
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const updateOwnProfile = useUpdateOwnProfile();
 
   const setField = (field: keyof FormValues, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
@@ -208,9 +209,6 @@ function EditProfileForm({
   const save = async () => {
     const nextErrors: FieldErrors = {};
     if (!values.displayName.trim()) nextErrors.displayName = "Enter your display name.";
-    if (!values.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
-      nextErrors.email = "Enter a valid email address.";
-    }
     if (values.phone.trim() && values.phone.replace(/\D/g, "").length < 7) {
       nextErrors.phone = "Enter a valid contact phone.";
     }
@@ -231,19 +229,18 @@ function EditProfileForm({
       const names = values.displayName.trim().split(/\s+/);
       const firstName = names.shift() || "";
       const lastName = names.join(" ");
-      const response = await apiFetch("/api/profile", {
-        method: "PATCH",
-        body: JSON.stringify({
+      try {
+        await updateOwnProfile.mutateAsync({
+          data: {
           firstName,
           lastName,
-          email: values.email.trim(),
           phone: values.phone.trim(),
-        }),
-      });
-      const accountResult = await response.json().catch(() => ({}));
-      if (!response.ok) {
+          },
+        });
+      } catch (cause) {
         setFieldErrors({
-          [fieldForServerMessage(accountResult.message, "email")]: accountResult.message || "Could not save your account details.",
+          [fieldForServerMessage(cause instanceof Error ? cause.message : undefined, "displayName")]:
+            cause instanceof Error ? cause.message : "Could not save your account details.",
         });
         return;
       }
@@ -350,7 +347,13 @@ function EditProfileForm({
       )}
 
       <ProviderEditField label="DISPLAY NAME" value={values.displayName} onChangeText={(text) => setField("displayName", text)} error={fieldErrors.displayName} colors={colors} />
-      <ProviderEditField label="EMAIL" value={values.email} onChangeText={(text) => setField("email", text)} error={fieldErrors.email} keyboardType="email-address" colors={colors} />
+      <ProviderEditField
+        label="EMAIL"
+        value={account.email || ""}
+        editable={false}
+        helperText="Email is used for sign-in and cannot be changed here."
+        colors={colors}
+      />
       <ProviderEditField label="CITY" value={values.city} onChangeText={(text) => setField("city", text)} error={fieldErrors.city} colors={colors} />
       <ProviderEditField label="STATE" value={values.state} onChangeText={(text) => setField("state", text)} error={fieldErrors.state} colors={colors} />
       <ProviderEditField label="CONTACT PHONE" value={values.phone} onChangeText={(text) => setField("phone", text)} error={fieldErrors.phone} keyboardType="phone-pad" colors={colors} />
@@ -383,7 +386,6 @@ function initialValues(
   const parts = (provider?.location || account.location || "").split(",").map((part) => part.trim());
   return {
     displayName: consultant?.name || fullName || account.name || "",
-    email: account.email || "",
     city: provider?.location !== undefined ? parts[0] || "" : account.city || "",
     state: provider?.location !== undefined ? parts.slice(1).join(", ") || "" : account.state || "",
     phone: account.phone || provider?.phone || "",
@@ -403,7 +405,6 @@ function fieldForServerMessage(message: unknown, fallback: keyof FormValues): ke
   const text = message.toLowerCase();
   const matches: Array<[string[], keyof FormValues]> = [
     [["display name", "name"], "displayName"],
-    [["email"], "email"],
     [["city", "location"], "city"],
     [["state"], "state"],
     [["phone"], "phone"],
@@ -423,16 +424,20 @@ function ProviderEditField({
   label,
   value,
   onChangeText,
+  editable = true,
   colors,
   error,
+  helperText,
   keyboardType = "default",
   multiline = false,
 }: {
   label: string;
   value: string;
-  onChangeText: (value: string) => void;
+  onChangeText?: (value: string) => void;
+  editable?: boolean;
   colors: ReturnType<typeof useColors>;
   error?: string;
+  helperText?: string;
   keyboardType?: "default" | "email-address" | "phone-pad" | "numeric" | "decimal-pad";
   multiline?: boolean;
 }) {
@@ -442,6 +447,8 @@ function ProviderEditField({
       <TextInput
         value={value}
         onChangeText={onChangeText}
+        editable={editable}
+        accessibilityState={{ disabled: !editable }}
         placeholder={label}
         placeholderTextColor={colors.mutedForeground}
         keyboardType={keyboardType}
@@ -451,10 +458,11 @@ function ProviderEditField({
         style={[
           styles.input,
           multiline && styles.multiline,
-          { color: colors.foreground, backgroundColor: colors.card, borderColor: error ? colors.destructive : colors.border },
+          { color: colors.foreground, backgroundColor: colors.card, borderColor: error ? colors.destructive : colors.border, opacity: editable ? 1 : 0.72 },
         ]}
       />
       {error && <Text style={styles.errorText}>{error}</Text>}
+      {helperText && <Text style={[styles.helperText, { color: colors.mutedForeground }]}>{helperText}</Text>}
     </View>
   );
 }
@@ -471,6 +479,7 @@ const styles = StyleSheet.create({
   input: { minHeight: 47, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 15, fontFamily: "Inter_400Regular" },
   multiline: { minHeight: 110, paddingTop: 11, textAlignVertical: "top" },
   errorText: { color: "#DB2841", fontSize: 12, marginTop: 5 },
+  helperText: { fontSize: 12, marginTop: 5 },
   selectorBlock: { gap: 5, marginBottom: 3 },
   chip: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8 },
   saveButton: { minHeight: 49, borderRadius: 25, alignItems: "center", justifyContent: "center", marginTop: 4 },

@@ -206,9 +206,23 @@ export default function ProfileScreen() {
           { backgroundColor: colors.card, borderColor: colors.border },
         ]}
       >
-        <Text style={[styles.cardTitle, { color: colors.foreground }]}>
-          Account Details
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 }}>
+          <Text style={[styles.cardTitle, { color: colors.foreground, padding: 0 }]}>
+            Account Details
+          </Text>
+          {user?.role === "care_seeker" && (
+            <Pressable
+              onPress={() => router.push("/edit-seeker-profile" as never)}
+              style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 6, paddingLeft: 10 }}
+              accessibilityRole="button"
+              accessibilityLabel="Edit account details"
+              testID="edit-seeker-profile"
+            >
+              <Feather name="edit-2" size={15} color={colors.primary} />
+              <Text style={{ color: colors.primary, fontFamily: "Inter_600SemiBold", fontSize: 13 }}>Edit</Text>
+            </Pressable>
+          )}
+        </View>
         <ProfileRow
           icon="mail-outline"
           label="Email"
@@ -219,6 +233,12 @@ export default function ProfileScreen() {
           icon="person-outline"
           label="Name"
           value={user?.name}
+          colors={colors}
+        />
+        <ProfileRow
+          icon="call-outline"
+          label="Phone"
+          value={user?.phone}
           colors={colors}
         />
         <ProfileRow
