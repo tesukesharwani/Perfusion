@@ -20,6 +20,8 @@ import {
 import { Redirect, Stack, router, usePathname, type Href } from "expo-router";
 import * as Notifications from "expo-notifications";
 import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import * as SystemUI from "expo-system-ui";
 import React, { useEffect, useRef, useState } from "react";
 import { AppState, Platform, Pressable, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -32,6 +34,7 @@ import { IncomingCallOverlay } from "@/components/IncomingCallOverlay";
 import { InAppCallContainer } from "@/components/InAppCallContainer";
 import { AppAlertHost } from "@/components/AppAlert";
 import { PersistentCallScreen } from "@/app/call/[bookingId]";
+import { AppThemeProvider, useAppTheme } from "@/contexts/AppThemeContext";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { CallProvider, useCall } from "@/contexts/CallContext";
 import { useColors } from "@/hooks/useColors";
@@ -54,6 +57,25 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+function ThemedSystemChrome() {
+  const colors = useColors();
+  const { theme } = useAppTheme();
+
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    void SystemUI.setBackgroundColorAsync(colors.background).catch((error: unknown) => {
+      console.warn("Could not update the native app background for the selected theme.", error);
+    });
+  }, [colors.background]);
+
+  return (
+    <StatusBar
+      style={theme === "dark" ? "light" : "dark"}
+      backgroundColor={colors.background}
+    />
+  );
+}
 
 function ActiveCallHost() {
   const { activeCall, callMinimized, setCallMinimized } = useCall();
@@ -365,7 +387,14 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
 
   return (
     <>
-      <Stack screenOptions={{ headerBackTitle: "Back" }}>
+      <Stack
+        screenOptions={{
+          headerBackTitle: "Back",
+          headerStyle: { backgroundColor: colors.background },
+          headerTintColor: colors.foreground,
+          headerTitleStyle: { color: colors.foreground },
+        }}
+      >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
           name="login"
@@ -449,21 +478,24 @@ export default function RootLayout() {
   if (!fontsReady) return null;
 
   return (
-    <SafeAreaProvider>
-      <ErrorBoundary>
-        <QueryClientProvider client={queryClient}>
-          <GestureHandlerRootView style={{ flex: 1 }}>
-            <KeyboardProvider>
-              <AuthProvider>
-                <CallProvider>
-                  <RootLayoutNav fontsReady={fontsReady} />
-                  <AppAlertHost />
-                </CallProvider>
-              </AuthProvider>
-            </KeyboardProvider>
-          </GestureHandlerRootView>
-        </QueryClientProvider>
-      </ErrorBoundary>
-    </SafeAreaProvider>
+    <AppThemeProvider>
+      <SafeAreaProvider>
+        <ThemedSystemChrome />
+        <ErrorBoundary>
+          <QueryClientProvider client={queryClient}>
+            <GestureHandlerRootView style={{ flex: 1 }}>
+              <KeyboardProvider>
+                <AuthProvider>
+                  <CallProvider>
+                    <RootLayoutNav fontsReady={fontsReady} />
+                    <AppAlertHost />
+                  </CallProvider>
+                </AuthProvider>
+              </KeyboardProvider>
+            </GestureHandlerRootView>
+          </QueryClientProvider>
+        </ErrorBoundary>
+      </SafeAreaProvider>
+    </AppThemeProvider>
   );
 }

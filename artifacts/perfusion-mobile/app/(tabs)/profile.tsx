@@ -24,6 +24,7 @@ import { File as ExpoFile } from "expo-file-system";
 import { fetch as expoFetch } from "expo/fetch";
 
 import { AppAlert, AppAlertPanel } from "@/components/AppAlert";
+import { useAppTheme } from "@/contexts/AppThemeContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { BrandMark } from "@/components/BrandMark";
 import { ScreenHeading } from "@/components/ScreenHeading";
@@ -66,6 +67,61 @@ function ProfileRow({
           {value}
         </Text>
       </View>
+    </View>
+  );
+}
+
+function AppearanceSetting() {
+  const colors = useColors();
+  const { theme, setTheme } = useAppTheme();
+  const [saving, setSaving] = useState(false);
+
+  const updateTheme = async (enabled: boolean) => {
+    setSaving(true);
+    try {
+      await setTheme(enabled ? "dark" : "light");
+    } catch {
+      AppAlert.alert(
+        "Theme preference not saved",
+        "Your device couldn't save this preference. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: colors.card,
+          borderColor: colors.border,
+          flexDirection: "row",
+          alignItems: "center",
+        },
+      ]}
+    >
+      <View style={{ flex: 1, paddingRight: 12 }}>
+        <Text style={{ color: colors.foreground, fontFamily: "Inter_600SemiBold", fontSize: 15 }}>
+          Dark mode
+        </Text>
+        <Text style={{ color: colors.mutedForeground, fontSize: 12, marginTop: 4 }}>
+          Use a darker color scheme across the app.
+        </Text>
+      </View>
+      <Switch
+        value={theme === "dark"}
+        onValueChange={(enabled) => void updateTheme(enabled)}
+        disabled={saving}
+        trackColor={{ false: colors.border, true: colors.primary }}
+        thumbColor={theme === "dark" ? colors.primaryForeground : colors.card}
+        ios_backgroundColor={colors.border}
+        accessibilityRole="switch"
+        accessibilityLabel="Dark mode"
+        accessibilityState={{ checked: theme === "dark", disabled: saving }}
+        testID="profile-theme-toggle"
+      />
     </View>
   );
 }
@@ -270,6 +326,8 @@ export default function ProfileScreen() {
           </View>
         </View>
       </View>
+
+      <AppearanceSetting />
 
       {user?.role === "provider" && (
         <View
@@ -945,6 +1003,8 @@ function ProviderMyProfile() {
             <ProfileValue label="Contact Phone" value={account.data?.phone || provider.data?.phone} colors={colors} last />
           </ProfileSection>
 
+          <AppearanceSetting />
+
           <ProfileSection title="PROFESSIONAL DETAILS" colors={colors} style={sectionStyle}>
             <ProfileValue label="Qualification" value={selectedConsultant?.qualification} colors={colors} />
             <ProfileValue label="Specialization" value={selectedConsultant?.specialization} colors={colors} />
@@ -1015,7 +1075,10 @@ function ProviderMyProfile() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {portfolioPhotos.map((photo) => (
                 <Pressable key={photo.id} onPress={() => setSelectedPortfolioPhoto(photo)}>
-                  <Image source={{ uri: absoluteFileUrl(photo.url) }} style={providerProfileStyles.portfolioPhoto} />
+                  <Image
+                    source={{ uri: absoluteFileUrl(photo.url) }}
+                    style={[providerProfileStyles.portfolioPhoto, { backgroundColor: colors.plumTint }]}
+                  />
                 </Pressable>
               ))}
               <Pressable
@@ -1348,7 +1411,7 @@ const providerProfileStyles = StyleSheet.create({
   actionRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 12, minHeight: 44 },
   signatureImage: { width: "100%", height: 78, borderRadius: 10 },
   signatureEmpty: { height: 78, borderWidth: 1, borderStyle: "dashed", borderRadius: 10, alignItems: "center", justifyContent: "center", gap: 4 },
-  portfolioPhoto: { width: 72, height: 72, borderRadius: designTokens.radius.small, backgroundColor: designTokens.color.plumTint },
+  portfolioPhoto: { width: 72, height: 72, borderRadius: designTokens.radius.small },
   portfolioAdd: { width: 72, height: 72, borderRadius: designTokens.radius.small, borderWidth: 1.5, borderStyle: "dashed", alignItems: "center", justifyContent: "center" },
   portfolioText: { fontSize: 14, lineHeight: 21 },
   eyebrow: { fontSize: 10, fontFamily: "Inter_700Bold", letterSpacing: 0.35 },

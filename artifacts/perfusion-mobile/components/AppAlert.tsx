@@ -173,9 +173,9 @@ export function AppAlertPanel({ title, message, buttons, onPressButton }: PanelP
       ? palette.success
       : palette.primary;
   const iconBackground = isError || hasDestructiveAction
-    ? designTokens.color.redTint
+    ? palette.redTint
     : isSuccess
-      ? designTokens.color.greenTint
+      ? palette.greenTint
       : palette.accent;
   const stacked = buttons.length > 2;
   const primaryIndex = buttons.reduce(
@@ -223,7 +223,7 @@ export function AppAlertPanel({ title, message, buttons, onPressButton }: PanelP
             : cancel
               ? palette.muted
               : primary
-                ? designTokens.color.coralDark
+                ? palette.primaryAction
                 : palette.card;
           const foregroundColor = filled ? palette.primaryForeground : palette.foreground;
           return (

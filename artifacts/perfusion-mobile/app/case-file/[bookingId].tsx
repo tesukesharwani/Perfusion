@@ -347,7 +347,7 @@ export default function CaseFileScreen() {
         <View testID="case-file-conditions" style={styles.conditionRow}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={{ flex: 1 }}>
             {allergy ? (
-              <Pressable onPress={() => setSheet("summary")} accessibilityRole="button" accessibilityLabel={`Allergy: ${allergy}. Open Clinical Summary`} style={[styles.chip, { backgroundColor: designTokens.color.redTint, borderColor: palette.conversationBorder }]}>
+              <Pressable onPress={() => setSheet("summary")} accessibilityRole="button" accessibilityLabel={`Allergy: ${allergy}. Open Clinical Summary`} style={[styles.chip, { backgroundColor: palette.redTint, borderColor: palette.conversationBorder }]}>
                 <Feather name="alert-triangle" size={12} color={palette.destructive} />
                 <Text numberOfLines={1} style={[styles.chipText, { color: palette.destructive }]}>Allergy: {allergy}</Text>
               </Pressable>
@@ -377,7 +377,7 @@ export default function CaseFileScreen() {
           testID="case-file-presenting-complaint"
           style={[styles.complaint, { borderTopColor: palette.conversationBorder }]}
         >
-          <View style={[styles.complaintIcon, { backgroundColor: designTokens.color.blueTint }]}>
+          <View style={[styles.complaintIcon, { backgroundColor: palette.blueTint }]}>
             <Feather name="file-text" size={16} color={palette.blue} />
           </View>
           <View style={{ flex: 1 }}>
@@ -410,11 +410,11 @@ export default function CaseFileScreen() {
           </View>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vitalStrip} testID="case-file-vitals-strip">
-          <VitalCell label="BP" value={latest?.systolicBp ? `${latest.systolicBp}/${latest.diastolicBp || "—"}` : "—"} detail="mmHg" accent={designTokens.color.coral} tint={designTokens.color.coralTint} />
-          <VitalCell label="HR" value={latest?.heartRate != null ? `${latest.heartRate}` : "—"} detail="bpm" accent={designTokens.color.plum} tint={designTokens.color.plumTint} />
-          <VitalCell label="I/O" value={latest?.intake != null || latest?.output != null ? `${(latest?.intake || 0) - (latest?.output || 0)} mL` : "—"} detail={`UO ${latest?.hourlyUrineOutput ?? "—"} mL/hr`} accent={designTokens.color.green} tint={designTokens.color.greenTint} />
-          <VitalCell label="RR" value={latest?.respiratoryRate != null ? `${latest.respiratoryRate}` : "—"} detail="/min" accent={designTokens.color.blue} tint={designTokens.color.blueTint} />
-          <VitalCell label="GCS" value={latest?.gcs != null ? `${latest.gcs}/15` : "—"} detail={latest?.observedAt ? new Date(latest.observedAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "Not recorded"} accent={designTokens.color.gold} tint={designTokens.color.goldTint} />
+          <VitalCell label="BP" value={latest?.systolicBp ? `${latest.systolicBp}/${latest.diastolicBp || "—"}` : "—"} detail="mmHg" accent={palette.primary} tint={palette.coralTint} />
+          <VitalCell label="HR" value={latest?.heartRate != null ? `${latest.heartRate}` : "—"} detail="bpm" accent={palette.quiet} tint={palette.plumTint} />
+          <VitalCell label="I/O" value={latest?.intake != null || latest?.output != null ? `${(latest?.intake || 0) - (latest?.output || 0)} mL` : "—"} detail={`UO ${latest?.hourlyUrineOutput ?? "—"} mL/hr`} accent={palette.success} tint={palette.greenTint} />
+          <VitalCell label="RR" value={latest?.respiratoryRate != null ? `${latest.respiratoryRate}` : "—"} detail="/min" accent={palette.blue} tint={palette.blueTint} />
+          <VitalCell label="GCS" value={latest?.gcs != null ? `${latest.gcs}/15` : "—"} detail={latest?.observedAt ? new Date(latest.observedAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "Not recorded"} accent={palette.warning} tint={palette.goldTint} />
         </ScrollView>
       </View>
 
@@ -468,7 +468,7 @@ export default function CaseFileScreen() {
             </Pressable>
           )}
           {capabilities.canComposeAdvisory && (
-            <Pressable onPress={() => setSheet("advisory")} style={[styles.composeIcon, { backgroundColor: designTokens.color.goldTint }]} accessibilityLabel="Add Clinical Advisory">
+            <Pressable onPress={() => setSheet("advisory")} style={[styles.composeIcon, { backgroundColor: palette.goldTint }]} accessibilityLabel="Add Clinical Advisory">
               <Feather name="edit-3" size={20} color={palette.foreground} />
             </Pressable>
           )}
@@ -1181,7 +1181,7 @@ function StateView({ loading, label, retry }: { loading?: boolean; label: string
 
   return (
     <View style={[styles.state, { backgroundColor: palette.background }]}>
-      <View style={styles.stateSkeletonTop}>
+      <View style={[styles.stateSkeletonTop, { backgroundColor: palette.card }]}>
         <SkeletonBlock width={40} height={40} radius={14} />
         <View style={styles.stateSkeletonTitle}>
           <SkeletonBlock width="62%" height={14} />
@@ -1320,7 +1320,7 @@ const styles = StyleSheet.create({
   stateLabel: { fontSize: 14, fontFamily: "Inter_500Medium", textAlign: "center" },
   retry: { fontSize: 13, fontFamily: "Inter_700Bold", padding: 8 },
   stateCard: { width: "100%", maxWidth: 360 },
-  stateSkeletonTop: { width: "100%", maxWidth: 360, flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: 18, backgroundColor: "#FFFFFF" },
+  stateSkeletonTop: { width: "100%", maxWidth: 360, flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: 18 },
   stateSkeletonTitle: { flex: 1, gap: 8 },
   stateSkeletonVitals: { width: "100%", maxWidth: 360, marginTop: 4 },
   stateSkeletonMessages: { width: "100%", maxWidth: 360, gap: 10, marginTop: 10 },

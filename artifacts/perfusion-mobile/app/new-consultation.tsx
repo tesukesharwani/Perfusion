@@ -687,7 +687,7 @@ export default function NewConsultationScreen() {
                                 <Image
                                   key={photo.id}
                                   source={{ uri: photoUri }}
-                                  style={styles.portfolioPhotoTile}
+                                  style={[styles.portfolioPhotoTile, { backgroundColor: palette.plumTint }]}
                                   accessibilityLabel={photo.filename || "Consultant portfolio photo"}
                                 />
                               ) : null;
@@ -811,9 +811,9 @@ function ConsultantCard({
         {next ? <>
           <View style={{ flex: 1 }}>
             <Text style={[styles.nextLabel, { color: palette.mutedForeground }]}>NEXT AVAILABLE</Text>
-            <Pressable onPress={() => onChoose(next)} style={styles.nextChip}>
+            <Pressable onPress={() => onChoose(next)} style={[styles.nextChip, { backgroundColor: palette.greenTint }]}>
               <Feather name="clock" size={13} color={palette.success} />
-              <Text style={styles.nextChipText}>{next.appointmentSlot || `${prettyDate(next.date)} · ${timeLabel(next.start)}`}</Text>
+              <Text style={[styles.nextChipText, { color: palette.success }]}>{next.appointmentSlot || `${prettyDate(next.date)} · ${timeLabel(next.start)}`}</Text>
             </Pressable>
           </View>
           <Pressable onPress={onOpenSlots} style={styles.allSlots} accessibilityRole="button">
@@ -889,8 +889,8 @@ const styles = StyleSheet.create({
   credentials: { fontSize: 10, lineHeight: 14, fontFamily: "Inter_400Regular", marginTop: 3 },
   nextRow: { minHeight: 58, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 8 },
   nextLabel: { fontSize: 9, letterSpacing: 0.6, fontFamily: "Inter_700Bold", marginBottom: 4 },
-  nextChip: { minHeight: 40, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5, borderRadius: designTokens.radius.small, paddingHorizontal: 10, paddingVertical: 7, backgroundColor: designTokens.color.greenTint },
-  nextChipText: { color: designTokens.color.green, fontFamily: "Inter_700Bold", fontSize: 10 },
+  nextChip: { minHeight: 40, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5, borderRadius: designTokens.radius.small, paddingHorizontal: 10, paddingVertical: 7 },
+  nextChipText: { fontFamily: "Inter_700Bold", fontSize: 10 },
   allSlots: { minHeight: 44, flexDirection: "row", alignItems: "center", paddingLeft: 8, paddingBottom: 2 },
   allSlotsText: { fontSize: 11, fontFamily: "Inter_700Bold" },
   bookedOut: { height: 32, flexDirection: "row", alignItems: "center", gap: 7, borderRadius: 9, paddingHorizontal: 10 },
@@ -979,5 +979,5 @@ const styles = StyleSheet.create({
   portfolioDescription: { fontSize: 12, lineHeight: 19, fontFamily: "Inter_400Regular" },
   portfolioEmpty: { alignItems: "center", gap: 10, paddingVertical: 24 },
   portfolioPhotoGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  portfolioPhotoTile: { width: "31%", aspectRatio: 1, borderRadius: 12, backgroundColor: designTokens.color.plumTint },
+  portfolioPhotoTile: { width: "31%", aspectRatio: 1, borderRadius: 12 },
 });

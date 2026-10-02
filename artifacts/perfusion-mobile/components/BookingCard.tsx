@@ -102,13 +102,13 @@ export function BookingCard({ booking, dashboard = false, onStatusToggle, status
     booking.status.toLowerCase() === "ongoing";
   const videoAvailable = callsAvailable;
   const statusTint = status.text === palette.success
-    ? designTokens.color.greenTint
+    ? palette.greenTint
     : status.text === palette.warning
-      ? designTokens.color.goldTint
+      ? palette.goldTint
       : status.text === palette.blue
-        ? designTokens.color.blueTint
+        ? palette.blueTint
         : status.text === palette.quiet
-          ? designTokens.color.plumTint
+          ? palette.plumTint
           : palette.muted;
 
   const toggleExpanded = () => {
@@ -153,7 +153,7 @@ export function BookingCard({ booking, dashboard = false, onStatusToggle, status
   return (
     <View style={[styles.row, { backgroundColor: palette.card, borderColor: palette.border }]}>
       <View style={styles.rowMain}>
-        <View style={[styles.badge, { backgroundColor: seeker ? designTokens.color.coralTint : designTokens.color.plumTint }]}>
+        <View style={[styles.badge, { backgroundColor: seeker ? palette.coralTint : palette.plumTint }]}>
           <Text style={[styles.badgeText, { color: seeker ? palette.primary : palette.quiet }]}>{badgeLabel}</Text>
         </View>
         <View style={styles.rowBody}>
