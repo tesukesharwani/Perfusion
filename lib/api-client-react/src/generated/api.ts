@@ -53,6 +53,7 @@ import type {
   GetProviderRegistrationDocumentSignedUrl200,
   HealthStatus,
   ListMissedCallsParams,
+  ListProviderRingingDevices200,
   MarkMissedCallRead200,
   MarkMissedCallReadInput,
   MessageResponse,
@@ -63,6 +64,8 @@ import type {
   PasswordResetRequest,
   PasswordResetSessionUser,
   PasswordResetVerification,
+  SelectProviderRingingDevice200,
+  SelectProviderRingingDeviceBody,
   StreamCallCredentials,
   UpdateBookingStatusBody,
   UploadProviderConsultantMediaBody,
@@ -150,6 +153,154 @@ export const useUpdateOwnProfile = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateOwnProfileMutationOptions(options));
+    }
+
+export const getListProviderRingingDevicesUrl = () => {
+
+
+
+
+  return `/api/profile/ringing-devices`
+}
+
+/**
+ * @summary List the provider's registered mobile ringing installations and saved choice
+ */
+export const listProviderRingingDevices = async ( options?: RequestInit): Promise<ListProviderRingingDevices200> => {
+
+  return customFetch<ListProviderRingingDevices200>(getListProviderRingingDevicesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListProviderRingingDevicesQueryKey = () => {
+    return [
+    `/api/profile/ringing-devices`
+    ] as const;
+    }
+
+
+export const getListProviderRingingDevicesQueryOptions = <TData = Awaited<ReturnType<typeof listProviderRingingDevices>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listProviderRingingDevices>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListProviderRingingDevicesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProviderRingingDevices>>> = ({ signal }) => listProviderRingingDevices({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listProviderRingingDevices>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListProviderRingingDevicesQueryResult = NonNullable<Awaited<ReturnType<typeof listProviderRingingDevices>>>
+export type ListProviderRingingDevicesQueryError = ErrorType<void>
+
+
+/**
+ * @summary List the provider's registered mobile ringing installations and saved choice
+ */
+
+export function useListProviderRingingDevices<TData = Awaited<ReturnType<typeof listProviderRingingDevices>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listProviderRingingDevices>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListProviderRingingDevicesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSelectProviderRingingDeviceUrl = () => {
+
+
+
+
+  return `/api/profile/ringing-devices`
+}
+
+/**
+ * @summary Persist one owned registered mobile device for incoming provider calls
+ */
+export const selectProviderRingingDevice = async (selectProviderRingingDeviceBody: SelectProviderRingingDeviceBody, options?: RequestInit): Promise<SelectProviderRingingDevice200> => {
+
+  return customFetch<SelectProviderRingingDevice200>(getSelectProviderRingingDeviceUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      selectProviderRingingDeviceBody,)
+  }
+);}
+
+
+
+
+export const getSelectProviderRingingDeviceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof selectProviderRingingDevice>>, TError,{data: BodyType<SelectProviderRingingDeviceBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof selectProviderRingingDevice>>, TError,{data: BodyType<SelectProviderRingingDeviceBody>}, TContext> => {
+
+const mutationKey = ['selectProviderRingingDevice'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof selectProviderRingingDevice>>, {data: BodyType<SelectProviderRingingDeviceBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  selectProviderRingingDevice(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SelectProviderRingingDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof selectProviderRingingDevice>>>
+    export type SelectProviderRingingDeviceMutationBody = BodyType<SelectProviderRingingDeviceBody>
+    export type SelectProviderRingingDeviceMutationError = ErrorType<void>
+
+    /**
+ * @summary Persist one owned registered mobile device for incoming provider calls
+ */
+export const useSelectProviderRingingDevice = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof selectProviderRingingDevice>>, TError,{data: BodyType<SelectProviderRingingDeviceBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof selectProviderRingingDevice>>,
+        TError,
+        {data: BodyType<SelectProviderRingingDeviceBody>},
+        TContext
+      > => {
+      return useMutation(getSelectProviderRingingDeviceMutationOptions(options));
     }
 
 export const getGetCallbackDeviceUrl = () => {

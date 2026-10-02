@@ -38,6 +38,7 @@ export const users = pgTable("users", {
   verificationCode: varchar("verification_code", { length: 6 }),
   verificationCodeExpiresAt: timestamp("verification_code_expires_at"),
   phone: varchar("phone", { length: 20 }),
+  callRingingInstallationId: varchar("call_ringing_installation_id", { length: 120 }),
   hospitalName: varchar("hospital_name", { length: 255 }),
   hospitalAddress: varchar("hospital_address", { length: 500 }),
   hospitalRegistrationNo: varchar("hospital_registration_no", { length: 100 }),
@@ -55,6 +56,7 @@ export const insertUserSchema = createInsertSchema(users).omit({
   createdAt: true, 
   updatedAt: true,
   isActive: true,
+  callRingingInstallationId: true,
   profileImageUrl: true,
 });
 

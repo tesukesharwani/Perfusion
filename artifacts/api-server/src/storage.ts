@@ -1,4 +1,5 @@
 import { eq, and, desc, gte, lte, or, ne, inArray, notInArray } from "drizzle-orm";
+import { incomingCallInstallationCondition } from "./services/call-installation-routing";
 import { randomUUID } from "crypto";
 import { db, getPool } from "./db";
 import {
@@ -1173,11 +1174,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getActiveCallSessionsForRecipient(recipientUserId: string, installationId?: string): Promise<DbCallSession[]> {
-    // Provider-originated calls target one seeker installation. Never expose
-    // legacy/null-target sessions through an account-wide fallback.
-    const callerTarget = typeof installationId === "string"
-      ? or(ne(callSessionsTable.callerRole, "provider"), eq(callSessionsTable.recipientInstallationId, installationId))
-      : ne(callSessionsTable.callerRole, "provider");
+    // Either role can target an installation. Keep legacy unselected provider
+    // accounts working, but never broaden an explicitly selected recipient.
+    const callerTarget = incomingCallInstallationCondition(installationId);
     return await db.select().from(callSessionsTable).where(
       and(
         eq(callSessionsTable.recipientUserId, recipientUserId),

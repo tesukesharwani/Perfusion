@@ -38,6 +38,8 @@ Supply parameters privately using Maestro `-e NAME=value` on your test workstati
   `COMPLETED_BOOKING_ID` (fixtures owned by both test accounts)
 - `ORIGINAL_SEEKER_NAME`, `EDITED_SEEKER_NAME`
 - `CALL_CANCEL_LABEL` (exact visible cancellation control on the installed APK).
+- `RINGING_INSTALLATION_ID` (an actual registered mobile installation owned by
+  the provider QA account, for the callback-device selection flow).
 
 From the mobile directory:
 
@@ -65,6 +67,15 @@ answer/decline/cancel races, actual remote live video on BOTH phones, mute/camer
 speaker/Bluetooth, audio↔video, minimize/PiP, background/locked/killed app, generation
 isolation, reconnection, and repeated calls. A one-phone call-cancel flow and
 participant-selection unit tests cannot verify WebRTC delivery.
+
+The additional provider callback-device flow changes the account's ringing
+preference, checks its selected indicator after restart, and opens missed-call
+history from Account rather than a global banner. It is also authored but
+UNEXECUTED; use only a disposable provider account. Verify actual ringing with
+two registered provider phones and a separate seeker phone. A provider that has
+never selected a ringing device retains its legacy account-wide behavior until
+a choice is made. A saved choice stays in place even if its push token disappears;
+calls then fail explicitly until that phone registers again or another is chosen.
 
 Login helpers log out when needed but intentionally do not clear app data:
 clearing SecureStore would regenerate the installation ID and invalidate the

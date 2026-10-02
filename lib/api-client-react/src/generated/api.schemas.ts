@@ -682,6 +682,37 @@ export interface ConsultantAvailabilityUpdate {
   [key: string]: unknown;
  }
 
+export type ListProviderRingingDevices200DevicesItemPlatform = typeof ListProviderRingingDevices200DevicesItemPlatform[keyof typeof ListProviderRingingDevices200DevicesItemPlatform];
+
+
+export const ListProviderRingingDevices200DevicesItemPlatform = {
+  android: 'android',
+  ios: 'ios',
+} as const;
+
+export type ListProviderRingingDevices200DevicesItem = {
+  installationId: string;
+  platform: ListProviderRingingDevices200DevicesItemPlatform;
+};
+
+export type ListProviderRingingDevices200 = {
+  /** @nullable */
+  selectedInstallationId: string | null;
+  devices: ListProviderRingingDevices200DevicesItem[];
+};
+
+export type SelectProviderRingingDeviceBody = {
+  /**
+     * @minLength 8
+     * @maxLength 120
+     */
+  installationId: string;
+};
+
+export type SelectProviderRingingDevice200 = {
+  selectedInstallationId: string;
+};
+
 export type UploadProviderConsultantMediaBodyKind = typeof UploadProviderConsultantMediaBodyKind[keyof typeof UploadProviderConsultantMediaBodyKind];
 
 

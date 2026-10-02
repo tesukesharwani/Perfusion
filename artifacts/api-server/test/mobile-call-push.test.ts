@@ -28,3 +28,10 @@ test("keeps seeker-to-provider incoming calls account-wide", () => {
     },
   );
 });
+
+test("limits seeker-to-provider push to the provider's selected installation", () => {
+  assert.deepEqual(buildIncomingCallTokenLookup("provider-1", "seeker", "installation-42"), {
+    query: "SELECT token, platform, token_type, device_id FROM mobile_push_tokens WHERE user_id = $1 AND device_id = $2",
+    values: ["provider-1", "installation-42"],
+  });
+});

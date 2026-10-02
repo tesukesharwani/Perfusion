@@ -24,6 +24,8 @@ import { sendPushNotification, getVapidPublicKey, type PushPayload } from "../se
 import { getCallWindow } from "../services/call-window";
 import { parseConsultationStart, resolveConsultationLifecycle } from "../services/consultation-lifecycle";
 import { notifyMobileCallEnded, notifyMobileIncomingCall, notifyMobileMissedCall } from "../services/mobile-call-push";
+import { listProviderRingingDevices, selectProviderRingingDevice, resolveProviderRingingDevice, ProviderRingingDeviceUnavailableError } from "../services/provider-ringing-devices";
+import { canReceiveCallOnInstallation } from "../services/call-installation-routing";
 import {
   getConsultantAvailabilityPreview,
   getConsultantBookableSlots,
@@ -44,6 +46,7 @@ import {
   AssignConsultationCallbackDeviceBody,
   CreateConsultationDeviceBody,
   UpdateConsultationDeviceBody,
+  SelectProviderRingingDeviceBody,
 } from "@workspace/api-zod";
 
 function callMediaProvider(videoRoomUrl?: string | null): "daily" | "stream" {
@@ -4723,6 +4726,35 @@ export async function registerRoutes(
     }
   });
 
+  // Provider choices reuse registered push installations, not seeker contacts.
+  app.get("/api/profile/ringing-devices", isAuthenticated, async (req: any, res) => {
+    if (req.user.role !== "provider") return res.status(403).json({ message: "Only provider accounts can select a ringing device." });
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      return res.json(await listProviderRingingDevices(req.user.id));
+    } catch (error) {
+      req.log.error({ err: error }, "Could not load ringing devices");
+      return res.status(500).json({ message: "Could not load registered ringing devices." });
+    }
+  });
+
+  app.put("/api/profile/ringing-devices", isAuthenticated, async (req: any, res) => {
+    if (req.user.role !== "provider") return res.status(403).json({ message: "Only provider accounts can select a ringing device." });
+    res.setHeader("Cache-Control", "no-store");
+    const parsed = SelectProviderRingingDeviceBody.safeParse(req.body);
+    if (!parsed.success || parsed.data.installationId !== parsed.data.installationId.trim()) {
+      return res.status(400).json({ message: "Choose a valid registered device." });
+    }
+    try {
+      const saved = await selectProviderRingingDevice(req.user.id, parsed.data.installationId);
+      if (!saved) return res.status(409).json({ message: "This device is unavailable, or an incoming call is active. Refresh the device list and try again after the call." });
+      return res.json({ selectedInstallationId: parsed.data.installationId });
+    } catch (error) {
+      req.log.error({ err: error }, "Could not select ringing device");
+      return res.status(500).json({ message: "Could not save the callback device." });
+    }
+  });
+
   // ── Account device directory and per-consultation assignment ────────────
   const callbackDeviceColumns = `id, staff_name AS "staffName", device_name AS "deviceName", phone_number AS "phoneNumber",
     installation_id AS "installationId", created_at AS "createdAt", updated_at AS "updatedAt"`;
@@ -7435,6 +7467,13 @@ export async function registerRoutes(
         if (!recipientInstallationId) {
           return res.status(409).json({ error: "The selected seeker callback installation is unavailable" });
         }
+      } else {
+        try {
+          recipientInstallationId = await resolveProviderRingingDevice(recipientUserId);
+        } catch (error) {
+          if (error instanceof ProviderRingingDeviceUnavailableError) return res.status(409).json({ error: error.message });
+          throw error;
+        }
       }
 
       // Persist call session to DB — shared across all autoscale instances
@@ -7602,9 +7641,7 @@ export async function registerRoutes(
       const isProviderUser = provider?.userId === userId;
       if (!isSeeker && !isProviderUser) return res.status(403).json({ error: "Not part of this booking" });
       if (session.callerId === userId) return res.status(403).json({ error: "Caller cannot accept their own call" });
-      if (session.callerRole === "provider" && isSeeker &&
-          (typeof req.body?.installationId !== "string" ||
-           req.body.installationId.trim() !== session.recipientInstallationId)) {
+      if (!canReceiveCallOnInstallation(session, req.body?.installationId)) {
         return res.status(403).json({ error: "This call is targeted to another installation" });
       }
 
@@ -7708,9 +7745,7 @@ export async function registerRoutes(
       const isProviderUser = provider?.userId === userId;
       if (!isSeeker && !isProviderUser) return res.status(403).json({ error: "Not part of this booking" });
       if (session.callerId === userId) return res.status(403).json({ error: "Caller should use cancel endpoint" });
-      if (session.callerRole === "provider" && isSeeker &&
-          (typeof req.body?.installationId !== "string" ||
-           req.body.installationId.trim() !== session.recipientInstallationId)) {
+      if (!canReceiveCallOnInstallation(session, req.body?.installationId)) {
         return res.status(403).json({ error: "This call is targeted to another installation" });
       }
 

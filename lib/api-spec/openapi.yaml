@@ -30,6 +30,59 @@ paths:
               schema:
                 $ref: "#/components/schemas/OwnProfileUpdateResponse"
         "401": { description: Not authenticated }
+  /profile/ringing-devices:
+    get:
+      operationId: listProviderRingingDevices
+      tags: [profile]
+      summary: List the provider's registered mobile ringing installations and saved choice
+      responses:
+        "200":
+          description: Real registered mobile devices and the persisted incoming-call target
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [devices, selectedInstallationId]
+                properties:
+                  selectedInstallationId:
+                    type: [string, "null"]
+                  devices:
+                    type: array
+                    items:
+                      type: object
+                      required: [installationId, platform]
+                      properties:
+                        installationId: { type: string }
+                        platform: { type: string, enum: [android, ios] }
+        "401": { description: Not authenticated }
+        "403": { description: Provider account required }
+    put:
+      operationId: selectProviderRingingDevice
+      tags: [profile]
+      summary: Persist one owned registered mobile device for incoming provider calls
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [installationId]
+              properties:
+                installationId: { type: string, minLength: 8, maxLength: 120 }
+      responses:
+        "200":
+          description: Saved incoming-call target
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [selectedInstallationId]
+                properties:
+                  selectedInstallationId: { type: string }
+        "400": { description: Invalid installation ID }
+        "401": { description: Not authenticated }
+        "403": { description: Provider account required }
+        "409": { description: Device is unavailable or an incoming call is already active }
   /profile/callback-device:
     get:
       operationId: getCallbackDevice

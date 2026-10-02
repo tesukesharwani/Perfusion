@@ -173,3 +173,17 @@ mtime_ms = 1790946204857
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/948074d0-7a3f-4406-8c67-1dfacf21f1b9/ad1f9a06-f75d-4018-9cdd-f235090378d5"
 storage_version_token = "1790946230491523"
 content_type = "text/html"
+
+[[outputs]]
+id = "O6mbqS5bacueFpyZ1Dm6t"
+uri = "file://artifacts/perfusion-mobile/audit/callback-device-fix.md"
+type = "text"
+title = "Callback-device fix report"
+description = "Root cause, file-by-file changes, incoming-call routing integration, verification results and physical-device checks."
+logical_id = "8fd70764-29e3-450c-b944-e5ddc16e42d0"
+content_hash = "sha256:50306ae13afec49aa18e052fb4f8631958337d43fbfbea9c39d693bc1b67a451"
+size = 6369
+mtime_ms = 1790955234680
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/8fd70764-29e3-450c-b944-e5ddc16e42d0/77d7af6d-641c-419e-89b2-34336d8c6aa7"
+storage_version_token = "1790955364755548"
+content_type = "text/markdown"

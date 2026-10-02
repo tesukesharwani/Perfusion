@@ -30,13 +30,13 @@ export function buildIncomingCallTokenLookup(
   callerRole: IncomingCallPush["callerRole"],
   recipientInstallationId?: string | null,
 ): IncomingCallTokenLookup {
-  if (callerRole === "provider") {
-    if (typeof recipientInstallationId !== "string" || !recipientInstallationId.trim()) return null;
+  if (typeof recipientInstallationId === "string" && recipientInstallationId.trim()) {
     return {
       query: "SELECT token, platform, token_type, device_id FROM mobile_push_tokens WHERE user_id = $1 AND device_id = $2",
       values: [userId, recipientInstallationId],
     };
   }
+  if (callerRole === "provider") return null;
 
   return {
     query: "SELECT token, platform, token_type, device_id FROM mobile_push_tokens WHERE user_id = $1",

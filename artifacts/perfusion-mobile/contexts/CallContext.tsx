@@ -329,10 +329,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     const connect = async () => {
       try {
         const cookie = await getStoredCookie();
-        const installationId =
-          user.role === "care_seeker"
-            ? await getRequiredInstallationId()
-            : null;
+        const installationId = await getRequiredInstallationId();
         if (!active) return;
 
         const query = installationId
@@ -460,8 +457,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     initializeNativeCalls({
       onAnswered: async (bookingId, sessionGeneration) => {
         if (cancelled) return;
-        const installationId =
-          user.role === "care_seeker" ? await getRequiredInstallationId() : undefined;
+        const installationId = await getRequiredInstallationId();
         if (cancelled) return;
         const response = await apiFetch(`/api/call/accept/${bookingId}`, {
           method: "POST",
@@ -505,7 +501,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
               : null;
         if (action) {
           const installationId =
-            action === "decline" && user.role === "care_seeker"
+            action === "decline"
               ? await getRequiredInstallationId()
               : undefined;
           const response = await apiFetch(`/api/call/${action}/${bookingId}`, {
@@ -552,8 +548,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   }, [user?.id, user?.role]);
 
   const acceptCall = async (bookingId: string) => {
-    const installationId =
-      user?.role === "care_seeker" ? await getRequiredInstallationId() : undefined;
+    const installationId = await getRequiredInstallationId();
     const response = await apiFetch(`/api/call/accept/${bookingId}`, {
       method: "POST",
       body: JSON.stringify({
@@ -569,8 +564,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   };
 
   const declineCall = async (bookingId: string) => {
-    const installationId =
-      user?.role === "care_seeker" ? await getRequiredInstallationId() : undefined;
+    const installationId = await getRequiredInstallationId();
     const response = await apiFetch(`/api/call/decline/${bookingId}`, {
       method: "POST",
       body: JSON.stringify({

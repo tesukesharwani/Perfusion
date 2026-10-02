@@ -1,0 +1,129 @@
+Fix the callback-device selector issue in the Perfusion MOBILE app.
+
+IMPORTANT CONTEXT:
+- Work primarily inside: artifacts/perfusion-mobile/
+- Expo SDK 54
+- React Native 0.81.5
+- Expo Router 6
+- TypeScript
+- TanStack Query
+- Stream Video React Native SDK
+- This is an existing healthcare application. Do NOT redesign or broadly refactor the app.
+- Do NOT modify the web application unless you prove that the mobile issue requires a shared/backend change.
+- Preserve the existing design system and architecture.
+- Diagnose the existing implementation first and fix the actual root cause.
+
+CURRENT BUG:
+On the Provider/Doctor Dashboard, the top-right area is currently showing a "Missed calls" notification/banner.
+
+This is WRONG.
+
+That area is supposed to contain a compact CALLBACK DEVICE control represented by a bell icon.
+
+The callback-device control determines WHICH DEVICE should ring when an incoming call/callback arrives.
+
+CURRENT PROBLEM:
+- The top-right control says "Missed calls".
+- It appears like a large notification/banner instead of a compact bell control.
+- It does not properly minimize/collapse.
+- It is appearing across sections/screens where it should not behave like a persistent missed-call notification.
+- The actual callback-device selection functionality is therefore not working correctly from this UI.
+
+EXPECTED BEHAVIOR:
+1. The relevant Dashboard/header area should show a compact bell icon.
+2. Do NOT show "Missed calls" as the permanent header control.
+3. Tapping the bell should open a small, clean popup/menu/dropdown/modal containing the available callback/ringing devices.
+4. The user should be able to select which device should receive/ring for incoming calls.
+5. The currently selected callback device should be clearly indicated.
+6. Once a device is selected, that selection must actually be used by the existing incoming-call/ringing logic.
+7. Only the selected callback device should ring for an incoming call.
+8. The selected device should remain selected until the user changes it, using the existing persistence/state mechanism if one already exists.
+9. The popup should close normally after selection or when dismissed.
+10. The control must not become a large persistent banner.
+11. The control must not interfere with navigation or the rest of the Dashboard UI.
+12. Preserve the existing medical-app visual style, spacing, typography, icons, and component patterns.
+
+VERY IMPORTANT — DIAGNOSE BEFORE CHANGING:
+First inspect the existing mobile codebase and determine:
+- Which component currently renders the "Missed calls" UI.
+- Why that component is being rendered in the top-right Dashboard/header area.
+- Whether an existing callback-device component, hook, context, API, state, or service already exists.
+- Whether the web application already implements callback-device selection and can be used as the behavioral/API reference.
+- How callback-device selection is currently stored.
+- How incoming-call/ringing logic determines which device should ring.
+- Whether the current "Missed calls" UI is accidentally replacing, masking, or sharing state with the callback-device UI.
+- Whether the problem is caused by a root layout/global component causing the UI to appear on multiple sections.
+- Check the Stream Video call/incoming-call event flow where relevant, but do not modify call logic unnecessarily if the existing mechanism is already correct.
+
+DO NOT:
+- Do not simply hide the "Missed calls" component with CSS.
+- Do not hard-code a fake list of devices.
+- Do not create a second callback-device system if one already exists.
+- Do not replace working call logic.
+- Do not redesign the Dashboard.
+- Do not modify unrelated screens.
+- Do not modify the web app just because it is easier.
+- Do not introduce mock devices or fake persistence.
+- Do not remove legitimate missed-call functionality elsewhere if it is actually required by the app.
+
+WEB REFERENCE:
+If callback-device functionality already exists in the web application, inspect it to understand:
+- available devices
+- device selection behavior
+- API/state used
+- persistence
+- how incoming calls use the selected device
+
+Then implement the equivalent behavior in mobile using the existing mobile architecture.
+
+UI TARGET:
+The Dashboard/header should visually contain something like:
+
+        🔔
+
+When tapped:
+
+        Callback device
+        ─────────────────
+        ✓ This device
+          Device 2
+          Device 3
+
+Use the application's existing icon library/components and styling rather than introducing a new visual style.
+
+If only one valid device exists, still keep the callback-device control functional and do not invent additional devices.
+
+IMPORTANT CALLING REQUIREMENT:
+Do not assume that changing the UI selection automatically changes which device rings.
+
+Trace the existing incoming-call flow and verify that the selected callback device is actually connected to the mechanism that determines where the incoming call notification/ringing is delivered.
+
+If the backend already determines this, reuse the existing API rather than creating a parallel implementation.
+
+If the existing callback-device backend/API already exists but the mobile app is not using it correctly, fix the mobile integration.
+
+If the existing call logic is already correct and only the UI is broken, make only the UI/state connection necessary.
+
+SCOPE:
+This task is specifically about correcting the callback-device control and its relationship to incoming-call ringing.
+
+Do not fix unrelated call bugs, UI bugs, or Dashboard issues while working on this task.
+
+Before making changes:
+1. Inspect the relevant files.
+2. Identify the actual root cause.
+3. Identify the existing callback-device mechanism, if any.
+4. Identify the smallest set of files that need modification.
+
+Then implement the fix.
+
+After implementation, report:
+- Root cause found.
+- Files changed.
+- What was changed in each file.
+- Whether an existing callback-device mechanism was reused.
+- How the selected device is connected to incoming-call/ringing behavior.
+- Whether any backend/web changes were necessary.
+- Any remaining limitation that I should test manually.
+
+Keep the implementation focused and production-safe.

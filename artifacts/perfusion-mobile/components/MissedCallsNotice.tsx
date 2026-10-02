@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   getListMissedCallsQueryKey,
   useListMissedCalls,
@@ -10,6 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useColors } from "@/hooks/useColors";
+import { useScreenActive } from "@/hooks/useScreenActive";
 
 type Props = {
   userId: string;
@@ -23,7 +23,7 @@ function formatMissedCallTime(value: string): string {
 
 export function MissedCallsNotice({ userId, installationId }: Props) {
   const colors = useColors();
-  const insets = useSafeAreaInsets();
+  const active = useScreenActive();
   const queryClient = useQueryClient();
   const [expanded, setExpanded] = useState(false);
   const params = installationId ? { installationId } : undefined;
@@ -31,8 +31,8 @@ export function MissedCallsNotice({ userId, installationId }: Props) {
   const { data, isLoading, isError, refetch } = useListMissedCalls(params, {
     query: {
       queryKey,
-      enabled: !!userId,
-      refetchInterval: 15000,
+      enabled: !!userId && !!installationId && active,
+      refetchInterval: active && expanded ? 15000 : false,
       staleTime: 0,
     },
   });
@@ -45,25 +45,23 @@ export function MissedCallsNotice({ userId, installationId }: Props) {
   const unreadCount = data?.unreadCount ?? 0;
 
   useEffect(() => {
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") void refetch();
-    });
-    return () => subscription.remove();
-  }, [refetch]);
+    if (!active) setExpanded(false);
+  }, [active]);
 
   const openCall = (id: string, bookingId: string) => {
+    setExpanded(false);
     markRead.mutate({ id, data: installationId ? { installationId } : {} });
     router.push(`/case-file/${encodeURIComponent(bookingId)}` as never);
   };
 
   return (
-    <View pointerEvents="box-none" style={[styles.anchor, { top: insets.top + 6 }]}>
+    <View>
       <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Missed calls${unreadCount ? `, ${unreadCount} unread` : ""}`}
           accessibilityState={{ expanded }}
-          onPress={() => setExpanded((value) => !value)}
+          onPress={() => { setExpanded(true); void refetch(); }}
           style={styles.header}
           testID="toggle-missed-calls"
         >
@@ -82,13 +80,23 @@ export function MissedCallsNotice({ userId, installationId }: Props) {
             color={colors.mutedForeground}
           />
         </Pressable>
+        <Modal visible={expanded} transparent animationType="fade" onRequestClose={() => setExpanded(false)}>
+          <View style={styles.modalBackdrop}>
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setExpanded(false)} accessibilityLabel="Dismiss missed calls" accessibilityRole="button" />
+            <View style={[styles.modalPanel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={styles.header}>
+                <Text style={[styles.title, { color: colors.foreground }]}>Missed calls</Text>
+                <Pressable onPress={() => setExpanded(false)} accessibilityRole="button" accessibilityLabel="Close missed calls" hitSlop={10}>
+                  <Ionicons name="close" size={22} color={colors.foreground} />
+                </Pressable>
+              </View>
         {markRead.isError && (
           <Text accessibilityRole="alert" style={[styles.readError, { color: colors.destructive }]}>
             Could not mark this missed call as read.
           </Text>
         )}
         {expanded && (
-          <View style={[styles.history, { borderTopColor: colors.border }]}>
+          <ScrollView style={[styles.history, { borderTopColor: colors.border }]}>
             {isLoading ? (
               <Text style={[styles.secondary, { color: colors.mutedForeground }]}>Loading missed calls…</Text>
             ) : isError ? (
@@ -117,22 +125,19 @@ export function MissedCallsNotice({ userId, installationId }: Props) {
                 {data ? "No missed calls." : "Missed-call history is unavailable."}
               </Text>
             )}
-          </View>
+          </ScrollView>
         )}
+            </View>
+          </View>
+        </Modal>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  anchor: {
-    position: "absolute",
-    right: 12,
-    zIndex: 10,
-    width: "78%",
-    maxWidth: 340,
-    alignItems: "flex-end",
-  },
+  modalBackdrop: { flex: 1, justifyContent: "center", padding: 24, backgroundColor: "rgba(0,0,0,0.45)" },
+  modalPanel: { width: "100%", maxWidth: 380, alignSelf: "center", borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, overflow: "hidden" },
   panel: {
     width: "100%",
     borderWidth: StyleSheet.hairlineWidth,

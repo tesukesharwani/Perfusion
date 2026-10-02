@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppAlert } from "@/components/AppAlert";
 import { BookingCard } from "@/components/BookingCard";
+import { CallbackDeviceControl } from "@/components/CallbackDeviceControl";
 import { ConsultationSkeletons, StateCard } from "@/components/SharedStates";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiFetch } from "@/hooks/useApi";
@@ -118,7 +119,7 @@ export default function DashboardScreen() {
       >
         <View style={styles.heroTop}>
           <Text style={styles.heroEyebrow}>PERFUSION</Text>
-          <Pressable
+          {user?.role === "provider" ? <CallbackDeviceControl key={user.id} iconStyle={styles.headerIcon} /> : <Pressable
             style={({ pressed }) => [styles.headerIcon, { opacity: pressed ? 0.8 : 1 }]}
             accessibilityLabel="Notifications"
             accessibilityRole="button"
@@ -132,7 +133,7 @@ export default function DashboardScreen() {
                 <Text style={styles.reminderBadgeText}>{callbackReminders.data.length > 9 ? "9+" : callbackReminders.data.length}</Text>
               </View>
             )}
-          </Pressable>
+          </Pressable>}
         </View>
         <Text style={styles.heroGreeting}>{greeting()}</Text>
         <Text style={styles.heroName}>

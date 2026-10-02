@@ -1,0 +1,43 @@
+appId: com.perfusion.mobile
+tags: [provider, destructive]
+---
+- runFlow: ../helpers/login-provider.yaml
+- assertNotVisible:
+    id: toggle-missed-calls
+- tapOn:
+    id: callback-device-bell
+- extendedWaitUntil:
+    visible:
+      id: "ringing-device-${RINGING_INSTALLATION_ID}"
+    timeout: 45000
+- tapOn:
+    id: "ringing-device-${RINGING_INSTALLATION_ID}"
+- extendedWaitUntil:
+    notVisible:
+      id: callback-device-menu
+    timeout: 45000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: callback-device-bell
+    timeout: 45000
+- tapOn:
+    id: callback-device-bell
+- extendedWaitUntil:
+    visible:
+      id: selected-ringing-device
+    timeout: 45000
+- assertVisible:
+    id: selected-ringing-device
+    childOf:
+      id: "ringing-device-${RINGING_INSTALLATION_ID}"
+- tapOn: "Close callback device menu"
+- openLink: perfusion-mobile://profile
+- scrollUntilVisible:
+    element:
+      id: toggle-missed-calls
+- tapOn:
+    id: toggle-missed-calls
+- assertVisible: "Close missed calls"
+- tapOn: "Close missed calls"

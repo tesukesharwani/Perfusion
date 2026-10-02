@@ -36,7 +36,6 @@ import { useColors } from "@/hooks/useColors";
 import { getBaseUrl, getStoredCookie } from "@/hooks/useApi";
 import { getPushDeviceId } from "@/lib/push-device";
 import { useIsInPiPMode } from "@/lib/stream-pip";
-import { MissedCallsNotice } from "@/components/MissedCallsNotice";
 import { AppAlert } from "@/components/AppAlert";
 
 setBaseUrl(getBaseUrl());
@@ -445,17 +444,6 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
         />
       </Stack>
       {redirectHref && <Redirect href={redirectHref} />}
-      {user &&
-        user.approvalStatus === "approved" &&
-        !user.needsProfile &&
-        !activeCall &&
-        !pathname.startsWith("/call/") &&
-        (user.role !== "care_seeker" || typeof currentInstallation.data === "string") && (
-        <MissedCallsNotice
-          userId={user.id}
-          installationId={user.role === "care_seeker" ? currentInstallation.data : undefined}
-        />
-      )}
       {user && <IncomingCallOverlay />}
       {user && <ActiveCallHost />}
     </>

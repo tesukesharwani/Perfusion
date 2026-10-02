@@ -43,6 +43,35 @@ export const UpdateOwnProfileResponse = zod.record(zod.string(), zod.unknown())
 
 
 /**
+ * @summary List the provider's registered mobile ringing installations and saved choice
+ */
+export const ListProviderRingingDevicesResponse = zod.object({
+  "selectedInstallationId": zod.string().nullable(),
+  "devices": zod.array(zod.object({
+  "installationId": zod.string(),
+  "platform": zod.enum(['android', 'ios'])
+}))
+})
+
+
+/**
+ * @summary Persist one owned registered mobile device for incoming provider calls
+ */
+export const selectProviderRingingDeviceBodyInstallationIdMin = 8;
+export const selectProviderRingingDeviceBodyInstallationIdMax = 120;
+
+
+
+export const SelectProviderRingingDeviceBody = zod.object({
+  "installationId": zod.string().min(selectProviderRingingDeviceBodyInstallationIdMin).max(selectProviderRingingDeviceBodyInstallationIdMax)
+})
+
+export const SelectProviderRingingDeviceResponse = zod.object({
+  "selectedInstallationId": zod.string()
+})
+
+
+/**
  * @summary Get the signed-in user's callback device
  */
 export const GetCallbackDeviceResponse = zod.union([zod.object({
