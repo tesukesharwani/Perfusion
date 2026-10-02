@@ -31,6 +31,7 @@ import {
   uploadCaseFileAttachment,
 } from "@/lib/case-file-attachments";
 import { isSeekerRole } from "@/lib/mobile-models";
+import { safeApiErrorMessage } from "@/lib/safe-api-error";
 
 type Consultant = {
   id: string;
@@ -198,9 +199,14 @@ export default function NewConsultationScreen() {
   };
 
   const finishBooking = (booking: { id?: string }) => {
+    if (!booking.id) {
+      setAttachmentUploadError("The booking response did not include a Case File ID. Check your consultations before submitting again.");
+      setAttachmentUploadBlocked(true);
+      return;
+    }
     queryClient.invalidateQueries({ queryKey: ["consultations"] });
     setConfirming(false);
-    router.replace(booking.id ? `/case-file/${booking.id}` : "/(tabs)");
+    router.replace(`/case-file/${booking.id}`);
   };
 
   const uploadBookingDocuments = async (booking: { id?: string }) => {
@@ -278,14 +284,18 @@ export default function NewConsultationScreen() {
           ...(seeker ? { callbackDeviceId: effectiveCallbackDeviceId } : {}),
         }),
       });
-      const body = await response.json().catch(() => ({}));
+      const body: unknown = await response.json().catch(() => null);
       if (!response.ok) {
         if (response.status === 409) {
           throw new Error("That slot is no longer available. Refresh availability and choose a new time.");
         }
-        throw new Error(body.message || "Booking failed");
+        const message = body && typeof body === "object" ? (body as { message?: unknown }).message : null;
+        throw new Error(safeApiErrorMessage(message, "We couldn't create this consultation. Your details are still here; please try again."));
       }
-      return body;
+      if (!body || typeof body !== "object" || typeof (body as { id?: unknown }).id !== "string") {
+        throw new Error("We couldn't confirm the booking response. Check your consultations before submitting again.");
+      }
+      return { id: (body as { id: string }).id };
     },
     onSuccess: (booking: { id?: string }) => {
       if (reportFiles.length || chartFiles.length) {
@@ -730,7 +740,9 @@ export default function NewConsultationScreen() {
               <Text style={[styles.postpaidText, { color: palette.foreground }]}>Postpaid, billed later. Booking cannot be undone in this app.</Text>
             </View>
             {!!book.error && <>
-              <Text style={[styles.error, { color: palette.primary }]}>{book.error.message}</Text>
+              <Text accessibilityRole="alert" style={[styles.error, { color: palette.primary }]}>
+                {safeApiErrorMessage(book.error.message, "We couldn't create this consultation. Your details are still here; please try again.")}
+              </Text>
               <Pressable onPress={() => {
                 const consultant = selected?.consultant;
                 setConfirming(false);

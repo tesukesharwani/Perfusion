@@ -9,6 +9,7 @@ import type { CaseFileAdvisorySubmissionInput } from "@workspace/api-client-reac
 
 import { getBaseUrl, getStoredCookie } from "@/hooks/useApi";
 import type { Advisory } from "./mobile-models";
+import { safeApiErrorMessage } from "./safe-api-error";
 
 export type AttachmentSource = "camera" | "photo_gallery" | "document" | "video_camera" | "video_gallery";
 export type AttachmentCategory = "lab" | "radiology" | "treatment_chart" | "general";
@@ -181,8 +182,14 @@ export async function uploadCaseFileAttachment(
     body: form,
   });
   if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new CaseFileAttachmentUploadError(body.message || body.error || `Upload failed (${response.status}). Please try again.`, response.status);
+    const body: unknown = await response.json().catch(() => null);
+    const message = body && typeof body === "object"
+      ? (body as { message?: unknown; error?: unknown }).message ?? (body as { error?: unknown }).error
+      : null;
+    const fallback = response.status === 413
+      ? "This file is too large. Choose a smaller file and try again."
+      : "The document could not be attached. Please try again.";
+    throw new CaseFileAttachmentUploadError(safeApiErrorMessage(message, fallback), response.status);
   }
 }
 

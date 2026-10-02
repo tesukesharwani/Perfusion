@@ -2223,7 +2223,20 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/bookings/:bookingId/case-file/attachments", isAuthenticated, caseFileUpload.single("file"), async (req: any, res) => {
+  const parseCaseFileAttachment = (req: any, res: any, next: any) => {
+    caseFileUpload.single("file")(req, res, (error: unknown) => {
+      if (!error) return next();
+      const tooLarge = error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE";
+      req.log?.warn({ err: error }, "Case File attachment rejected by upload parser");
+      return res.status(tooLarge ? 413 : 400).json({
+        message: tooLarge
+          ? "This file is too large. Choose a smaller file and try again."
+          : "This document could not be read. Choose a supported file and try again.",
+      });
+    });
+  };
+
+  app.post("/api/bookings/:bookingId/case-file/attachments", isAuthenticated, parseCaseFileAttachment, async (req: any, res) => {
     try {
       const access = await getCaseFileParticipant(req.params.bookingId, req.user);
       if (!access.booking) return res.status(404).json({ message: "Booking not found" });
@@ -2805,8 +2818,8 @@ export async function registerRoutes(
 
       res.status(201).json(booking);
     } catch (error: any) {
-      console.error("Error creating booking:", error?.message || error, error?.stack);
-      res.status(500).json({ message: error?.message || "Failed to create booking" });
+      req.log?.error({ err: error, userId: req.user?.id }, "Error creating booking");
+      res.status(500).json({ message: "We couldn't create this consultation. Your details are still here; please try again." });
     } finally {
       await releaseMobileSlotLock();
       await releaseCallbackDeviceGuard();
