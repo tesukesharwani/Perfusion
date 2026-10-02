@@ -1,0 +1,147 @@
+### Case File — Patient Clinical Details / Patient Profile
+
+I want to enhance the existing Case File section so that when a user opens a patient's Case File, they can view a structured Patient Profile containing the patient's important clinical details.
+
+I have attached reference screenshots showing the type of Patient Profile / clinical-details layout I want.
+
+IMPORTANT:
+The screenshots are a DESIGN/STRUCTURE REFERENCE. Do not copy the patient's actual information from the screenshots into the application. The displayed information must come from the actual patient/case data already available in the system.
+
+### REFERENCE STRUCTURE
+
+The Case File should provide a patient-details view with sections similar to:
+
+**Patient Profile**
+- Patient name
+- Patient ID
+- Hospital name/location
+- Age and gender
+- Other basic patient identifiers/details that are already available in the system
+
+Then structured clinical sections such as:
+
+**ALLERGIES**
+- Display recorded allergies as clear tags/chips.
+- Example structure:
+  - Penicillin
+  - Sulfa drugs
+
+**COMORBIDITIES**
+- Display existing/recorded comorbidities as tags/chips.
+- Example:
+  - Type 2 Diabetes
+  - Hypertension
+  - CKD Stage 2
+
+**BASELINE MEDICATIONS**
+- Medication name
+- Dosage
+- Frequency
+- Display them in a clean two-column/right-aligned format where appropriate.
+
+Example:
+Medication Name ........ Dosage · Frequency
+
+**BASELINE PARAMETERS**
+Display relevant baseline clinical parameters that already exist for the patient, such as:
+- Blood group
+- Baseline BP
+- Baseline GCS
+- Weight
+- Other relevant baseline parameters already supported by the system
+
+**PAST ADMISSIONS**
+- Display previous admissions/encounters if historical data already exists.
+- Each admission should clearly show relevant information such as:
+  - Date/month
+  - Reason/diagnosis
+  - Hospital
+  - Duration/details where available
+
+**EMERGENCY CONTACT**
+- Contact/person name
+- Relationship
+- Phone number
+- Other emergency-contact information already available
+
+### IMPORTANT DATA RULE
+
+Do NOT create fake clinical data.
+
+Use the application's existing patient/case data wherever it is already available.
+
+If some of the above fields do not currently exist in the application's data model, identify that before implementation and tell me:
+- Which fields already exist.
+- Which fields are missing.
+- Where they are currently stored, if applicable.
+- Whether the Case File can initially display only the fields that already exist.
+
+Do not populate missing medical information with dummy values just to make the UI look complete.
+
+### UI / UX EXPECTATION
+
+The Case File should feel like a structured clinical patient profile rather than a plain text/details page.
+
+Use:
+- Clear section headings
+- Consistent spacing
+- Appropriate cards/chips/tags for allergies and comorbidities
+- Clean label/value alignment
+- Readable typography
+- Clear separation between clinical sections
+- Scrollable layout for longer patient records
+- Existing application branding and design system
+
+The overall visual hierarchy should be inspired by the attached reference screenshots, but it should remain consistent with the existing Perfusion application's UI.
+
+The Patient Profile should be accessible from the existing Case File workflow without breaking the current Case File, Consultation, Chat, or Advisory functionality.
+
+### IMPORTANT — UNDERSTAND FIRST
+
+Do NOT make any changes yet.
+
+Before implementing anything, briefly explain:
+
+1. What you understand about the requested Case File enhancement.
+2. Which existing Case File, patient details, consultation, and backend/data components you will inspect.
+3. What patient information is already available in the current system.
+4. Which of the requested sections/fields can be populated from existing data.
+5. Whether any fields require changes to the existing data model/API.
+6. Where you intend to place the Patient Profile within the existing Case File flow.
+7. Whether the Provider and Seeker currently have different access to patient information and whether this change could affect permissions/privacy.
+8. The exact minimal changes you intend to make.
+
+Wait for my confirmation before building.
+
+### AFTER I CONFIRM
+
+- Implement the Patient Profile within the existing Case File workflow.
+- Reuse existing patient/case data and components wherever possible.
+- Do not duplicate patient data unnecessarily.
+- Do not create fake medical information.
+- Preserve existing Case File, Consultation, Chat, Advisory, and document functionality.
+- Respect existing Provider/Seeker permissions and patient-data access rules.
+- Do not expose information to a role that currently does not have permission to see it.
+- Make the smallest clean changes necessary.
+- Do not perform broad refactoring or redesign unrelated parts of the application.
+- Keep the UI responsive and usable on mobile screens.
+- Preserve existing navigation and back-button behavior.
+- Ensure long clinical profiles can scroll naturally without breaking the Case File screen.
+- Handle missing/empty clinical fields gracefully rather than showing misleading placeholders.
+- Check for potential regression/affected-party issues involving Provider, Seeker, different cases, patient records, consultations, and existing Case File workflows.
+- Do not introduce unnecessary dependencies.
+- Do not spend time testing after implementation — I will test it myself.
+
+### IMPORTANT PRIVACY / DATA ISOLATION
+
+Make sure the displayed Patient Profile is tied to the currently opened Case File/patient.
+
+Do not accidentally display:
+- Another patient's information
+- Another case's clinical details
+- Cached details from a previously opened patient
+- Data belonging to another consultation
+
+When switching between cases/patients, the displayed Patient Profile must update to the correct patient's data.
+
+If the task requires multiple substantial components such as backend data-model changes + API changes + frontend UI, divide the work into clear milestones. Otherwise, keep the implementation as one focused change.
