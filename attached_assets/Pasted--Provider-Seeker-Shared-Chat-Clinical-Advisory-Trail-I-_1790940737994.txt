@@ -1,0 +1,166 @@
+### Provider & Seeker Shared Chat — Clinical Advisory Trail
+
+I need to enhance the existing Provider & Seeker shared Chat screen inside the Case File.
+
+There are currently two ways for a Care Provider/Doctor to add content to the chat:
+
+1. Normal Chat:
+   - Provider types a message directly in the chat input and sends it.
+   - This should remain a normal chat message.
+   - It should NOT be tagged as a Clinical Advisory.
+
+2. Advise / Clinical Advisory:
+   - Provider clicks the existing "Advise" option.
+   - Provider enters advisory details through the Advise flow.
+   - When this is submitted, the resulting content should appear in the shared chat.
+   - However, it must be clearly tagged/identified as a "Clinical Advisory" rather than a normal chat message.
+
+### CLINICAL ADVISORY TRAIL
+
+Every conversation/message that is submitted through the "Advise" flow should automatically become part of a persistent Clinical Advisory Trail for that case.
+
+The Clinical Advisory Trail should contain only content that was explicitly submitted as a Clinical Advisory.
+
+Normal chat messages must NOT be added to this trail.
+
+The Clinical Advisory Trail should be accessible to both:
+- Provider
+- Seeker
+
+The Seeker should have an option to download the complete Clinical Advisory Trail as a PDF.
+
+The Provider should also be able to view/access the Clinical Advisory Trail from the existing advisory area, with a download icon/button available for downloading the trail.
+
+### DOCUMENT ATTACHMENT IN ADVISORY
+
+There should also be an option inside the existing "Advise" flow to attach a document.
+
+This is important because a doctor may want to provide a handwritten advisory as an attachment/image/document instead of typing the entire advisory.
+
+Therefore:
+- Provider should be able to attach a document while creating a Clinical Advisory.
+- The attachment should become part of that Clinical Advisory entry.
+- The attachment must also become part of the Clinical Advisory Trail.
+- The Seeker should be able to access/download the attachment through the advisory/trail.
+- The Provider should also be able to view/access the attachment.
+- Do not treat a normal chat attachment as a Clinical Advisory unless it was explicitly submitted through the Advise flow.
+
+### EXPECTED CHAT BEHAVIOR
+
+Example:
+
+Provider types:
+"Patient is stable. Continue monitoring."
+→ Normal chat message
+→ No Clinical Advisory tag
+→ Not added to Clinical Advisory Trail
+
+Provider clicks "Advise":
+"Start medication X and monitor BP every 4 hours."
+→ Appears in shared chat
+→ Clearly tagged as "Clinical Advisory"
+→ Added to Clinical Advisory Trail
+
+Provider clicks "Advise" and attaches a handwritten advisory:
+[handwritten advisory document/image]
+→ Appears as a Clinical Advisory entry
+→ Attachment is clearly associated with that advisory
+→ Added to Clinical Advisory Trail
+→ Available to both Provider and Seeker
+
+### CLINICAL ADVISORY TRAIL PDF
+
+The downloadable Clinical Advisory Trail should preserve the advisory history in a clear, chronological format.
+
+Each advisory entry should retain relevant existing information such as:
+- Date/time
+- Provider/doctor identity/name, if already available in the existing case data
+- Advisory content
+- Attached document, where applicable
+- Existing case/patient identifiers only where the current system already supports them
+
+Do not invent new patient/provider data if it is not already available.
+
+The PDF should contain ONLY the Clinical Advisory Trail content, not the entire normal chat conversation.
+
+### IMPORTANT: UNDERSTAND FIRST — DO NOT BUILD YET
+
+Before making ANY code changes, inspect the existing implementation and briefly explain:
+
+1. What you understand about the requested workflow.
+2. Where the existing:
+   - Shared Case File chat
+   - Normal chat message flow
+   - "Advise" flow
+   - Case/advisory data model
+   - File/document upload functionality
+   - Provider and Seeker permissions
+   - Download/PDF functionality
+   are implemented.
+3. How the current "Advise" submission is stored and displayed in chat.
+4. Whether there is already a data structure/API/database model that can be extended for Clinical Advisory entries.
+5. How you intend to distinguish a Clinical Advisory from a normal chat message without breaking existing chat behavior.
+6. How you intend to persist the Clinical Advisory Trail.
+7. How you intend to handle advisory document attachments.
+8. How the Provider and Seeker will access/download the trail.
+9. Identify any existing components or functionality that can be reused instead of creating duplicate systems.
+10. Identify any potential impact on other roles, cases, chats, permissions, or existing workflows.
+
+DO NOT MAKE ANY CHANGES YET.
+
+Wait for my confirmation before implementing.
+
+### IMPLEMENTATION RULES AFTER CONFIRMATION
+
+Once I confirm, implement this in focused milestones:
+
+#### Milestone 1 — Clinical Advisory tagging
+- Keep normal chat messages exactly as they currently work.
+- Modify only the existing Advise flow so its submitted content is explicitly identified as a Clinical Advisory.
+- Display a clear "Clinical Advisory" tag/label in the shared chat.
+- Do not change the appearance or behavior of normal chat messages unnecessarily.
+
+#### Milestone 2 — Clinical Advisory Trail
+- Persist Clinical Advisory entries separately/identifiably from normal chat messages.
+- Ensure every advisory submitted through the Advise flow is included.
+- Ensure normal chat messages are excluded.
+- Preserve chronological order.
+- Use the existing case/conversation relationship rather than creating unnecessary duplicate data structures.
+
+#### Milestone 3 — Advisory attachments
+- Add document attachment support to the existing Advise flow.
+- Reuse the application's existing file upload/storage mechanism if one already exists.
+- Associate the uploaded document specifically with that Clinical Advisory.
+- Support handwritten advisory documents/images.
+- Ensure the attachment becomes part of the Clinical Advisory Trail.
+- Do not change normal chat attachment behavior.
+
+#### Milestone 4 — Provider & Seeker access + PDF
+- Add/access the Clinical Advisory Trail from the appropriate existing advisory area.
+- Provider should be able to view the trail and have a download option/icon.
+- Seeker should be able to view/access the trail and download it as PDF.
+- Generate the PDF from the persisted Clinical Advisory Trail data.
+- Include advisory attachments appropriately in the trail/download flow where technically supported.
+- Preserve existing permissions and ensure one case cannot access another case's advisory trail.
+
+### IMPORTANT CONSTRAINTS
+
+- Diagnose and solve the root cause/architecture properly before implementing.
+- Make the smallest clean changes necessary.
+- Reuse existing components, APIs, database models, upload systems, permissions, and PDF utilities wherever appropriate.
+- Do not create a parallel chat system.
+- Do not duplicate existing data unnecessarily.
+- Do not redesign the entire Chat or Case File UI.
+- Do not change unrelated functionality.
+- Do not alter normal chat behavior.
+- Do not alter existing user roles or permissions except where required to provide the requested Provider/Seeker access.
+- Preserve existing navigation, responsive behavior, case workflows, and consultation functionality.
+- Pay particular attention to data isolation between different cases/patients.
+- Ensure that an advisory submitted by a provider is associated with the correct case and cannot appear in another case's trail.
+- Consider existing loading, empty, error, and attachment states.
+- Check for regression/affected-party issues across Provider, Seeker, Case File, Chat, Consultation, and existing advisory functionality.
+- Do not perform broad refactoring or introduce unnecessary dependencies.
+- Do not spend time testing after implementation. I will test the functionality myself.
+- After each milestone, briefly state what was changed and what remains before proceeding to the next substantial milestone.
+
+Do not create milestones for unrelated work. Keep each milestone focused on the functionality above.
