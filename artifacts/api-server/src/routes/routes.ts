@@ -1431,12 +1431,21 @@ export async function registerRoutes(
             ? await storage.getProviderById(b.providerId)
             : null;
           if (req.get("X-Mobile-Client") === "1") {
+            const affiliatedInstitution =
+              consultant?.affiliatedInstitution?.trim() || null;
+            const providerOrganizationName = provider?.name?.trim() || null;
+            const consultantName = consultant?.name?.trim().toLowerCase();
+            const providerHospital =
+              affiliatedInstitution ||
+              (providerOrganizationName &&
+              providerOrganizationName.toLowerCase() !== consultantName
+                ? providerOrganizationName
+                : null);
             return {
               ...b,
               providerName: consultant?.name || null,
               providerSpecialization: consultant?.specialization || null,
-              providerHospital:
-                provider?.name || consultant?.affiliatedInstitution || null,
+              providerHospital,
               providerCity: provider?.location || provider?.address || null,
               specialization: consultant?.specialization || null,
             };
