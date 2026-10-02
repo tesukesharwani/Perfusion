@@ -9,10 +9,11 @@ import React, {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState, Platform } from "react-native";
 import { router } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { AppAlert } from "@/components/AppAlert";
-import { apiFetch } from "@/hooks/useApi";
+import { apiFetch, getBaseUrl, getStoredCookie } from "@/hooks/useApi";
 import {
   endNativeCallForSession,
   getFullScreenCallAccess,
@@ -61,6 +62,20 @@ function sessionKey(
   return `${call.bookingId}:${call.sessionGeneration || ""}`;
 }
 
+function parseSseData(block: string): unknown | null {
+  const data = block
+    .split(/\r\n|\n|\r/)
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(5).replace(/^ /, ""))
+    .join("\n");
+  if (!data) return null;
+  try {
+    return JSON.parse(data) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 async function getRequiredInstallationId(): Promise<string> {
   const installationId = await getPushDeviceId();
   if (!installationId.trim()) {
@@ -71,6 +86,7 @@ async function getRequiredInstallationId(): Promise<string> {
 
 export function CallProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [incomingCall, setIncomingCall] = useState<IncomingCallData | null>(
     null
   );
@@ -80,6 +96,8 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const nativeReportedSessionRef = useRef<string | null>(null);
   const incomingCheckInFlightRef = useRef(false);
+  const callStateRef = useRef({ incomingCall, activeCall });
+  callStateRef.current = { incomingCall, activeCall };
 
   const startActiveCall = useCallback((session: ActiveCallSession) => {
     const normalized = { ...session, generation: session.generation || undefined };
@@ -211,6 +229,141 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       if (pollRef.current) clearInterval(pollRef.current);
     };
   }, [checkIncomingCall, user]);
+
+  const handleCallDeclinedEvent = useCallback(
+    (payload: unknown) => {
+      if (!payload || typeof payload !== "object") return;
+      const event = payload as {
+        type?: unknown;
+        bookingId?: unknown;
+        sessionGeneration?: unknown;
+      };
+      if (
+        event.type !== "call_declined" ||
+        typeof event.bookingId !== "string" ||
+        typeof event.sessionGeneration !== "string" ||
+        !event.sessionGeneration
+      ) {
+        return;
+      }
+
+      const { bookingId, sessionGeneration } = event;
+      const current = callStateRef.current;
+      const matchingActiveCall =
+        current.activeCall?.bookingId === bookingId &&
+        current.activeCall.generation === sessionGeneration;
+      const matchingIncomingCall =
+        current.incomingCall?.bookingId === bookingId &&
+        current.incomingCall.sessionGeneration === sessionGeneration;
+      const matchingCachedCall = queryClient
+        .getQueriesData<{ sessionGeneration?: string }>({
+          queryKey: ["call-status", bookingId],
+        })
+        .some(([, status]) => status?.sessionGeneration === sessionGeneration);
+
+      if (!matchingActiveCall && !matchingIncomingCall && !matchingCachedCall) {
+        return;
+      }
+
+      if (matchingIncomingCall) {
+        setIncomingCall((call) =>
+          call && sessionKey(call) === `${bookingId}:${sessionGeneration}`
+            ? null
+            : call,
+        );
+      }
+
+      // The event wakes up the existing call screen; status remains server-owned.
+      void queryClient.invalidateQueries({
+        queryKey: ["call-status", bookingId],
+      });
+    },
+    [queryClient],
+  );
+
+  useEffect(() => {
+    if (!user || Platform.OS === "web") return;
+
+    let active = true;
+    let request: XMLHttpRequest | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const scheduleReconnect = () => {
+      if (!active || reconnectTimer) return;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        void connect();
+      }, 3000);
+    };
+
+    const connect = async () => {
+      try {
+        const cookie = await getStoredCookie();
+        const installationId =
+          user.role === "care_seeker"
+            ? await getRequiredInstallationId()
+            : null;
+        if (!active) return;
+
+        const query = installationId
+          ? `?installationId=${encodeURIComponent(installationId)}`
+          : "";
+        const xhr = new XMLHttpRequest();
+        request = xhr;
+        let consumedLength = 0;
+        let buffered = "";
+
+        const consumeAvailableData = () => {
+          if (xhr.readyState < 3) return;
+          const responseText = xhr.responseText || "";
+          buffered += responseText.slice(consumedLength);
+          consumedLength = responseText.length;
+
+          const blocks = buffered.split(/\r\n\r\n|\n\n|\r\r/);
+          buffered = blocks.pop() || "";
+          for (const block of blocks) {
+            const payload = parseSseData(block);
+            if (payload) handleCallDeclinedEvent(payload);
+          }
+        };
+
+        const closeAndReconnect = () => {
+          if (request === xhr) request = null;
+          scheduleReconnect();
+        };
+
+        xhr.open(
+          "GET",
+          `${getBaseUrl().replace(/\/+$/, "")}/api/call-events${query}`,
+        );
+        xhr.withCredentials = true;
+        xhr.setRequestHeader("Accept", "text/event-stream");
+        xhr.setRequestHeader("X-Mobile-Client", "1");
+        if (cookie) xhr.setRequestHeader("Cookie", cookie);
+        xhr.onprogress = consumeAvailableData;
+        xhr.onreadystatechange = () => {
+          consumeAvailableData();
+          if (xhr.readyState === 4) closeAndReconnect();
+        };
+        xhr.onerror = closeAndReconnect;
+        xhr.send();
+      } catch (error) {
+        if (active) {
+          console.warn("[call-context] Could not connect to call events", error);
+        }
+        scheduleReconnect();
+      }
+    };
+
+    void connect();
+    return () => {
+      active = false;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      const currentRequest = request;
+      request = null;
+      currentRequest?.abort();
+    };
+  }, [handleCallDeclinedEvent, user?.id, user?.role]);
 
   const reconcileNativeCall = useCallback(async () => {
     if (!user || Platform.OS === "web") return;
