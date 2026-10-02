@@ -74,11 +74,10 @@ const followUpBookingSchema = z.object({
 type BookingFormData = z.infer<typeof bookingSchema>;
 
 // ── Slot helpers ──────────────────────────────────────────────────────────────
-const SLOT_DAY_ORDER: Record<string, number> = {
-  Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6,
-};
 const IST_TIME_ZONE = "Asia/Kolkata";
 const IST_DAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const LEGACY_SLOT_UNAVAILABLE_MESSAGE =
+  "This saved weekly schedule has no appointment date, so it cannot be booked. Please contact the consultant for date-specific availability.";
 
 function getIstClock(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -123,49 +122,16 @@ function parseTimeToMinutes(timeStr: string): number {
   return h * 60 + min;
 }
 
-/** Sort "Mon 9:00 AM", "Tue 2:00 PM" … by weekday order then time. */
-function sortLegacySlots(slots: string[]): string[] {
-  return [...slots].sort((a, b) => {
-    const [dayA, ...tA] = a.split(" ");
-    const [dayB, ...tB] = b.split(" ");
-    const dd = (SLOT_DAY_ORDER[dayA] ?? 99) - (SLOT_DAY_ORDER[dayB] ?? 99);
-    if (dd !== 0) return dd;
-    return parseTimeToMinutes(tA.join(" ")) - parseTimeToMinutes(tB.join(" "));
-  });
-}
-
-/** Remove slots whose weekday matches today AND that have fewer than 15 minutes
- *  remaining. For range slots (e.g. "Mon 9:00 AM–1:00 PM") the end time is used;
- *  for start-time-only slots the start time is used (legacy fallback). */
-function filterPastLegacySlots(slots: string[]): string[] {
-  const now = getIstClock();
-  const todayName = now.weekday;
-  const nowMin = now.minutes;
-  return slots.filter((slot) => {
-    const [dayName, ...timeParts] = slot.split(" ");
-    if (dayName !== todayName) return true;
-    const timeStr = timeParts.join(" ");
-    // Range format: "9:00 AM–1:00 PM" or "9:00 AM - 1:00 PM"
-    const rangeParts = timeStr.split(/\s*[–\-]\s*/);
-    if (rangeParts.length >= 2) {
-      const endMins = parseTimeToMinutes(rangeParts[rangeParts.length - 1].trim());
-      if (endMins > 0) return endMins - 15 > nowMin;
-    }
-    // Start-time-only: keep if start hasn't passed yet
-    return parseTimeToMinutes(timeStr) > nowMin;
-  });
-}
-
-/** When today is selected, remove time windows that have fewer than 15 minutes
- *  remaining before they end (i.e. bookable until 15 min before slot end).
- *  Always returns windows sorted earliest-first by `from` time. */
+/** For today, hide windows whose actual start plus 15 minutes has passed. */
 function filterPastTimeWindows(
   windows: { from: string; to: string }[],
   dateStr: string,
 ): { from: string; to: string }[] {
   const now = getIstClock();
-  const filtered = dateStr === now.date
-    ? windows.filter((w) => parseTimeToMinutes(w.to) - 15 > now.minutes)
+  const filtered = dateStr < now.date
+    ? []
+    : dateStr === now.date
+    ? windows.filter((w) => parseTimeToMinutes(w.from) + 15 > now.minutes)
     : windows;
   return [...filtered].sort((a, b) => parseTimeToMinutes(a.from) - parseTimeToMinutes(b.from));
 }
@@ -814,7 +780,7 @@ export default function ConsultationBookingPage() {
                       name="appointmentSlot"
                       render={({ field }) => {
                         if (consultantAvailableSlots.length > 0) {
-                          const visibleSlots = filterPastLegacySlots(sortLegacySlots(consultantAvailableSlots));
+                          const visibleSlots: string[] = []; // Weekly legacy entries have no actual appointment date.
                           return (
                             <FormItem>
                               <FormLabel>Appointment Slot</FormLabel>
@@ -832,6 +798,9 @@ export default function ConsultationBookingPage() {
                                   ))}
                                 </SelectContent>
                               </Select>
+                              {visibleSlots.length === 0 && (
+                                <p className="text-xs text-muted-foreground">{LEGACY_SLOT_UNAVAILABLE_MESSAGE}</p>
+                              )}
                               <FormMessage />
                             </FormItem>
                           );
@@ -1250,7 +1219,7 @@ export default function ConsultationBookingPage() {
                       render={({ field }) => {
                         // ── Legacy mode: pre-seeded slot strings ──
                         if (consultantAvailableSlots.length > 0) {
-                          const visibleSlots = filterPastLegacySlots(sortLegacySlots(consultantAvailableSlots));
+                          const visibleSlots: string[] = []; // Weekly legacy entries have no actual appointment date.
                           return (
                             <FormItem>
                               <FormLabel>Appointment Slot</FormLabel>
@@ -1268,6 +1237,9 @@ export default function ConsultationBookingPage() {
                                   ))}
                                 </SelectContent>
                               </Select>
+                              {visibleSlots.length === 0 && (
+                                <p className="text-xs text-muted-foreground">{LEGACY_SLOT_UNAVAILABLE_MESSAGE}</p>
+                              )}
                               <FormMessage />
                             </FormItem>
                           );

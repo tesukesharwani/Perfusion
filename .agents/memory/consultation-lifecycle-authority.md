@@ -16,3 +16,9 @@ Treat the exact locale-formatted appointment label as a compatibility contract u
 **Why:** A valid en-IN label included punctuation after the month that the parser did not accept. The booking was saved, but the shared fail-closed result then disabled Case File writes, calls, and booked-slot exclusion together.
 
 **How to apply:** When changing appointment formatting, test the formatter's exact saved output (including locale punctuation) against lifecycle and availability conflict checks. Do not loosen the failure policy for genuinely undated slots.
+
+New routine consultation slots remain bookable only while the server time is strictly before 15 minutes after the actual scheduled start in IST. Reject new date-less legacy slot bookings; preserve saved bookings and do not change consultation duration or lifecycle transitions. Emergency-immediate bookings are not scheduled slots and remain outside this cutoff.
+
+**Why:** The cutoff is exclusive at start plus 15 minutes, and weekday-only labels do not identify the actual appointment instant.
+
+**How to apply:** Enforce the cutoff in shared slot generation and immediately before booking persistence. Keep client availability displays aligned, but leave lifecycle status timing unchanged.

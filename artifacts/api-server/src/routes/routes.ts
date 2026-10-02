@@ -22,9 +22,13 @@ import { generateAndStoreAgreementPdf, type AgreementPdfData } from "../services
 import { AGREEMENT_VERSION, AGREEMENT_FULL_TEXT, partnerTypeLabel } from "../services/agreement-text";
 import { sendPushNotification, getVapidPublicKey, type PushPayload } from "../services/push-notifications";
 import { getCallWindow } from "../services/call-window";
-import { resolveConsultationLifecycle } from "../services/consultation-lifecycle";
+import { parseConsultationStart, resolveConsultationLifecycle } from "../services/consultation-lifecycle";
 import { notifyMobileCallEnded, notifyMobileIncomingCall, notifyMobileMissedCall } from "../services/mobile-call-push";
-import { getConsultantAvailabilityPreview, getConsultantBookableSlots } from "../services/consultant-availability";
+import {
+  getConsultantAvailabilityPreview,
+  getConsultantBookableSlots,
+  SLOT_BOOKING_GRACE_MS,
+} from "../services/consultant-availability";
 import { normalizeComorbidities } from "../services/patient-comorbidities";
 import { logger } from "../lib/logger";
 import { createHash, randomUUID } from "crypto";
@@ -49,6 +53,28 @@ function callMediaProvider(videoRoomUrl?: string | null): "daily" | "stream" {
 function bookingIdFromStreamLink(roomUrl: string): string | null {
   const match = /^stream:\/\/booking\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(roomUrl);
   return match?.[1] ?? null;
+}
+
+function consultationSlotValidationError(
+  appointmentSlot: unknown,
+): { status: 400 | 409; message: string } | null {
+  if (appointmentSlot == null || appointmentSlot === "") return null;
+  if (typeof appointmentSlot !== "string") {
+    return { status: 400, message: "Consultation bookings require a dated appointment start time." };
+  }
+
+  const slot = appointmentSlot.trim();
+  if (!slot) return null;
+  if (/emergency|immediate/i.test(slot)) return null;
+
+  const startsAt = parseConsultationStart(slot);
+  if (!startsAt) {
+    return { status: 400, message: "Choose a date-specific appointment slot to book." };
+  }
+  if (startsAt.getTime() + SLOT_BOOKING_GRACE_MS <= Date.now()) {
+    return { status: 409, message: "This appointment slot is no longer available. Please choose another time." };
+  }
+  return null;
 }
 
 type ConsultantBookedSlot = { status: string | null; appointmentSlot: string | null };
@@ -2318,6 +2344,10 @@ export async function registerRoutes(
         ...bookingFields,
         userId,
       };
+      if (bookingData.bookingType === "consultation" && rawBookableStart == null) {
+        const slotError = consultationSlotValidationError(bookingData.appointmentSlot);
+        if (slotError) return res.status(slotError.status).json({ message: slotError.message });
+      }
       // The client may choose a directory entry but cannot supply confirmation or reminder timestamps.
       delete bookingData.callbackDeviceConfirmedAt;
       delete bookingData.callbackDeviceRemindedAt;
@@ -2384,6 +2414,16 @@ export async function registerRoutes(
       // For consultation bookings, link to the provider who owns the consultant
       if (bookingData.bookingType === "consultation" && bookingData.serviceId) {
         const consultant = await storage.getConsultantById(bookingData.serviceId);
+        if (consultant && rawBookableStart == null) {
+          const hasConfiguredSchedule = Boolean(
+            consultant.availableSlots?.length ||
+            consultant.slotSeries?.length ||
+            (consultant.availableDays?.length && consultant.availabilityFrom),
+          );
+          if (hasConfiguredSchedule && (typeof bookingData.appointmentSlot !== "string" || !bookingData.appointmentSlot.trim())) {
+            return res.status(400).json({ message: "Choose a date-specific appointment slot to book." });
+          }
+        }
         if (rawBookableStart != null) {
           if (typeof rawBookableStart !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(rawBookableStart)
             || typeof rawBookableTime !== "string" || !/^\d{2}:\d{2}$/.test(rawBookableTime)) {
@@ -2426,6 +2466,8 @@ export async function registerRoutes(
             return res.status(503).json({ message: "This appointment time could not be confirmed. Please choose another slot." });
           }
           bookingData.appointmentSlot = requestedSlot.appointmentSlot;
+          const slotError = consultationSlotValidationError(bookingData.appointmentSlot);
+          if (slotError) return res.status(slotError.status).json({ message: slotError.message });
         }
         if (consultant && consultant.status !== "active") {
           res.status(409).json({ message: "This consultant is currently unavailable for new bookings." });
@@ -2529,6 +2571,11 @@ export async function registerRoutes(
       }
       
       bookingData.bookingNumber = await generateBookingNumber(bookingData.bookingType);
+
+      if (bookingData.bookingType === "consultation") {
+        const slotError = consultationSlotValidationError(bookingData.appointmentSlot);
+        if (slotError) return res.status(slotError.status).json({ message: slotError.message });
+      }
 
       const booking = bookingData.bookingType === "consultation"
         ? await storage.createConsultationBooking(bookingData, {

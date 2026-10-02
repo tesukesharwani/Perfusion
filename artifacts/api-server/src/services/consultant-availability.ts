@@ -40,6 +40,8 @@ export type BookableSlotsDate = {
   slots: BookableSlot[];
 };
 
+export const SLOT_BOOKING_GRACE_MS = 15 * 60_000;
+
 const TIME_ZONE = "Asia/Kolkata";
 const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const FULL_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -271,7 +273,7 @@ export function getConsultantBookableSlots(
       for (let start = window.from; start + 30 <= window.to; start += 30) {
         const end = start + 30;
         const startInstant = dateAtIstMinutes(date, start).getTime();
-        if (startInstant <= now.getTime()) continue;
+        if (startInstant + SLOT_BOOKING_GRACE_MS <= now.getTime()) continue;
         if (bookedIntervals.some((booked) => startInstant < booked.end && startInstant + 30 * 60_000 > booked.start)) continue;
         const formattedStart = formatAppointmentClock(start);
         const formattedEnd = formatAppointmentClock(end);
