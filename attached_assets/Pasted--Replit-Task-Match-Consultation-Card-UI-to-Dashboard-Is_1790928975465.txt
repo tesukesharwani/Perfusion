@@ -1,0 +1,91 @@
+## Replit Task — Match Consultation Card UI to Dashboard
+
+### Issue
+
+In the Perfusion mobile app, the consultation cards shown in the **Consultations section** currently have a different UI/layout from the consultation cards shown on the **Dashboard**.
+
+I have provided screenshots showing both:
+
+- Dashboard consultation cards — this is the reference design.
+- Consultations section cards — these should be updated to match the Dashboard card UI.
+
+The main issue is visual consistency. The Consultation section should use the same card structure, spacing, alignment, typography, padding, margins, status badge positioning, avatar/initials area, and overall proportions as the Dashboard cards.
+
+### Expected behavior
+
+Make the consultation cards in the **Consultations section** visually consistent with the cards used on the **Dashboard**.
+
+Use the existing Dashboard consultation card as the source of truth.
+
+Specifically compare and align:
+
+- Card width and horizontal margins
+- Card height and vertical spacing
+- Internal padding
+- Spacing between the avatar/initials and text
+- Text block positioning
+- Title/doctor/specialty/patient information spacing
+- Date/time row positioning
+- Status badge positioning and spacing
+- Dropdown/expand icon positioning
+- Typography hierarchy and line spacing
+- Border radius
+- Border/shadow appearance
+- Overall whitespace and proportions
+
+Do NOT redesign the card. The goal is to make the Consultations-section card look like the existing Dashboard card.
+
+### Important data/functionality requirement
+
+Keep all existing Consultation-section functionality unchanged.
+
+Do NOT change:
+
+- Consultation filtering
+- Search
+- Status logic
+- Consultation data
+- Navigation
+- Expand/collapse behavior
+- API calls
+- Patient/doctor information
+- Scheduled/Ongoing/Completed/Missed states
+- Any backend functionality
+
+Only adjust the UI/layout necessary to make the card visually match the Dashboard.
+
+If the Dashboard and Consultations section currently use separate card components, first determine whether the existing Dashboard card component or its styling can safely be reused. Prefer reusing existing code/styles rather than creating a duplicate implementation.
+
+### Instructions
+
+Before making changes, briefly tell me:
+
+1. What you understood from the screenshots and issue.
+2. The likely root cause of the UI mismatch.
+3. Which mobile files/components/styles you will inspect.
+4. Whether the Dashboard and Consultation cards currently use separate components or styling.
+5. What you intend to change.
+
+**Wait for my confirmation before making any code changes.**
+
+Diagnose comprehensively and fix the root cause, but keep the implementation focused and quick.
+
+Make the smallest clean change necessary. Do not perform broad refactoring or redesign working parts of the application.
+
+Do not spend time testing after implementation — I will test it myself.
+
+Also check for affected-party/regression issues so the change does not negatively affect:
+
+- Seeker users
+- Provider users
+- Other consultation states
+- Different card data lengths
+- Long doctor/patient names
+- Different screen sizes
+- Search/filter results
+- Expand/collapse behavior
+- Dashboard cards themselves
+
+Do not modify the web application unless it is genuinely required. This task is specifically for the Perfusion mobile application.
+
+If the task turns out to require multiple substantial changes, divide it into clear milestones before implementation.
