@@ -429,6 +429,10 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
           options={{ title: "Callback Devices", gestureEnabled: linkedCurrentInstallation }}
         />
         <Stack.Screen
+          name="help-support"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
           name="booking/[id]"
           options={{ title: "Booking Details" }}
         />

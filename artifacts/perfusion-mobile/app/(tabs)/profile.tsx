@@ -459,7 +459,7 @@ export default function ProfileScreen() {
             icon="help-circle"
             title="Help & Support"
             colors={colors}
-            onPress={() => AppAlert.alert("Help & Support", "Contact support through your Perfusion administrator.")}
+            onPress={() => router.push("/help-support" as never)}
           />
         </>
       )}
@@ -1096,7 +1096,7 @@ function ProviderMyProfile() {
           <View style={providerProfileStyles.footerLinks}>
             <ProfileLink icon="calendar" title="Availability" subtitle="Weekly hours, pause consultations" colors={colors} onPress={() => router.push("/availability" as never)} />
             <ProfileLink icon="lock" title="Change Password" colors={colors} onPress={() => router.push("/change-password" as never)} />
-            <ProfileLink icon="help-circle" title="Help & Support" colors={colors} onPress={() => AppAlert.alert("Help & Support", "Contact support through your Perfusion administrator.")} />
+            <ProfileLink icon="help-circle" title="Help & Support" colors={colors} onPress={() => router.push("/help-support" as never)} />
           </View>
           <Pressable onPress={doLogout} disabled={loggingOut} style={providerProfileStyles.logoutArea}>
             <Text style={[providerProfileStyles.logoutText, { color: colors.mutedForeground }]}>{loggingOut ? "Logging out…" : "Log Out"}</Text>
