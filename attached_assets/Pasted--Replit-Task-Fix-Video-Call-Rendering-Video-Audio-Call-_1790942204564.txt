@@ -1,0 +1,292 @@
+## Replit Task — Fix Video Call Rendering + Video/Audio Call Control Clarity
+
+### Issues
+
+There are currently multiple issues with the Provider/Seeker video consultation call experience.
+
+I want you to investigate the complete video-call behavior for BOTH Seeker and Provider and fix the actual root causes.
+
+There are two main areas to investigate:
+
+1. **Video rendering problem**
+2. **Video → Audio / Camera Off control clarity**
+
+---
+
+# ISSUE 1 — Video Call: User Cannot See the Other Participant
+
+During video-call testing today, the Seeker was unable to see the Provider's video.
+
+The call window was showing the user's own video/self-view instead of correctly displaying the other participant's video.
+
+The same behavior/problem needs to be checked from BOTH sides:
+
+### Seeker side
+The Seeker should be able to see the Provider's video when the Provider's camera is enabled.
+
+### Provider side
+The Provider should be able to see the Seeker's video when the Seeker's camera is enabled.
+
+### Expected behavior
+
+For a normal two-person video consultation:
+
+**Seeker**
+- Sees their own camera as self-view/preview.
+- Sees the Provider's video as the main/remote video.
+
+**Provider**
+- Sees their own camera as self-view/preview.
+- Sees the Seeker's video as the main/remote video.
+
+The local video should NOT replace or hide the remote participant's video.
+
+If the remote participant has their camera disabled, the UI should correctly show the existing appropriate audio-only/avatar/placeholder state instead of a blank or incorrect local-video view.
+
+---
+
+## IMPORTANT — INVESTIGATE THE VIDEO RENDERING ROOT CAUSE
+
+Do not assume this is only a UI layout problem.
+
+Inspect the complete video-call implementation, including:
+
+- Stream Video React Native SDK integration
+- Call object/state
+- Local participant
+- Remote participant
+- Participant list
+- Video rendering components
+- Video tracks
+- Camera state
+- Participant join/leave events
+- Call connection state
+- Video enabled/disabled state
+- Provider vs Seeker role handling
+- Self-view rendering
+- Remote-view rendering
+- Any participant filtering
+- Any conditional rendering
+- Call initialization
+- Call cleanup
+- Navigation into/out of the call screen
+
+Determine whether the problem is caused by:
+
+- Incorrect participant selection
+- Rendering the local participant instead of the remote participant
+- Incorrect participant filtering
+- Incorrect Stream SDK usage
+- Missing remote video track
+- Incorrect call state
+- Incorrect camera state
+- Race condition during participant connection
+- Provider/Seeker-specific logic
+- Layout/z-index issue
+- Video component configuration
+- Another underlying issue
+
+Do not simply swap UI elements without understanding the actual participant/video-track logic.
+
+---
+
+# ISSUE 2 — Video → Audio Transition / Camera Control Clarity
+
+Currently, during a video call, the control appears as **"Camera Off"**, but its behavior/meaning is unclear to the user.
+
+The UI needs to make it immediately understandable whether the user is:
+
+- Turning their camera off while remaining in the call as an audio-only experience, OR
+- Switching the entire call from Video mode to Audio mode.
+
+---
+
+## IMPORTANT — UNDERSTAND FIRST
+
+Before making any changes, inspect the existing implementation and briefly explain:
+
+1. What you understand the current Video → Audio behavior to be.
+2. Which video-call component, call controls, and media/call-state logic you will inspect.
+3. How the current "Camera Off" control actually behaves when pressed.
+4. Whether the existing Stream Video SDK already distinguishes camera state from audio/video call mode.
+5. Whether a separate Video → Audio action is actually required by the existing functionality.
+6. How the current local and remote participant video rendering works.
+7. Why the Seeker/Provider may currently be seeing only their own video.
+8. Whether the video-rendering issue is related to the camera state/control logic.
+9. What exact minimal UI/functional changes you intend to make.
+
+**DO NOT MODIFY ANY CODE YET.**
+
+**WAIT FOR MY CONFIRMATION BEFORE IMPLEMENTING ANYTHING.**
+
+---
+
+# EXPECTED CAMERA BEHAVIOR
+
+### Camera Off
+
+If the user presses **Camera Off**:
+
+- Their own camera/video turns OFF.
+- The call continues.
+- Their microphone/audio remains active.
+- They remain connected to the same call.
+- The remote participant should continue being visible if their camera is enabled.
+- The UI should clearly communicate that the user's own video is off.
+
+This should be understood as:
+
+**Video off for this participant, while the call continues with audio.**
+
+Do not automatically end or recreate the call.
+
+---
+
+# If there is a separate Video → Audio function
+
+If the existing application genuinely has a separate Video → Audio call-mode function:
+
+- It should have a clearly understandable action.
+- The icon/label should communicate that the user is switching the call from video to audio.
+- The behavior should be consistent for both Provider and Seeker.
+- Do not create a duplicate control if Camera Off already provides the intended audio-only behavior.
+
+---
+
+# BOTH PARTICIPANTS MUST BE CHECKED
+
+The video-call implementation must be checked from both perspectives:
+
+### Seeker
+- Local camera
+- Remote Provider video
+- Microphone
+- Camera toggle
+- Remote participant state
+- Audio-only behavior
+- Call connection
+- End call
+
+### Provider
+- Local camera
+- Remote Seeker video
+- Microphone
+- Camera toggle
+- Remote participant state
+- Audio-only behavior
+- Call connection
+- End call
+
+Do not assume that fixing one role automatically fixes the other.
+
+---
+
+# IMPORTANT IMPLEMENTATION RULES
+
+After I confirm the diagnosis:
+
+1. Fix the actual root cause of the remote-video rendering problem.
+2. Fix the Camera Off / Video → Audio interaction only where necessary.
+3. Use the existing Stream Video SDK and current call/media architecture wherever possible.
+4. Make the smallest clean changes necessary.
+5. Do not redesign the entire call screen.
+6. Do not replace the existing calling system.
+7. Do not introduce another video/call library.
+8. Do not create duplicate call-state logic.
+9. Do not change unrelated call functionality.
+10. Preserve:
+    - Microphone mute/unmute
+    - Camera on/off
+    - Call connection
+    - End call
+    - Chat
+    - Existing call controls
+    - Existing Provider/Seeker permissions
+    - Audio calls
+    - Video calls
+
+---
+
+# Do not use a superficial workaround
+
+Do NOT solve the remote-video problem by simply:
+
+- Hiding the self-view.
+- Removing the local video.
+- Showing a blank placeholder.
+- Hardcoding a particular participant.
+- Assuming the second participant is always the remote user.
+- Using a timeout to wait for the video.
+- Recreating the call unnecessarily.
+
+The implementation must correctly identify and render:
+
+**Local participant → self-view**
+
+**Remote participant → main video**
+
+using the existing call/participant state.
+
+It must also handle the case where the remote participant has not yet joined or has disabled their camera.
+
+---
+
+# Regression / affected-party check
+
+Before finishing, review the changes for possible impact on:
+
+- Seeker video calls
+- Provider video calls
+- Audio calls
+- Camera on/off
+- Microphone mute/unmute
+- Remote participant video
+- Self-view
+- Provider accepting calls
+- Seeker initiating calls
+- Provider declining calls
+- Call cancellation
+- Call ending
+- Call reconnection
+- Participant joining/leaving
+- Different call states
+- Different user roles
+- Existing Stream Video functionality
+- Navigation into/out of the call screen
+
+Make sure fixing remote-video rendering does not cause the local self-view, audio, call connection, or other controls to break.
+
+---
+
+# Scope
+
+This is for the **Perfusion mobile application**.
+
+Do not modify the web application unless investigation shows that shared/backend call logic is genuinely responsible.
+
+Prefer changes within:
+
+- Mobile call screen
+- Mobile call components
+- Mobile Stream Video integration
+- Existing call state/hooks
+
+Only modify shared/backend code if it is actually required.
+
+---
+
+# Testing
+
+Do not spend time running extensive tests, builds, APK builds, or manual verification after implementation.
+
+**I will test it myself.**
+
+However, before implementation, diagnose the issue thoroughly so that the change addresses the actual root cause.
+
+After implementation, briefly tell me:
+
+- What caused the remote Provider/Seeker video not to appear.
+- How local vs remote participants are now rendered.
+- What was changed regarding Camera Off / Video → Audio.
+- Which files/areas were modified.
+- Any important regression consideration.
