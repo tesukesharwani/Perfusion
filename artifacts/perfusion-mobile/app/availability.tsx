@@ -503,6 +503,7 @@ export default function AvailabilityScreen() {
                 {pending && <ActivityIndicator size="small" color={colors.primary} />}
                 <Pressable
                   onPress={toggleConsultantStatus}
+                  testID="provider-availability-toggle"
                   disabled={pending}
                   accessibilityRole="button"
                   accessibilityLabel={isAvailable ? "Pause consultations" : "Resume consultations"}

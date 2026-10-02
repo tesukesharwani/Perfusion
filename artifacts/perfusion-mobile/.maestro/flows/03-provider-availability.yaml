@@ -1,0 +1,22 @@
+appId: com.perfusion.mobile
+tags: [destructive, provider]
+---
+- runFlow: ../helpers/login-provider.yaml
+- openLink: perfusion-mobile://availability
+- extendedWaitUntil:
+    visible: "Pause consultations"
+    timeout: 30000
+- tapOn:
+    id: provider-availability-toggle
+- extendedWaitUntil:
+    visible: "Resume consultations"
+    timeout: 30000
+- tapOn:
+    id: provider-availability-toggle
+- extendedWaitUntil:
+    visible: "Pause consultations"
+    timeout: 30000
+- stopApp
+- launchApp
+- openLink: perfusion-mobile://availability
+- assertVisible: "Pause consultations"

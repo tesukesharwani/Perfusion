@@ -35,7 +35,7 @@ export default function BookingsScreen() {
   const { data, isLoading, isError, refetch, isRefetching } = useQuery<
     Booking[]
   >({
-    queryKey: ["bookings", user?.role],
+    queryKey: ["bookings", user?.role, user?.id],
     queryFn: async () => {
       const endpoint =
         user?.role === "provider"

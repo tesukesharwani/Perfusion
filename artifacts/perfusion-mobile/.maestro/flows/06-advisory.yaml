@@ -1,0 +1,18 @@
+appId: com.perfusion.mobile
+tags: [smoke, provider]
+---
+- runFlow: ../helpers/login-provider.yaml
+- openLink: perfusion-mobile://case-file/${ACTIVE_BOOKING_ID}?focus=advisory
+- extendedWaitUntil:
+    visible: "Add Clinical Advisory"
+    timeout: 30000
+- assertVisible: ${ACTIVE_PATIENT_NAME}
+- assertVisible: ".*Clinical Advisory.*"
+- back
+- openLink: perfusion-mobile://case-file/${ACTIVE_BOOKING_ID}?focus=summary
+- assertVisible: "Clinical Summary"
+- assertVisible: "PROVISIONAL DIAGNOSIS"
+- back
+- openLink: perfusion-mobile://case-file/${COMPLETED_BOOKING_ID}
+- assertNotVisible:
+    id: case-file-message

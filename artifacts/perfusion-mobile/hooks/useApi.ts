@@ -1,5 +1,8 @@
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
+import { fetchWithTimeout } from "@/lib/request-timeout";
+import { notifySessionUnauthorized } from "@/lib/session-events";
+import { mobileRequestHeaders } from "@/lib/request-headers";
 
 const COOKIE_KEY = "perfusion_session_cookie";
 
@@ -52,17 +55,15 @@ export async function apiFetch(
   options: RequestInit = {}
 ): Promise<Response> {
   const cookie = await getStoredCookie();
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    "X-Mobile-Client": "1",
-    ...(options.headers as Record<string, string>),
-  };
-  if (cookie) {
-    headers["Cookie"] = cookie;
-  }
-  return fetch(`${getBaseUrl()}${path}`, {
+  const headers = mobileRequestHeaders(options.headers, cookie);
+  const response = await fetchWithTimeout(`${getBaseUrl()}${path}`, {
     ...options,
     credentials: "include",
     headers,
   });
+  // Authentication endpoints can return 401 for an incorrect password.
+  if (response.status === 401 && !path.startsWith("/api/auth/")) {
+    notifySessionUnauthorized();
+  }
+  return response;
 }

@@ -196,6 +196,7 @@ function EditProfileForm({
   queryClient: ReturnType<typeof useQueryClient>;
   userId?: string;
 }) {
+  const { refreshUser } = useAuth();
   const [values, setValues] = useState<FormValues>(() => initialValues(account, provider, consultant));
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
@@ -293,6 +294,7 @@ function EditProfileForm({
         queryClient.invalidateQueries({ queryKey: ["provider-profile-consultants", userId] }),
         queryClient.invalidateQueries({ queryKey: ["mobile-provider-consultants", userId] }),
       ]);
+      await refreshUser();
       onBack();
     } catch (cause) {
       setFieldErrors({ displayName: cause instanceof Error ? cause.message : "Could not save profile details." });

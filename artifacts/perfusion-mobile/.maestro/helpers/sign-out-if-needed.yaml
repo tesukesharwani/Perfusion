@@ -1,0 +1,21 @@
+appId: com.perfusion.mobile
+---
+- launchApp
+- openLink: perfusion-mobile://profile
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: "(email-input|account-logout)"
+- runFlow:
+    when:
+      visible:
+        id: account-logout
+    commands:
+      - tapOn:
+          id: account-logout
+      - tapOn:
+          id: app-alert-action-1
+- extendedWaitUntil:
+    visible:
+      id: email-input
+    timeout: 45000

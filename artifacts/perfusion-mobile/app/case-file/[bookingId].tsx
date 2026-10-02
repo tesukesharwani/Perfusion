@@ -26,6 +26,8 @@ import { getGetCaseFileQueryKey, useGetCaseFile } from "@workspace/api-client-re
 
 import { AppAlert } from "@/components/AppAlert";
 import { useAuth } from "@/contexts/AuthContext";
+import { useScreenActive } from "@/hooks/useScreenActive";
+import { draftAfterSend } from "@/lib/chat-draft";
 import { apiFetch } from "@/hooks/useApi";
 import { useColors } from "@/hooks/useColors";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
@@ -92,6 +94,9 @@ export default function CaseFileScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const screenActive = useScreenActive();
+  const sendInFlight = useRef(false);
+  const attachmentInFlight = useRef(false);
   const seeker = isSeekerRole(user?.role);
   const [message, setMessage] = useState("");
   const [sheet, setSheet] = useState<"summary" | "profile" | "vitals" | "add-vitals" | "advisory" | "trail" | "source" | "attach" | null>(
@@ -199,7 +204,8 @@ export default function CaseFileScreen() {
   };
 
   const sendAttachment = async () => {
-    if (!attachment || (seeker && !attachmentCategory) || uploading) return;
+    if (!attachment || (seeker && !attachmentCategory) || attachmentInFlight.current) return;
+    attachmentInFlight.current = true;
     setUploading(true);
     setAttachmentError(null);
     try {
@@ -211,41 +217,51 @@ export default function CaseFileScreen() {
     } catch (error) {
       setAttachmentError(error instanceof Error ? error.message : "Could not upload the file.");
     } finally {
+      attachmentInFlight.current = false;
       setUploading(false);
     }
   };
 
   const aggregate = useGetCaseFile<CaseFileAggregate>(bookingId, {
-    query: { enabled: !!bookingId, refetchInterval: 15_000 },
+    query: {
+      queryKey: getGetCaseFileQueryKey(bookingId),
+      enabled: !!bookingId && screenActive,
+      refetchInterval: screenActive ? 15_000 : false,
+    },
   });
   const messages = useQuery<{ messages: CaseFileMessage[]; nextCursor?: string | null }>({
     queryKey: ["case-file-messages", bookingId],
     queryFn: () => requestJson(`/api/bookings/${bookingId}/case-file/messages?limit=100`),
-    enabled: !!bookingId,
-    refetchInterval: 15_000,
+    enabled: !!bookingId && screenActive,
+    refetchInterval: screenActive ? 15_000 : false,
   });
   const vitals = useQuery<Vital[]>({
     queryKey: ["case-file-vitals", bookingId],
     queryFn: () => requestJson(`/api/bookings/${bookingId}/case-file/vitals`),
-    enabled: !!bookingId,
-    refetchInterval: 15_000,
+    enabled: !!bookingId && screenActive,
+    refetchInterval: screenActive ? 15_000 : false,
   });
   const advisories = useQuery<Advisory[]>({
     queryKey: ["case-file-advisories", bookingId],
     queryFn: () => requestJson(`/api/bookings/${bookingId}/case-file/advisories`),
-    enabled: !!bookingId,
-    refetchInterval: 15_000,
+    enabled: !!bookingId && screenActive,
+    refetchInterval: screenActive ? 15_000 : false,
   });
 
   const sendMessage = useMutation({
-    mutationFn: (body: string) => requestJson(`/api/bookings/${bookingId}/case-file/messages`, {
+    mutationFn: (draft: string) => requestJson(`/api/bookings/${bookingId}/case-file/messages`, {
       method: "POST",
-      body: JSON.stringify({ body }),
+      body: JSON.stringify({ body: draft.trim() }),
     }),
-    onSuccess: () => {
-      setMessage("");
+    onSuccess: (_result, draft) => {
+      // Do not erase text entered while the previous message was being sent.
+      setMessage((current) => draftAfterSend(current, draft));
       queryClient.invalidateQueries({ queryKey: ["case-file-messages", bookingId] });
     },
+    onError: (error) => {
+      AppAlert.alert("Could not send message", error instanceof Error ? error.message : "Please try again.");
+    },
+    onSettled: () => { sendInFlight.current = false; },
   });
 
   const booking = aggregate.data?.booking;
@@ -472,6 +488,7 @@ export default function CaseFileScreen() {
             </Pressable>
           )}
           <TextInput
+            testID="case-file-message"
             value={message}
             onChangeText={setMessage}
             placeholder="Message care team…"
@@ -480,8 +497,14 @@ export default function CaseFileScreen() {
             multiline
           />
           <Pressable
+            testID="case-file-send"
+            accessibilityLabel="Send message"
             disabled={!message.trim() || sendMessage.isPending}
-            onPress={() => sendMessage.mutate(message.trim())}
+            onPress={() => {
+              if (sendInFlight.current || !message.trim()) return;
+              sendInFlight.current = true;
+              sendMessage.mutate(message);
+            }}
             style={({ pressed }) => [styles.send, { opacity: !message.trim() || sendMessage.isPending ? 0.45 : pressed ? 0.84 : 1 }]}
           >
             <LinearGradient colors={BRAND_GRADIENT} style={styles.sendGradient}>
@@ -959,6 +982,8 @@ function CaseFileSheet({
           "Could not publish Clinical Advisory",
           error instanceof Error ? error.message : "Please try again.",
         );
+      } else {
+        AppAlert.alert("Could not save vitals", error instanceof Error ? error.message : "Please try again.");
       }
     },
   });

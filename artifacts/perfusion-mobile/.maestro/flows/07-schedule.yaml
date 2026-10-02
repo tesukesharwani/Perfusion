@@ -1,0 +1,20 @@
+appId: com.perfusion.mobile
+tags: [smoke, seeker]
+---
+- runFlow: ../helpers/login-seeker.yaml
+- openLink: perfusion-mobile://consultations
+- assertVisible: "Scheduled"
+- tapOn: "Scheduled"
+- assertVisible: ${SCHEDULED_PATIENT_NAME}
+- tapOn:
+    id: consultation-row-${SCHEDULED_BOOKING_ID}
+- assertVisible: "Case File"
+- tapOn: "Case File"
+- assertVisible: ${SCHEDULED_PATIENT_NAME}
+- back
+- openLink: perfusion-mobile://case-file/${PAUSED_BOOKING_ID}
+- assertVisible: "Paused"
+- openLink: perfusion-mobile://case-file/${COMPLETED_BOOKING_ID}
+- assertVisible: "Completed"
+- assertNotVisible:
+    id: case-file-send

@@ -1,0 +1,24 @@
+appId: com.perfusion.mobile
+tags: [destructive, seeker]
+---
+- runFlow: ../helpers/login-seeker.yaml
+- openLink: perfusion-mobile://case-file/${ACTIVE_BOOKING_ID}
+- extendedWaitUntil:
+    visible: ${ACTIVE_PATIENT_NAME}
+    timeout: 30000
+- assertVisible: "LATEST VITALS"
+- tapOn:
+    id: case-file-message
+- inputText: ${TEST_MESSAGE}
+- hideKeyboard
+- tapOn:
+    id: case-file-send
+- extendedWaitUntil:
+    visible: ${TEST_MESSAGE}
+    timeout: 30000
+- back
+- openLink: perfusion-mobile://case-file/${ACTIVE_BOOKING_ID}
+- assertVisible: ${TEST_MESSAGE}
+- tapOn: "Full chart"
+- assertVisible: "Vitals.*I/O.*GCS"
+- back

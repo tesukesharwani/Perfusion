@@ -21,22 +21,23 @@ import { BookingCard } from "@/components/BookingCard";
 import { ConsultationSkeletons, StateCard } from "@/components/SharedStates";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiFetch } from "@/hooks/useApi";
+import { useScreenActive } from "@/hooks/useScreenActive";
 import { useColors } from "@/hooks/useColors";
 import { BRAND_GRADIENT, designTokens } from "@/constants/designTokens";
 import { cardShadow } from "@/constants/nativeShadows";
 import { Booking, isSeekerRole } from "@/lib/mobile-models";
 
-function useConsultations(role?: string) {
+function useConsultations(role?: string, userId?: string, active = true) {
   return useQuery<Booking[]>({
-    queryKey: ["consultations", role],
-    queryFn: async () => {
+    queryKey: ["consultations", role, userId],
+    queryFn: async ({ signal }) => {
       const endpoint = role === "provider" ? "/api/provider/bookings" : "/api/bookings";
-      const response = await apiFetch(endpoint);
+      const response = await apiFetch(endpoint, { signal });
       if (!response.ok) throw new Error("Unable to load consultations");
       return response.json();
     },
-    enabled: !!role,
-    refetchInterval: 15_000,
+    enabled: !!role && active,
+    refetchInterval: active ? 15_000 : false,
     refetchOnWindowFocus: true,
   });
 }
@@ -54,18 +55,19 @@ export default function DashboardScreen() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const seeker = isSeekerRole(user?.role);
-  const consultations = useConsultations(user?.role);
+  const screenActive = useScreenActive();
+  const consultations = useConsultations(user?.role, user?.id, screenActive);
   const [remindersOpen, setRemindersOpen] = React.useState(false);
   const callbackReminders = useQuery<Array<{ bookingId: string; patientName: string; deviceName: string | null; dueAt: string | null }>>({
-    queryKey: ["mobile-callback-device-reminders"],
-    enabled: seeker,
+    queryKey: ["mobile-callback-device-reminders", user?.id],
+    enabled: seeker && screenActive,
     queryFn: async () => {
       const response = await apiFetch("/api/callback-device/reminders");
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.message || "Unable to load due callback confirmations.");
       return body as Array<{ bookingId: string; patientName: string; deviceName: string | null; dueAt: string | null }>;
     },
-    refetchInterval: 15_000,
+    refetchInterval: screenActive ? 15_000 : false,
   });
   const bookings = [...(consultations.data || [])]
     .sort((a, b) => {

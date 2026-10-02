@@ -1,0 +1,17 @@
+appId: com.perfusion.mobile
+tags: [calls, destructive, seeker]
+---
+- runFlow: ../helpers/login-seeker.yaml
+- openLink: perfusion-mobile://case-file/${ACTIVE_BOOKING_ID}
+- extendedWaitUntil:
+    visible: "Call care team"
+    timeout: 30000
+- tapOn: "Call care team"
+- extendedWaitUntil:
+    visible: ${CALL_CANCEL_LABEL}
+    timeout: 30000
+- tapOn: ${CALL_CANCEL_LABEL}
+- extendedWaitUntil:
+    visible:
+      id: case-file-message
+    timeout: 30000

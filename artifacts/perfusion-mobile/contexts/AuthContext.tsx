@@ -2,8 +2,12 @@ import * as Notifications from "expo-notifications";
 import * as Crypto from "expo-crypto";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
-import { Platform } from "react-native";
-import React, { createContext, useContext, useEffect, useState } from "react";
+import { AppState, Platform } from "react-native";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { fetchWithTimeout } from "@/lib/request-timeout";
+import { onSessionUnauthorized } from "@/lib/session-events";
+import { clearSessionQueries } from "@/lib/query-session";
 import type {
   PasswordResetPassword,
   PasswordResetVerification,
@@ -216,6 +220,9 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
+  const sessionEpoch = useRef(0);
+  const currentUser = useRef<User | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [callbackDevices, setCallbackDevices] = useState<CallbackDevice[]>([]);
@@ -223,6 +230,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [callbackDevicesError, setCallbackDevicesError] = useState<string | null>(null);
 
   const refreshCallbackDevices = async () => {
+    const epoch = sessionEpoch.current;
     setCallbackDevicesLoading(true);
     setCallbackDevicesError(null);
     try {
@@ -230,11 +238,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const body = await response.json().catch(() => []);
       if (!response.ok) throw new Error(body.message || "Could not load callback devices. Try again.");
       if (!Array.isArray(body)) throw new Error("The callback device directory returned an invalid response.");
+      if (epoch !== sessionEpoch.current) return;
       setCallbackDevices(body as CallbackDevice[]);
     } catch (error) {
-      setCallbackDevicesError(error instanceof Error ? error.message : "Could not load callback devices.");
+      if (epoch === sessionEpoch.current) setCallbackDevicesError(error instanceof Error ? error.message : "Could not load callback devices.");
     } finally {
-      setCallbackDevicesLoading(false);
+      if (epoch === sessionEpoch.current) setCallbackDevicesLoading(false);
     }
   };
 
@@ -273,6 +282,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     data: Record<string, unknown>,
   ): Promise<User> => {
     const authenticatedUser = normalizeUser(data);
+    if (currentUser.current?.id !== authenticatedUser.id) {
+      sessionEpoch.current += 1;
+      clearSessionQueries(queryClient);
+      setCallbackDevices([]);
+    }
+    currentUser.current = authenticatedUser;
     setUser(authenticatedUser);
     if (
       authenticatedUser.role !== "care_seeker" ||
@@ -283,26 +298,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setCallbackDevicesError(null);
       setCallbackDevicesLoading(false);
     } else {
-      await refreshCallbackDevices();
+      // The directory has its own loading gate; it must not delay login/startup.
+      void refreshCallbackDevices();
     }
     return authenticatedUser;
   };
 
   const refreshUser = async () => {
+    const epoch = sessionEpoch.current;
     try {
       const res = await apiFetch("/api/auth/user");
+      if (epoch !== sessionEpoch.current) return;
       if (res.ok) {
         const data = (await res.json()) as Record<string, unknown>;
+        if (epoch !== sessionEpoch.current) return;
         await applyAuthenticatedUser(data);
-      } else {
+      } else if (res.status === 401) {
+        sessionEpoch.current += 1;
+        currentUser.current = null;
+        clearSessionQueries(queryClient);
+        await clearCookie();
         setUser(null);
         setCallbackDevices([]);
         setCallbackDevicesLoading(false);
       }
     } catch {
-      setUser(null);
-      setCallbackDevices([]);
-      setCallbackDevicesLoading(false);
+      // A temporary network/server failure is not evidence of an expired session.
+      if (!currentUser.current && epoch === sessionEpoch.current) {
+        setCallbackDevicesLoading(false);
+      }
     }
   };
 
@@ -310,8 +334,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshUser().finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    let checking = false;
+    const recheck = () => {
+      if (!currentUser.current || checking) return;
+      checking = true;
+      void refreshUser().finally(() => { checking = false; });
+    };
+    const unsubscribe = onSessionUnauthorized(recheck);
+    // Generated API queries use their own fetcher; observe their explicit 401s too.
+    const unsubscribeQueries = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type !== "updated" || event.action.type !== "error") return;
+      const error = event.query.state.error;
+      if (error && typeof error === "object" && "status" in error && error.status === 401) recheck();
+    });
+    const appState = AppState.addEventListener("change", (state) => {
+      if (state === "active") recheck();
+    });
+    return () => {
+      unsubscribe();
+      unsubscribeQueries();
+      appState.remove();
+    };
+  }, [queryClient]);
+
   const login = async (email: string, password: string): Promise<User> => {
-    const res = await fetch(`${getBaseUrl()}/api/auth/login`, {
+    const res = await fetchWithTimeout(`${getBaseUrl()}/api/auth/login`, {
       method: "POST",
       credentials: "include",
       headers: {
@@ -399,7 +447,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error("Google sign-in did not return a valid authorization.");
     }
 
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       `${baseUrl}/api/auth/google/mobile/exchange`,
       {
         method: "POST",
@@ -429,7 +477,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const register = async (input: RegistrationInput) => {
-    const res = await fetch(`${getBaseUrl()}/api/auth/register`, {
+    const res = await fetchWithTimeout(`${getBaseUrl()}/api/auth/register`, {
       method: "POST",
       credentials: "include",
       headers: {
@@ -474,7 +522,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     code: string,
   ): Promise<User> => {
     const payload: PasswordResetVerification = { email, code };
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       `${getBaseUrl()}/api/auth/password-reset/verify`,
       {
         method: "POST",
@@ -559,6 +607,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
+    // Invalidate late auth/directory responses before waiting on token deregistration.
+    sessionEpoch.current += 1;
+    currentUser.current = null;
+    clearSessionQueries(queryClient);
     // Remove both device tokens while the user's session still authenticates these requests.
     await Promise.allSettled([deregisterMobilePushToken(), deregisterNativeCallToken()]);
     try {
@@ -566,6 +618,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {}
     await clearCookie();
     setUser(null);
+    // Hidden mounted queries may have completed during the logout requests.
+    clearSessionQueries(queryClient);
     setCallbackDevices([]);
     setCallbackDevicesError(null);
     setCallbackDevicesLoading(false);

@@ -1,0 +1,21 @@
+appId: com.perfusion.mobile
+---
+- runFlow: sign-out-if-needed.yaml
+- extendedWaitUntil:
+    visible:
+      id: email-input
+    timeout: 30000
+- tapOn:
+    id: email-input
+- inputText: ${PROVIDER_EMAIL}
+- tapOn:
+    id: password-input
+- inputText: ${PROVIDER_PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: login-button
+- extendedWaitUntil:
+    visible: "Dashboard"
+    timeout: 45000
+- assertNotVisible:
+    id: login-button

@@ -95,7 +95,13 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const endedSessionRef = useRef<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const nativeReportedSessionRef = useRef<string | null>(null);
-  const incomingCheckInFlightRef = useRef(false);
+  const incomingCheckInFlightRef = useRef<AbortController | null>(null);
+  const accountRef = useRef(user?.id);
+  const accountEpochRef = useRef(0);
+  if (accountRef.current !== user?.id) {
+    accountRef.current = user?.id;
+    accountEpochRef.current += 1;
+  }
   const callStateRef = useRef({ incomingCall, activeCall });
   callStateRef.current = { incomingCall, activeCall };
 
@@ -165,13 +171,17 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   }, [user?.id]);
 
   const checkIncomingCall = useCallback(async () => {
-    if (!user || incomingCheckInFlightRef.current) return;
-    incomingCheckInFlightRef.current = true;
+    if (!user?.id || AppState.currentState !== "active" || incomingCheckInFlightRef.current) return;
+    const epoch = accountEpochRef.current;
+    const controller = new AbortController();
+    incomingCheckInFlightRef.current = controller;
+    const current = () => epoch === accountEpochRef.current && !controller.signal.aborted;
     try {
       let installationId: string;
       try {
         installationId = await getRequiredInstallationId();
       } catch (error) {
+        if (!current()) return;
         setIncomingCall(null);
         console.warn(
           "[call-context] Could not load the installation identity for incoming calls",
@@ -179,6 +189,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         );
         return;
       }
+      if (!current()) return;
       if (!installationId) {
         setIncomingCall(null);
         console.warn("[call-context] No installation identity is available for incoming calls");
@@ -186,9 +197,11 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       }
       const res = await apiFetch(
         `/api/call/incoming?installationId=${encodeURIComponent(installationId)}`,
+        { signal: controller.signal },
       );
       if (res.ok) {
         const data = (await res.json()) as IncomingCallData | null;
+        if (!current()) return;
         if (data?.bookingId) {
           const key = sessionKey(data);
           if (Platform.OS !== "web") {
@@ -197,6 +210,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
               return;
             }
             const nativeReported = await reportNativeIncomingCall(data);
+            if (!current()) return;
             if (nativeReported) {
               nativeReportedSessionRef.current = key;
               setIncomingCall(null);
@@ -211,11 +225,11 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         }
       }
     } catch (error) {
-      console.warn("[call-context] Could not check for an incoming call", error);
+      if (current()) console.warn("[call-context] Could not check for an incoming call", error);
     } finally {
-      incomingCheckInFlightRef.current = false;
+      if (incomingCheckInFlightRef.current === controller) incomingCheckInFlightRef.current = null;
     }
-  }, [user]);
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user) {
@@ -223,12 +237,28 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       nativeReportedSessionRef.current = null;
       return;
     }
-    checkIncomingCall();
-    pollRef.current = setInterval(checkIncomingCall, 5000);
-    return () => {
+    const stop = () => {
       if (pollRef.current) clearInterval(pollRef.current);
+      pollRef.current = null;
+      incomingCheckInFlightRef.current?.abort();
+      incomingCheckInFlightRef.current = null;
     };
-  }, [checkIncomingCall, user]);
+    const resume = () => {
+      stop();
+      if (AppState.currentState !== "active") return;
+      void checkIncomingCall();
+      pollRef.current = setInterval(checkIncomingCall, 5000);
+    };
+    resume();
+    const appState = AppState.addEventListener("change", (state) => {
+      if (state === "active") resume();
+      else stop();
+    });
+    return () => {
+      stop();
+      appState.remove();
+    };
+  }, [checkIncomingCall, user?.id]);
 
   const handleCallDeclinedEvent = useCallback(
     (payload: unknown) => {
@@ -429,8 +459,10 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     initializeNativeCalls({
       onAnswered: async (bookingId, sessionGeneration) => {
+        if (cancelled) return;
         const installationId =
           user.role === "care_seeker" ? await getRequiredInstallationId() : undefined;
+        if (cancelled) return;
         const response = await apiFetch(`/api/call/accept/${bookingId}`, {
           method: "POST",
           body: JSON.stringify({
@@ -440,10 +472,12 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         });
         if (!response.ok) throw new Error("Could not accept call");
         const result: { callType?: "voice" | "video"; sessionGeneration?: string } = await response.json();
+        if (cancelled) return;
         setIncomingCall(null);
         router.push(`/call/${bookingId}?mode=${result.callType === "voice" ? "voice" : "video"}&generation=${result.sessionGeneration || ""}`);
       },
       onEnded: async (bookingId, sessionGeneration) => {
+        if (cancelled) return;
         const statusResponse = await apiFetch(`/api/call/status/${bookingId}`);
         if (!statusResponse.ok) {
           throw new Error("Could not verify the call before ending it");
@@ -453,6 +487,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
           sessionGeneration?: string;
           isCaller?: boolean;
         } = await statusResponse.json();
+        if (cancelled) return;
         if (status.sessionGeneration !== sessionGeneration) {
           const key = `${bookingId}:${sessionGeneration}`;
           if (nativeReportedSessionRef.current === key) {
@@ -491,26 +526,30 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         setIncomingCall(null);
       },
       onToken: async (token, tokenType) => {
+        const deviceId = await getPushDeviceId();
+        if (cancelled) return;
         await apiFetch("/api/push/mobile-token", {
           method: "POST",
           body: JSON.stringify({
             token,
             platform: Platform.OS,
             tokenType,
-            deviceId: await getPushDeviceId(),
+            deviceId,
           }),
         });
       },
     }).then((dispose) => {
       if (cancelled) dispose();
       else cleanup = dispose;
+    }).catch((error) => {
+      if (!cancelled) console.warn("[call-context] Could not initialize native calls", error);
     });
 
     return () => {
       cancelled = true;
       cleanup();
     };
-  }, [user]);
+  }, [user?.id, user?.role]);
 
   const acceptCall = async (bookingId: string) => {
     const installationId =

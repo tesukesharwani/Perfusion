@@ -30,9 +30,9 @@ export default function ConsultationsScreen() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
   const query = useQuery<Booking[]>({
-    queryKey: ["consultations", user?.role],
-    queryFn: async () => {
-      const response = await apiFetch(user?.role === "provider" ? "/api/provider/bookings" : "/api/bookings");
+    queryKey: ["consultations", user?.role, user?.id],
+    queryFn: async ({ signal }) => {
+      const response = await apiFetch(user?.role === "provider" ? "/api/provider/bookings" : "/api/bookings", { signal });
       if (!response.ok) throw new Error("Unable to load consultations");
       return response.json();
     },

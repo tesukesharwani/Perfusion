@@ -1,0 +1,36 @@
+appId: com.perfusion.mobile
+tags: [destructive, seeker]
+---
+- runFlow: ../helpers/login-seeker.yaml
+- openLink: perfusion-mobile://edit-seeker-profile
+- extendedWaitUntil:
+    visible:
+      id: seeker-profile-name
+    timeout: 30000
+- tapOn:
+    id: seeker-profile-name
+- eraseText
+- inputText: ${EDITED_SEEKER_NAME}
+- hideKeyboard
+- tapOn:
+    id: save-seeker-profile
+- openLink: perfusion-mobile://edit-seeker-profile
+- assertVisible: ${EDITED_SEEKER_NAME}
+- tapOn:
+    id: seeker-profile-name
+- eraseText
+- inputText: ${ORIGINAL_SEEKER_NAME}
+- hideKeyboard
+- tapOn:
+    id: save-seeker-profile
+- openLink: perfusion-mobile://edit-seeker-profile
+- assertVisible: ${ORIGINAL_SEEKER_NAME}
+- tapOn:
+    id: seeker-profile-name
+- eraseText
+- inputText: "Unsaved QA name"
+- hideKeyboard
+- back
+- openLink: perfusion-mobile://edit-seeker-profile
+- assertVisible: ${ORIGINAL_SEEKER_NAME}
+- assertNotVisible: "Unsaved QA name"

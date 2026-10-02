@@ -159,3 +159,17 @@ mtime_ms = 1790769867196
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/cfc51ad9-8f4b-475f-9b8d-b1e2bc1f84c2/84ac21ef-86a4-49ed-a393-f30f21cfa5e7"
 storage_version_token = "1790770549530643"
 content_type = "image/png"
+
+[[outputs]]
+id = "_bV-vRXDYmMTtTCxDHAM6"
+uri = "file://artifacts/perfusion-mobile/audit/report.html"
+type = "html"
+title = "Perfusion Mobile QA Audit"
+description = "Verified fixes, measured export-size savings, test results, unverified device flows and remaining release risks."
+logical_id = "948074d0-7a3f-4406-8c67-1dfacf21f1b9"
+content_hash = "sha256:7673de5f31dca6879e5131ad21fd9fc96245727578a4553ae6c355d8e72d1a1f"
+size = 25779
+mtime_ms = 1790946204857
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/948074d0-7a3f-4406-8c67-1dfacf21f1b9/ad1f9a06-f75d-4018-9cdd-f235090378d5"
+storage_version_token = "1790946230491523"
+content_type = "text/html"

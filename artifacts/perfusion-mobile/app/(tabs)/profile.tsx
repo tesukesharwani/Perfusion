@@ -465,6 +465,7 @@ export default function ProfileScreen() {
       )}
 
       <Pressable
+        testID="account-logout"
         onPress={handleLogout}
         disabled={loggingOut}
         style={({ pressed }) => [
@@ -1098,7 +1099,7 @@ function ProviderMyProfile() {
             <ProfileLink icon="lock" title="Change Password" colors={colors} onPress={() => router.push("/change-password" as never)} />
             <ProfileLink icon="help-circle" title="Help & Support" colors={colors} onPress={() => router.push("/help-support" as never)} />
           </View>
-          <Pressable onPress={doLogout} disabled={loggingOut} style={providerProfileStyles.logoutArea}>
+          <Pressable testID="account-logout" onPress={doLogout} disabled={loggingOut} style={providerProfileStyles.logoutArea}>
             <Text style={[providerProfileStyles.logoutText, { color: colors.mutedForeground }]}>{loggingOut ? "Logging out…" : "Log Out"}</Text>
           </Pressable>
         </>

@@ -1,0 +1,19 @@
+appId: com.perfusion.mobile
+---
+- runFlow: sign-out-if-needed.yaml
+- extendedWaitUntil:
+    visible:
+      id: email-input
+    timeout: 30000
+- tapOn:
+    id: email-input
+- inputText: ${SEEKER_EMAIL}
+- tapOn:
+    id: password-input
+- inputText: ${SEEKER_PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: login-button
+- extendedWaitUntil:
+    visible: "Book New Consultation"
+    timeout: 45000

@@ -1,3 +1,4 @@
+import { selectRemoteParticipant, hasLiveRemoteVideo } from "@/lib/call-participants";
 import React, {
   type ComponentProps,
   useCallback,
@@ -367,9 +368,7 @@ function ActiveStreamCall({
   const { useRemoteParticipants, useLocalParticipant, useCallCallingState } = useCallStateHooks();
   const remoteParticipants = useRemoteParticipants();
   const localParticipant = useLocalParticipant();
-  const remoteParticipant = remoteParticipants.find(
-    (participant) => participant.userId !== localParticipant?.userId,
-  ) ?? null;
+  const remoteParticipant = selectRemoteParticipant(remoteParticipants, localParticipant?.userId);
   const callingState = useCallCallingState();
   const {
     speakerOn,
@@ -462,12 +461,7 @@ function ActiveStreamCall({
     });
   }, [insets.bottom, insets.top, pan, revealControls, window.height, window.width]);
 
-  const remoteVideoActive = remoteParticipants.some((participant) => {
-    if (participant.userId === localParticipant?.userId || !participant.videoStream) return false;
-    return participant.videoStream
-      .getVideoTracks()
-      .some((track) => track.readyState === "live");
-  });
+  const remoteVideoActive = hasLiveRemoteVideo(remoteParticipants, localParticipant?.userId);
 
   const ensureCameraPermission = useCallback(async () => {
     if (Platform.OS === "web") return false;

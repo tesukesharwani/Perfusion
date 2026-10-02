@@ -146,14 +146,14 @@ export default function NewConsultationScreen() {
   const effectiveCallbackDeviceId = selectedCallbackDeviceId
     ? eligibleCallbackDevices.some((device) => device.id === selectedCallbackDeviceId) ? selectedCallbackDeviceId : null
     : linkedCurrentDevice?.id || null;
+  const slotRangeStart = istDate(new Date());
+  const slotRangeEnd = shiftDate(slotRangeStart, 29);
   const slotsQuery = useQuery<SlotsResponse>({
-    queryKey: ["mobile-bookable-slots", slotConsultant?.id, slotDate],
+    queryKey: ["mobile-bookable-slots", slotConsultant?.id, slotRangeStart, slotRangeEnd],
     enabled: !!slotConsultant && slotSheetOpen,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!slotConsultant) throw new Error("Choose a consultant");
-      const start = istDate(new Date());
-      const end = shiftDate(start, 29);
-      const response = await apiFetch(`/api/consultants/${encodeURIComponent(slotConsultant.id)}/bookable-slots?start=${start}&end=${end}`);
+      const response = await apiFetch(`/api/consultants/${encodeURIComponent(slotConsultant.id)}/bookable-slots?start=${slotRangeStart}&end=${slotRangeEnd}`, { signal });
       if (!response.ok) throw new Error("Current availability could not be loaded. Please refresh.");
       return response.json();
     },
@@ -498,7 +498,7 @@ export default function NewConsultationScreen() {
           )}
           <Text style={[styles.patientIdNote, { color: palette.mutedForeground }]}>Selected files are added to the private Case File after the booking is created.</Text>
           <Text style={[styles.patientIdNote, { color: palette.mutedForeground }]}>A unique Perfusion Patient ID will be generated for a new patient and saved for future consultations.</Text>
-          <Pressable disabled={!valid} onPress={() => setConfirming(true)} style={[styles.bookButton, { backgroundColor: valid ? palette.primary : palette.muted }]}>
+          <Pressable testID="review-consultation-booking" disabled={!valid} onPress={() => setConfirming(true)} style={[styles.bookButton, { backgroundColor: valid ? palette.primary : palette.muted }]}>
             <Text style={[styles.bookButtonText, { color: valid ? palette.primaryForeground : palette.mutedForeground }]}>Book Consultation</Text>
           </Pressable>
         </KeyboardAwareScrollViewCompat>
@@ -835,6 +835,7 @@ function Input({ label, compact, multiline, ...props }: React.ComponentProps<typ
       <Text style={[styles.label, { color: palette.foreground }]}>{label}</Text>
       <TextInput
         {...props}
+        testID={`consultation-field-${label.replace(/[^a-zA-Z0-9]/g, "").toLowerCase()}`}
         multiline={multiline}
         placeholderTextColor={palette.mutedForeground}
         style={[styles.input, multiline && styles.textarea, { color: palette.foreground, backgroundColor: palette.card, borderColor: palette.border }]}

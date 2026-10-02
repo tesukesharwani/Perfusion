@@ -1,0 +1,37 @@
+appId: com.perfusion.mobile
+tags: [destructive, seeker]
+---
+- runFlow: ../helpers/login-seeker.yaml
+- tapOn: "Book New Consultation"
+- assertVisible: "New Consultation"
+- assertVisible: ${CONSULTANT_NAME}
+- tapOn: ${AVAILABLE_SLOT_LABEL}
+- assertVisible: "Patient Name.*"
+- tapOn:
+    id: consultation-field-patientname
+- inputText: ${TEST_PATIENT_NAME}
+- tapOn:
+    id: consultation-field-age
+- inputText: "42"
+- tapOn:
+    id: consultation-field-gender
+- inputText: "Male"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      text: "Provisional Diagnosis.*"
+- tapOn:
+    id: consultation-field-provisionaldiagnosis
+- inputText: "QA test only — not a clinical record"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: review-consultation-booking
+- tapOn:
+    id: review-consultation-booking
+- assertVisible: "Confirm Booking"
+- tapOn: "Confirm Booking"
+- extendedWaitUntil:
+    visible: ${TEST_PATIENT_NAME}
+    timeout: 45000
+- assertVisible: "LATEST VITALS"
