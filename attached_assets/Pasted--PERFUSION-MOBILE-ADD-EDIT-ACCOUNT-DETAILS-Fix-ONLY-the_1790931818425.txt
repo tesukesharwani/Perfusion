@@ -1,0 +1,185 @@
+# PERFUSION MOBILE — ADD EDIT ACCOUNT DETAILS
+
+Fix ONLY the account/profile editing functionality.
+
+CURRENT ISSUE:
+
+On the Profile screen, there is currently no clear way to edit account details.
+
+For example, in the Seeker profile:
+- Name cannot be changed
+- Hospital cannot be changed
+- There is no Edit button
+
+The Provider profile should also be checked for the same issue.
+
+TARGET:
+
+Add a clear "Edit" action on the Profile / Account Details section.
+
+When the user taps Edit, they should be able to modify their editable account information.
+
+IMPORTANT EMAIL RULE:
+
+The registered email address MUST NOT be editable.
+
+Email should:
+- remain visible
+- remain the same
+- be clearly shown as non-editable/read-only
+- not have an editable TextInput
+- not be sent as a changed value to the update request
+
+EDITABLE INFORMATION:
+
+At minimum, allow editing of:
+
+- Name
+- Hospital, where the account has a hospital association
+
+Also inspect the existing account/profile model and allow other fields that are already intended to be user-editable.
+
+Do NOT invent new profile fields.
+
+SEEKER:
+Verify that the Seeker can edit:
+- Name
+- Hospital
+
+PROVIDER:
+Check the Provider profile as well and provide the same Edit Account Details capability for applicable editable fields.
+
+UI:
+
+Profile should have something like:
+
+ACCOUNT DETAILS                         Edit
+
+Name
+[ current name ]
+
+Hospital
+[ current hospital ]
+
+Email
+[ registered email ]
+Read-only
+
+When Edit is tapped:
+
+- editable fields become TextInputs/selectors as appropriate
+- email remains disabled/read-only
+- show a clear "Save Changes" action
+- show "Cancel" so the user can leave without saving
+
+Use the existing Perfusion design system.
+Do NOT redesign the entire Profile screen.
+
+EMAIL MUST NEVER CHANGE:
+
+Even if the user somehow modifies the UI state:
+- do not allow email to be edited
+- do not include a modified email in the update payload
+- use the authenticated account's existing email
+
+BACKEND / DATA REQUIREMENT:
+
+This must update the REAL account/profile data.
+
+Do NOT only update React state.
+
+Trace the existing profile/account API and determine:
+1. where the current user profile is loaded
+2. which endpoint/service updates profile information
+3. which fields that endpoint accepts
+4. how the updated profile is refreshed after saving
+
+Reuse the existing API/service if available.
+
+If an update endpoint already exists:
+- use it
+- send only the editable fields
+
+If the backend currently does not expose an update operation:
+- identify the smallest required backend change
+- do not create a duplicate profile system
+
+VALIDATION:
+
+Before saving:
+- Name cannot be empty.
+- Trim unnecessary leading/trailing whitespace.
+- Hospital should use the existing hospital-selection/value format.
+- Do not allow invalid/empty values where the existing account model requires a value.
+
+SAVE BEHAVIOR:
+
+When Save Changes is tapped:
+
+1. Validate fields.
+2. Show loading/submitting state.
+3. Send update request.
+4. Handle success.
+5. Refresh/update the displayed profile.
+6. Exit edit mode.
+7. Show existing success feedback if the app has one.
+
+If the request fails:
+- remain in edit mode
+- preserve the entered values
+- show a clear error message
+- do not silently fail
+
+IMPORTANT:
+Do not make email editable just because the backend accepts an email field.
+
+The UI and payload should explicitly treat email as immutable.
+
+CANCEL:
+
+If the user taps Cancel:
+- discard unsaved edits
+- restore the original account details
+- return to normal Profile view
+
+VERIFY BOTH ROLES:
+
+SEEKER:
+1. Open Profile.
+2. See Edit action.
+3. Tap Edit.
+4. Change Name.
+5. Change Hospital.
+6. Confirm Email remains read-only.
+7. Save.
+8. Leave Profile and return.
+9. Confirm the new name/hospital persist.
+
+PROVIDER:
+1. Open Profile.
+2. Verify Edit action exists.
+3. Verify applicable account fields are editable.
+4. Verify Email remains read-only.
+5. Save changes.
+6. Confirm changes persist.
+
+IMPORTANT:
+Do not modify:
+- consultations
+- booking
+- chat
+- case files
+- calls
+- billing
+- availability functionality
+- authentication logic except where necessary to update profile data
+
+Make the smallest possible change.
+
+At the end, report:
+1. Profile screen file changed.
+2. Existing profile API/service used.
+3. Editable fields supported for Seeker.
+4. Editable fields supported for Provider.
+5. How email was made permanently read-only.
+6. Whether you verified that changes persist after leaving and reopening Profile.
