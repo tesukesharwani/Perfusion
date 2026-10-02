@@ -1,0 +1,133 @@
+## Replit Task — Allow Slot Booking for 15 Minutes After Scheduled Start Time
+
+### Issue
+
+Currently, a consultation slot becomes unavailable for booking as soon as its scheduled start time is reached.
+
+This behavior needs to be changed.
+
+A slot should remain bookable for **15 minutes after its scheduled start time**.
+
+### Required behavior
+
+The booking cutoff should be:
+
+**Slot start time + 15 minutes**
+
+Examples:
+
+- 10:00 PM slot → bookable until 10:15 PM
+- 3:30 PM slot → bookable until 3:45 PM
+- 11:45 AM slot → bookable until 12:00 PM
+
+Once the 15-minute grace period has passed, the slot must no longer be available for booking.
+
+For example:
+
+- 10:14 PM → 10:00 PM slot can still be booked
+- 10:15 PM → define the cutoff consistently as the end of the 15-minute window; do not allow booking at or after 10:15 PM
+- 10:16 PM → slot cannot be booked
+
+### Important
+
+This must be based on the **actual scheduled slot start datetime**, not simply the displayed time.
+
+Make sure the implementation correctly handles:
+
+- Date + time together
+- Different days
+- Midnight/time boundaries
+- The application's existing timezone
+- Current time comparisons
+- Scheduled slots
+- Any existing slot availability/status logic
+
+Do not change the consultation duration or the scheduled consultation start time. This only changes how long a slot remains available for **new booking**.
+
+### UI behavior
+
+After the booking cutoff has passed, the slot should appear unavailable using the application's existing unavailable/expired slot behavior.
+
+Before the cutoff, it should remain selectable/bookable exactly as it currently does.
+
+Do not create a new UI design unless the existing UI does not properly represent the unavailable state.
+
+### Backend/API requirement
+
+First inspect where slot availability is actually determined.
+
+If the current cutoff is enforced only on the mobile UI, make sure the actual booking logic/API also prevents invalid bookings after the 15-minute window.
+
+Do not rely only on hiding or disabling the slot in the UI if the backend currently allows the booking.
+
+However, do not modify the backend unnecessarily if the existing booking logic already enforces the correct rule.
+
+Use the existing slot/booking architecture and time-handling logic.
+
+---
+
+## Before making changes — DO NOT MODIFY CODE YET
+
+First briefly tell me:
+
+1. What you understood about the required 15-minute booking window.
+2. Where the current slot availability/cutoff logic is implemented.
+3. Whether the cutoff is controlled by the mobile UI, backend/API, or both.
+4. How the application currently handles dates, times, and timezone.
+5. Which files/components/functions you intend to inspect.
+6. What you intend to change to implement the 15-minute grace period.
+7. Whether the change needs to be made in mobile only or also in shared/backend booking logic.
+
+**Wait for my confirmation before making any code changes.**
+
+---
+
+## Implementation rules
+
+Diagnose the root cause properly, but keep the implementation focused and quick.
+
+Make the **smallest clean change necessary**.
+
+Do not:
+
+- Broadly refactor the booking system.
+- Change consultation duration.
+- Change scheduled start times.
+- Change provider availability rules.
+- Change unrelated booking validation.
+- Redesign the slot UI.
+- Modify unrelated screens or workflows.
+- Create duplicate booking logic.
+
+Reuse existing date/time utilities and availability logic wherever possible.
+
+### Regression / affected-party check
+
+Before finishing, review the change for possible impact on:
+
+- Seeker booking flow
+- Provider availability
+- Existing scheduled consultations
+- Other slot times
+- Same-day slots
+- Slots crossing midnight
+- Different dates
+- Existing booked slots
+- Expired/missed consultations
+- Consultation status logic
+- Mobile and shared/backend booking behavior
+
+The 15-minute grace period should apply specifically to **new booking of a slot after its scheduled start time** and should not unintentionally change the status or lifecycle of an already-booked consultation.
+
+### Testing
+
+Do not spend time running tests, builds, APK builds, or extensive verification after implementation.
+
+**I will test it myself.**
+
+After implementation, briefly tell me:
+
+- What was changed.
+- Which files/areas were modified.
+- Where the booking cutoff is now enforced.
+- Any important regression consideration.
