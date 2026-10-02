@@ -91,10 +91,20 @@ export interface CallbackDevice {
 }
 
 export interface RegistrationInput {
+  role: "care_seeker" | "provider";
   email: string;
   password: string;
   firstName: string;
   lastName: string;
+  hospitalName: string;
+  hospitalAddress: string;
+  hospitalRegistrationNo: string;
+  hospitalRegisteredOrg: string;
+  registrationDocumentUrl?: string;
+  phone?: string;
+  providerType?: "lab" | "consultant" | "hospital" | "transport";
+  description?: string;
+  location?: string;
 }
 
 export interface ProfileCompletionInput {
@@ -424,14 +434,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         "Content-Type": "application/json",
         "X-Mobile-Client": "1",
       },
-      body: JSON.stringify({
-        ...input,
-        role: "care_seeker",
-        hospitalName: "Personal account",
-        hospitalAddress: "Not applicable",
-        hospitalRegistrationNo: "Not applicable",
-        hospitalRegisteredOrg: "Personal account",
-      }),
+      body: JSON.stringify(input),
     });
     const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok) {

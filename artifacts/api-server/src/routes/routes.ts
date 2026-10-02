@@ -6094,10 +6094,16 @@ export async function registerRoutes(
         try {
           fileUrl = await supabaseUpload(buffer, filename, "documents", mimeType || "application/octet-stream");
         } catch (supabaseErr) {
-          console.warn("Supabase registration-document upload failed, using local fallback:", supabaseErr);
+          req.log?.error({ err: supabaseErr }, "Supabase registration document upload failed");
         }
       }
       if (!fileUrl) {
+        if (process.env.NODE_ENV === "production") {
+          res.status(503).json({ message: "File storage is temporarily unavailable. Please try again later." });
+          return;
+        }
+
+        // Local-disk fallback is development-only; deployed registration documents must be durable.
         const { default: fsSync } = await import("fs");
         const { default: pathLib } = await import("path");
         const ext = pathLib.extname(filename) || ".bin";
