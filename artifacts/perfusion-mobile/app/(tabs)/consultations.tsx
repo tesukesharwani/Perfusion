@@ -85,8 +85,8 @@ export default function ConsultationsScreen() {
             <Text style={[styles.emptyText, { color: palette.mutedForeground }]}>Try a different search or status filter.</Text>
           </View>
         ) : (
-          <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
-            {visible.map((item) => <BookingCard key={item.id} booking={item} />)}
+          <View style={styles.cards}>
+            {visible.map((item) => <BookingCard key={item.id} booking={item} dashboard />)}
           </View>
         )}
       </ScrollView>
@@ -102,8 +102,8 @@ const styles = StyleSheet.create({
   filters: { paddingHorizontal: 18, paddingVertical: 12, gap: 7 },
   filter: { height: 32, paddingHorizontal: 13, borderRadius: 16, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   filterText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
-  list: { paddingHorizontal: 18 },
-  card: { borderRadius: 18, borderWidth: 1, paddingHorizontal: 14, overflow: "hidden" },
+  list: { paddingHorizontal: 16 },
+  cards: { gap: 12 },
   empty: { alignItems: "center", paddingTop: 70, gap: 9 },
   emptyTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
   emptyText: { fontSize: 12, fontFamily: "Inter_400Regular" },
