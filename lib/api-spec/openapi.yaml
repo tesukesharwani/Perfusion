@@ -729,6 +729,28 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/CaseFileAdvisory" }
         "403": { description: Only the assigned Provider may add Advisories }
+  /bookings/{bookingId}/case-file/advisories/submit:
+    post:
+      operationId: submitCaseFileAdvisory
+      tags: [case-file]
+      summary: Submit a Clinical Advisory with an optional private document
+      parameters:
+        - $ref: "#/components/parameters/BookingId"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/CaseFileAdvisorySubmissionInput" }
+      responses:
+        "201":
+          description: Created advisory with its document metadata
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CaseFileAdvisory" }
+        "400": { description: "Narrative or document required, or invalid document" }
+        "403": { description: Only the assigned Provider may add Advisories }
+        "413": { description: Document exceeds the upload limit }
+        "503": { description: Private file storage is unavailable }
   /bookings/{bookingId}/case-file/attachments:
     post:
       operationId: createCaseFileAttachment
@@ -1153,7 +1175,18 @@ components:
         attachmentIds:
           type: [array, "null"]
           items: { type: string }
+        documentAttachments:
+          type: array
+          items: { $ref: "#/components/schemas/CaseFileAdvisoryDocumentAttachment" }
         authoredAt: { type: string, format: date-time }
+    CaseFileAdvisoryDocumentAttachment:
+      type: object
+      required: [id, originalFilename, mimeType, byteSize]
+      properties:
+        id: { type: string }
+        originalFilename: { type: string }
+        mimeType: { type: string }
+        byteSize: { type: integer }
     CaseFileAdvisoryInput:
       type: object
       required: [narrative]
@@ -1162,6 +1195,11 @@ components:
         attachmentIds:
           type: array
           items: { type: string }
+    CaseFileAdvisorySubmissionInput:
+      type: object
+      properties:
+        narrative: { type: string, maxLength: 20000 }
+        file: { type: string, format: binary }
     CaseFileAttachmentInput:
       type: object
       required: [file]

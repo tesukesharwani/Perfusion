@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CaseFileAdvisoryDocumentAttachment } from './caseFileAdvisoryDocumentAttachment';
 
 export interface CaseFileAdvisory {
   id: string;
@@ -13,5 +14,6 @@ export interface CaseFileAdvisory {
   narrative: string;
   /** @nullable */
   attachmentIds?: string[] | null;
+  documentAttachments?: CaseFileAdvisoryDocumentAttachment[];
   authoredAt: Date;
 }

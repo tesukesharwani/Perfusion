@@ -8,7 +8,7 @@ import {
   useGetCaseFileVitals, getGetCaseFileVitalsQueryKey,
   useCreateCaseFileVital,
   useGetCaseFileAdvisories, getGetCaseFileAdvisoriesQueryKey,
-  useCreateCaseFileAdvisory,
+  useSubmitCaseFileAdvisory,
   useCreateCaseFileAttachment,
   useUpdateCaseFileFollowUpAccess,
   getListConsultationDevicesQueryKey,
@@ -172,11 +172,12 @@ export default function CaseFilePage() {
     }
   });
 
-  const composeAdvisoryMutation = useCreateCaseFileAdvisory({
+  const submitAdvisoryMutation = useSubmitCaseFileAdvisory({
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetCaseFileAdvisoriesQueryKey(bookingId) });
         queryClient.invalidateQueries({ queryKey: getGetCaseFileQueryKey(bookingId) });
+        queryClient.invalidateQueries({ queryKey: getGetCaseFileMessagesQueryKey(bookingId) });
       }
     }
   });
@@ -241,6 +242,8 @@ export default function CaseFilePage() {
 
   const [showAdvisoryDialog, setShowAdvisoryDialog] = useState(false);
   const [advisoryNarrative, setAdvisoryNarrative] = useState("");
+  const [advisoryFile, setAdvisoryFile] = useState<File | null>(null);
+  const advisoryFileInputRef = useRef<HTMLInputElement>(null);
 
   const handleSendMessage = () => {
     if (!messageInput.trim()) return;
@@ -340,14 +343,19 @@ export default function CaseFilePage() {
   };
 
   const handleComposeAdvisory = () => {
-    if (!advisoryNarrative.trim()) return;
-    composeAdvisoryMutation.mutate({
+    if (!advisoryNarrative.trim() && !advisoryFile) return;
+    submitAdvisoryMutation.mutate({
       bookingId,
-      data: { narrative: advisoryNarrative }
+      data: {
+        narrative: advisoryNarrative.trim() || undefined,
+        file: advisoryFile || undefined,
+      }
     }, {
       onSuccess: () => {
         setShowAdvisoryDialog(false);
         setAdvisoryNarrative("");
+        setAdvisoryFile(null);
+        if (advisoryFileInputRef.current) advisoryFileInputRef.current.value = "";
         toast({ title: "Advisory added" });
         setActiveTab("advisories");
       },
@@ -739,6 +747,17 @@ export default function CaseFilePage() {
                               <span className="text-[10px] text-muted-foreground">{format(new Date(adv.authoredAt), "MMM d, h:mm a")}</span>
                             </div>
                             <p className="text-sm whitespace-pre-wrap">{adv.narrative}</p>
+                            {!!adv.documentAttachments?.length && (
+                              <div className="mt-3 flex flex-wrap gap-3">
+                                {adv.documentAttachments.map((attachment) => (
+                                  <AttachmentViewer
+                                    key={attachment.id}
+                                    attachment={attachment}
+                                    bookingId={bookingId}
+                                  />
+                                ))}
+                              </div>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -1046,24 +1065,73 @@ export default function CaseFilePage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={showAdvisoryDialog} onOpenChange={setShowAdvisoryDialog}>
+      <Dialog open={showAdvisoryDialog} onOpenChange={(open) => {
+        setShowAdvisoryDialog(open);
+        if (!open && !submitAdvisoryMutation.isPending) {
+          setAdvisoryNarrative("");
+          setAdvisoryFile(null);
+          if (advisoryFileInputRef.current) advisoryFileInputRef.current.value = "";
+        }
+      }}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Compose Clinical Advisory</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="space-y-2">
-              <Label>Advisory Narrative</Label>
+              <Label htmlFor="advisory-narrative">Advisory Narrative</Label>
               <Textarea
+                id="advisory-narrative"
                 placeholder="Enter clinical advice, medication changes, or follow-up instructions..."
                 className="min-h-[150px]"
                 value={advisoryNarrative}
                 onChange={e=>setAdvisoryNarrative(e.target.value)}
               />
             </div>
+            <div className="space-y-2">
+              <Label htmlFor="advisory-document">Supporting document or image</Label>
+              <Input
+                ref={advisoryFileInputRef}
+                id="advisory-document"
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,.gif,.dcm,.doc,.docx"
+                disabled={submitAdvisoryMutation.isPending}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0] || null;
+                  if (file && file.size > 25 * 1024 * 1024) {
+                    toast({ title: "File is too large", description: "Choose a document or image smaller than 25 MB.", variant: "destructive" });
+                    event.currentTarget.value = "";
+                    setAdvisoryFile(null);
+                    return;
+                  }
+                  setAdvisoryFile(file);
+                }}
+              />
+              <p className="text-xs text-muted-foreground">PDF, image, DICOM, DOC, or DOCX · up to 25 MB. You can submit an attachment without typed text.</p>
+              {advisoryFile && (
+                <div className="flex items-center justify-between gap-3 rounded-md border bg-muted/40 px-3 py-2">
+                  <span className="flex min-w-0 items-center gap-2 text-sm">
+                    <FileText className="h-4 w-4 shrink-0 text-primary" />
+                    <span className="truncate">{advisoryFile.name}</span>
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={submitAdvisoryMutation.isPending}
+                    onClick={() => {
+                      setAdvisoryFile(null);
+                      if (advisoryFileInputRef.current) advisoryFileInputRef.current.value = "";
+                    }}
+                  >
+                    <X className="mr-1 h-3 w-3" /> Remove
+                  </Button>
+                </div>
+              )}
+            </div>
             <Button
               className="w-full mt-2"
-              disabled={!advisoryNarrative.trim() || composeAdvisoryMutation.isPending}
+              disabled={(!advisoryNarrative.trim() && !advisoryFile) || submitAdvisoryMutation.isPending}
               onClick={handleComposeAdvisory}
             >
               Sign & Publish Advisory

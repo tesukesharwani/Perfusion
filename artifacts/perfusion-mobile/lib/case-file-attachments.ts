@@ -5,8 +5,10 @@ import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { createVideoPlayer } from "expo-video";
 import { Platform } from "react-native";
+import type { CaseFileAdvisorySubmissionInput } from "@workspace/api-client-react";
 
 import { getBaseUrl, getStoredCookie } from "@/hooks/useApi";
+import type { Advisory } from "./mobile-models";
 
 export type AttachmentSource = "camera" | "photo_gallery" | "document" | "video_camera" | "video_gallery";
 export type AttachmentCategory = "lab" | "radiology" | "treatment_chart" | "general";
@@ -182,4 +184,41 @@ export async function uploadCaseFileAttachment(
     const body = await response.json().catch(() => ({}));
     throw new CaseFileAttachmentUploadError(body.message || body.error || `Upload failed (${response.status}). Please try again.`, response.status);
   }
+}
+
+type MobileCaseFileAdvisoryInput = Omit<CaseFileAdvisorySubmissionInput, "file"> & {
+  file?: AttachmentDraft;
+};
+
+export async function submitCaseFileAdvisory(
+  bookingId: string,
+  input: MobileCaseFileAdvisoryInput,
+): Promise<Advisory> {
+  const form = new FormData();
+  const narrative = input.narrative?.trim();
+  if (narrative) form.append("narrative", narrative);
+  if (input.file) {
+    if (isVideoDraft(input.file)) throw new Error("Clinical Advisories accept documents and images, not videos.");
+    validateDraft(input.file);
+    const file = Platform.OS === "web" && input.file.webFile
+      ? input.file.webFile
+      : new ExpoFile(input.file.uri);
+    form.append("file", file, input.file.name);
+  }
+
+  const cookie = await getStoredCookie();
+  const response = await expoFetch(
+    `${getBaseUrl()}/api/bookings/${encodeURIComponent(bookingId)}/case-file/advisories/submit`,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: { "X-Mobile-Client": "1", ...(cookie ? { Cookie: cookie } : {}) },
+      body: form,
+    },
+  );
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.message || body.error || `Could not publish Clinical Advisory (${response.status}).`);
+  }
+  return response.json() as Promise<Advisory>;
 }

@@ -42,6 +42,7 @@ import {
   type AttachmentDraft,
   type AttachmentSource,
   pickCaseFileAttachment,
+  submitCaseFileAdvisory,
   uploadCaseFileAttachment,
   isVideoDraft,
 } from "@/lib/case-file-attachments";
@@ -513,6 +514,9 @@ export default function CaseFileScreen() {
         vitals={vitals.data || []}
         advisories={advisories.data || caseFile.advisories || []}
         bookingId={bookingId}
+        onOpenAdvisoryAttachment={(attachmentId, disposition, filename) =>
+          void openCaseFileAttachment(attachmentId, disposition, filename)
+        }
         onRefresh={() => {
           queryClient.invalidateQueries({ queryKey: getGetCaseFileQueryKey(bookingId) });
           queryClient.invalidateQueries({ queryKey: ["case-file-vitals", bookingId] });
@@ -849,6 +853,7 @@ function CaseFileSheet({
   bookingId,
   onRefresh,
   onOpenProfile,
+  onOpenAdvisoryAttachment,
 }: {
   type: string | null;
   onClose: () => void;
@@ -866,12 +871,32 @@ function CaseFileSheet({
   bookingId: string;
   onRefresh: () => void;
   onOpenProfile: () => void;
+  onOpenAdvisoryAttachment: (
+    attachmentId: string,
+    disposition: "inline" | "attachment",
+    filename?: string | null,
+  ) => void;
 }) {
   const palette = useColors();
   const insets = useSafeAreaInsets();
   const [advisory, setAdvisory] = useState("");
+  const [advisoryDocument, setAdvisoryDocument] = useState<AttachmentDraft | null>(null);
   const [downloadingAdvisoryId, setDownloadingAdvisoryId] = useState<string | null>(null);
   const [vitalForm, setVitalForm] = useState({ bp: "", hr: "", rr: "", gcs: "", intake: "", output: "", urine: "" });
+
+  const chooseAdvisoryDocument = async () => {
+    try {
+      const picked = await pickCaseFileAttachment("document");
+      if (!picked) return;
+      if (isVideoDraft(picked)) throw new Error("Choose a document or image, not a video.");
+      setAdvisoryDocument(picked);
+    } catch (error) {
+      AppAlert.alert(
+        "Could not select document",
+        error instanceof Error ? error.message : "Choose a PDF, image, DICOM, DOC, or DOCX file.",
+      );
+    }
+  };
 
   const openAdvisoryPdf = async (item: Advisory) => {
     const attachmentId = item.attachmentIds?.[0];
@@ -896,7 +921,10 @@ function CaseFileSheet({
   const mutation = useMutation({
     mutationFn: async () => {
       if (type === "advisory") {
-        return requestJson<Advisory>(`/api/bookings/${bookingId}/case-file/advisories`, { method: "POST", body: JSON.stringify({ narrative: advisory.trim() }) });
+        return submitCaseFileAdvisory(bookingId, {
+          narrative: advisory.trim() || undefined,
+          file: advisoryDocument || undefined,
+        });
       }
       const [systolic, diastolic] = vitalForm.bp.split("/").map((value) => value ? Number(value) : null);
       return requestJson(`/api/bookings/${bookingId}/case-file/vitals`, {
@@ -918,27 +946,42 @@ function CaseFileSheet({
       onRefresh();
       onClose();
       setAdvisory("");
+      setAdvisoryDocument(null);
       if (type === "advisory") {
         const savedAdvisory = result as Advisory;
         if (savedAdvisory.attachmentIds?.[0]) void openAdvisoryPdf(savedAdvisory);
         else AppAlert.alert("Clinical Advisory saved", "The record was saved, but its PDF is not available.");
       }
     },
+    onError: (error) => {
+      if (type === "advisory") {
+        AppAlert.alert(
+          "Could not publish Clinical Advisory",
+          error instanceof Error ? error.message : "Please try again.",
+        );
+      }
+    },
   });
+  const closeSheet = () => {
+    if (uploading || mutation.isPending) return;
+    setAdvisory("");
+    setAdvisoryDocument(null);
+    onClose();
+  };
   if (!type) return null;
   const title = type === "summary" ? "Clinical Summary" : type === "profile" ? "Patient Profile" : type === "vitals" ? "Vitals · I/O · GCS" : type === "add-vitals" ? "Add Vitals" : type === "advisory" ? "Add Clinical Advisory" : type === "trail" ? "Clinical Advisory" : type === "attach" ? "Review attachment" : "Attach";
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible transparent animationType="slide" onRequestClose={closeSheet}>
       <View style={styles.modalBackdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} disabled={uploading} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={closeSheet} disabled={uploading || mutation.isPending} />
         <View style={[styles.sheet, { backgroundColor: palette.card, paddingBottom: Math.max(insets.bottom, 18) }]}>
           <View style={[styles.sheetHeader, { borderBottomColor: palette.border }]}>
             <View>
               <Text style={[styles.sheetTitle, { color: palette.foreground }]}>{title}</Text>
               <Text style={[styles.sheetSubtitle, { color: palette.mutedForeground }]}>{aggregate.booking.patientName}</Text>
             </View>
-            <Pressable onPress={onClose} disabled={uploading} style={styles.iconButton}><Feather name="x" size={20} color={palette.foreground} /></Pressable>
+            <Pressable onPress={closeSheet} disabled={uploading || mutation.isPending} style={styles.iconButton}><Feather name="x" size={20} color={palette.foreground} /></Pressable>
           </View>
           <KeyboardAwareScrollViewCompat
             contentContainerStyle={styles.sheetContent}
@@ -1049,6 +1092,38 @@ function CaseFileSheet({
                         <Text style={{ color: palette.foreground, fontSize: 12, fontWeight: "600" }}>Download Clinical Advisory PDF</Text>
                       </Pressable>
                     )}
+                    {item.documentAttachments?.map((document) => (
+                      <View
+                        key={document.id}
+                        style={[styles.selectedFile, { backgroundColor: palette.accent, marginTop: 10 }]}
+                      >
+                        <Feather name="file-text" size={20} color={palette.foreground} />
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={[styles.selectedFileName, { color: palette.foreground }]} numberOfLines={2}>
+                            {document.originalFilename}
+                          </Text>
+                          <Text style={[styles.sheetHint, { color: palette.mutedForeground }]}>
+                            {document.mimeType} · {(document.byteSize / 1024 / 1024).toFixed(1)} MB
+                          </Text>
+                        </View>
+                        <Pressable
+                          onPress={() => onOpenAdvisoryAttachment(document.id, "inline", document.originalFilename)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Open ${document.originalFilename}`}
+                          hitSlop={8}
+                        >
+                          <Feather name="external-link" size={18} color={palette.foreground} />
+                        </Pressable>
+                        <Pressable
+                          onPress={() => onOpenAdvisoryAttachment(document.id, "attachment", document.originalFilename)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Download ${document.originalFilename}`}
+                          hitSlop={8}
+                        >
+                          <Feather name="download" size={18} color={palette.foreground} />
+                        </Pressable>
+                      </View>
+                    ))}
                   </View>
                 ))}
               </>
@@ -1070,7 +1145,49 @@ function CaseFileSheet({
                   placeholderTextColor={palette.mutedForeground}
                   style={[styles.longInput, { color: palette.foreground, borderColor: palette.border, backgroundColor: palette.background }]}
                 />
-                <SubmitButton label="Add to Advisory" disabled={!advisory.trim()} pending={mutation.isPending} onPress={() => mutation.mutate()} />
+                <Pressable
+                  onPress={() => void chooseAdvisoryDocument()}
+                  disabled={mutation.isPending}
+                  accessibilityRole="button"
+                  style={[styles.sourceRow, { borderColor: palette.border, opacity: mutation.isPending ? 0.6 : 1 }]}
+                >
+                  <Feather name="paperclip" size={18} color={palette.foreground} />
+                  <Text style={[styles.sourceLabel, { color: palette.foreground, flex: 1 }]}>
+                    {advisoryDocument ? "Replace attached file" : "Attach a document or image"}
+                  </Text>
+                  <Feather name="chevron-right" size={18} color={palette.mutedForeground} />
+                </Pressable>
+                {advisoryDocument && (
+                  <View style={[styles.selectedFile, { backgroundColor: palette.accent }]}>
+                    <Feather name="file-text" size={20} color={palette.foreground} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={[styles.selectedFileName, { color: palette.foreground }]} numberOfLines={2}>
+                        {advisoryDocument.name}
+                      </Text>
+                      <Text style={[styles.sheetHint, { color: palette.mutedForeground }]}>
+                        {advisoryDocument.size ? `${(advisoryDocument.size / 1024 / 1024).toFixed(1)} MB · ` : ""}Private to this Case File
+                      </Text>
+                    </View>
+                    <Pressable
+                      onPress={() => setAdvisoryDocument(null)}
+                      disabled={mutation.isPending}
+                      accessibilityRole="button"
+                      accessibilityLabel="Remove attached advisory document"
+                      hitSlop={8}
+                    >
+                      <Feather name="x" size={18} color={palette.foreground} />
+                    </Pressable>
+                  </View>
+                )}
+                <Text style={[styles.sheetHint, { color: palette.mutedForeground }]}>
+                  PDF, image, DICOM, DOC, or DOCX · up to 25 MB. You can submit an attachment without typed text.
+                </Text>
+                <SubmitButton
+                  label="Add to Advisory"
+                  disabled={!advisory.trim() && !advisoryDocument}
+                  pending={mutation.isPending}
+                  onPress={() => mutation.mutate()}
+                />
               </>
             )}
             {type === "add-vitals" && (

@@ -768,6 +768,12 @@ export const GetCaseFileResponse = zod.object({
   "authorUserId": zod.string(),
   "narrative": zod.string(),
   "attachmentIds": zod.array(zod.string()).nullish(),
+  "documentAttachments": zod.array(zod.object({
+  "id": zod.string(),
+  "originalFilename": zod.string(),
+  "mimeType": zod.string(),
+  "byteSize": zod.number()
+})).optional(),
   "authoredAt": zod.coerce.date()
 })).optional()
 })
@@ -894,6 +900,12 @@ export const GetCaseFileAdvisoriesResponseItem = zod.object({
   "authorUserId": zod.string(),
   "narrative": zod.string(),
   "attachmentIds": zod.array(zod.string()).nullish(),
+  "documentAttachments": zod.array(zod.object({
+  "id": zod.string(),
+  "originalFilename": zod.string(),
+  "mimeType": zod.string(),
+  "byteSize": zod.number()
+})).optional(),
   "authoredAt": zod.coerce.date()
 })
 export const GetCaseFileAdvisoriesResponse = zod.array(GetCaseFileAdvisoriesResponseItem)
@@ -913,6 +925,23 @@ export const createCaseFileAdvisoryBodyNarrativeMax = 20000;
 export const CreateCaseFileAdvisoryBody = zod.object({
   "narrative": zod.string().min(1).max(createCaseFileAdvisoryBodyNarrativeMax),
   "attachmentIds": zod.array(zod.string()).optional()
+})
+
+
+/**
+ * @summary Submit a Clinical Advisory with an optional private document
+ */
+export const SubmitCaseFileAdvisoryParams = zod.object({
+  "bookingId": zod.coerce.string()
+})
+
+export const submitCaseFileAdvisoryBodyNarrativeMax = 20000;
+
+
+
+export const SubmitCaseFileAdvisoryBody = zod.object({
+  "narrative": zod.string().max(submitCaseFileAdvisoryBodyNarrativeMax).optional(),
+  "file": zod.instanceof(File).optional()
 })
 
 

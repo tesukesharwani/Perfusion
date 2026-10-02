@@ -192,6 +192,41 @@ async function getCaseFileParticipant(bookingId: string, user: any) {
   return { booking, allowed, isSeeker, isProvider, provider };
 }
 
+async function listCaseFileAdvisories(bookingId: string) {
+  const pool = getPool();
+  const advisories = (await pool.query(
+    `SELECT id, booking_id AS "bookingId", author_user_id AS "authorUserId",
+            narrative, attachment_ids AS "attachmentIds", authored_at AS "authoredAt"
+     FROM case_file_advisories
+     WHERE booking_id = $1
+     ORDER BY authored_at ASC, id ASC`,
+    [bookingId],
+  )).rows;
+  const attachmentIds = [...new Set(advisories.flatMap((advisory: any) =>
+    Array.isArray(advisory.attachmentIds) ? advisory.attachmentIds : [],
+  ))];
+  if (!attachmentIds.length) {
+    return advisories.map((advisory: any) => ({ ...advisory, documentAttachments: [] }));
+  }
+  const documents = (await pool.query(
+    `SELECT id, original_filename AS "originalFilename", mime_type AS "mimeType",
+            byte_size AS "byteSize"
+     FROM case_file_attachments
+     WHERE booking_id = $1
+       AND id = ANY($2::varchar[])
+       AND source = 'clinical_advisory_document'
+       AND message_id IS NULL`,
+    [bookingId, attachmentIds],
+  )).rows;
+  const documentsById = new Map(documents.map((document: any) => [document.id, document]));
+  return advisories.map((advisory: any) => ({
+    ...advisory,
+    documentAttachments: (Array.isArray(advisory.attachmentIds) ? advisory.attachmentIds : [])
+      .map((attachmentId: string) => documentsById.get(attachmentId))
+      .filter(Boolean),
+  }));
+}
+
 function caseFileReadOnly(booking: any) {
   const storedStatus = String(booking?.status || "").toLowerCase();
   if (CASE_FILE_CLOSED_STATUSES.has(storedStatus)) return true;
@@ -399,6 +434,35 @@ const caseFileUpload = multer({
     else cb(new Error("Invalid file type. Allowed: PDF, images, DICOM, DOC, or DOCX"));
   },
 });
+
+const caseFileAdvisoryUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 25 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = new Set([
+      "application/pdf",
+      "image/jpeg",
+      "image/png",
+      "image/gif",
+      "application/dicom",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ]);
+    const allowedExtensions = /\.(pdf|jpe?g|png|gif|dcm|docx?)$/i;
+    if (allowedTypes.has(file.mimetype) || allowedExtensions.test(file.originalname)) cb(null, true);
+    else cb(new Error("Choose a PDF, image, DICOM, DOC, or DOCX file."));
+  },
+});
+
+const caseFileAdvisoryUploadMiddleware = (req: any, res: any, next: any) => {
+  caseFileAdvisoryUpload.single("file")(req, res, (error: any) => {
+    if (!error) return next();
+    if (error.code === "LIMIT_FILE_SIZE") {
+      return res.status(413).json({ message: "Choose a file smaller than 25 MB." });
+    }
+    return res.status(400).json({ message: error.message || "Invalid Clinical Advisory document." });
+  });
+};
 
 // Configure multer for registration document uploads (memory storage — files go to Supabase)
 const uploadDocument = multer({
@@ -1657,7 +1721,7 @@ export async function registerRoutes(
         heart_rate AS "heartRate", respiratory_rate AS "respiratoryRate", intake, output,
         hourly_urine_output AS "hourlyUrineOutput", gcs, created_at AS "createdAt"
         FROM case_file_vitals WHERE booking_id = $1 ORDER BY observed_at DESC, id DESC LIMIT 1`, [booking.id])).rows[0] || null;
-      const advisories = (await pool.query("SELECT id, booking_id AS \"bookingId\", author_user_id AS \"authorUserId\", narrative, attachment_ids AS \"attachmentIds\", authored_at AS \"authoredAt\" FROM case_file_advisories WHERE booking_id = $1 ORDER BY authored_at ASC, id ASC", [booking.id])).rows;
+      const advisories = await listCaseFileAdvisories(booking.id);
       const readOnly = caseFileReadOnly(booking);
       const providerUser = access.provider?.userId;
       const isOwnerProvider = access.isProvider;
@@ -1833,7 +1897,7 @@ export async function registerRoutes(
       const access = await getCaseFileParticipant(req.params.bookingId, req.user);
       if (!access.booking) return res.status(404).json({ message: "Booking not found" });
       if (!access.allowed) return res.status(403).json({ message: "Access denied" });
-      const rows = (await getPool().query(`SELECT id, booking_id AS "bookingId", author_user_id AS "authorUserId", narrative, attachment_ids AS "attachmentIds", authored_at AS "authoredAt" FROM case_file_advisories WHERE booking_id = $1 ORDER BY authored_at ASC, id ASC`, [access.booking.id])).rows;
+      const rows = await listCaseFileAdvisories(access.booking.id);
       res.json(rows);
     } catch (error) {
       res.status(500).json({ message: "Failed to load Clinical Advisories" });
@@ -1917,24 +1981,64 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/bookings/:bookingId/case-file/advisories", isAuthenticated, async (req: any, res) => {
+  const publishCaseFileAdvisory = async (
+    req: any,
+    res: any,
+    uploadedFile?: any,
+    allowDocumentOnly = false,
+  ) => {
+    const privateObjectPaths: string[] = [];
     try {
       const access = await getCaseFileParticipant(req.params.bookingId, req.user);
       if (!access.booking) return res.status(404).json({ message: "Booking not found" });
       if (!access.allowed || !access.isProvider) return res.status(403).json({ message: "Only the assigned Provider may add Clinical Advisories" });
       if (caseFileReadOnly(access.booking)) return res.status(403).json({ message: "This Case File is read-only" });
-      const narrative = typeof req.body?.narrative === "string" ? req.body.narrative.trim() : "";
-      if (!narrative) return res.status(400).json({ message: "Narrative is required" });
-      if (narrative.length > 20000) return res.status(400).json({ message: "Narrative must be 20,000 characters or fewer" });
+      if (uploadedFile && uploadedFile.size === 0) return res.status(400).json({ message: "Choose a non-empty document or image." });
+      if (uploadedFile && uploadedFile.size > 25 * 1024 * 1024) return res.status(413).json({ message: "Choose a file smaller than 25 MB." });
+
+      const typedNarrative = typeof req.body?.narrative === "string" ? req.body.narrative.trim() : "";
+      if (!typedNarrative && !(allowDocumentOnly && uploadedFile)) {
+        return res.status(400).json({ message: "Add advisory text or attach a document." });
+      }
+      if (typedNarrative.length > 20000) return res.status(400).json({ message: "Narrative must be 20,000 characters or fewer" });
+      const narrative = typedNarrative || "See the attached Clinical Advisory document for the provider's full advice.";
       const id = randomUUID();
       const pdfAttachmentId = randomUUID();
-      const requestedAttachmentIds = Array.isArray(req.body?.attachmentIds)
-        ? req.body.attachmentIds.filter((attachmentId: unknown): attachmentId is string => typeof attachmentId === "string")
-        : [];
-      const attachmentIds = [...new Set([pdfAttachmentId, ...requestedAttachmentIds])];
+      const documentAttachmentId = uploadedFile ? randomUUID() : null;
       const messageId = randomUUID();
       const authoredAt = new Date();
       const booking = access.booking as any;
+      const requestedAttachmentIds = Array.isArray(req.body?.attachmentIds)
+        ? [...new Set(req.body.attachmentIds.filter((attachmentId: unknown): attachmentId is string => typeof attachmentId === "string"))]
+        : [];
+      const pool = getPool();
+      if (requestedAttachmentIds.length) {
+        const ownedDocuments = (await pool.query(
+          `SELECT id FROM case_file_attachments
+           WHERE booking_id = $1
+             AND id = ANY($2::varchar[])
+             AND uploader_user_id = $3
+             AND source = 'clinical_advisory_document'
+             AND message_id IS NULL`,
+          [booking.id, requestedAttachmentIds, req.user.id],
+        )).rows;
+        if (ownedDocuments.length !== requestedAttachmentIds.length) {
+          return res.status(400).json({ message: "Only documents submitted through Advise can be linked to a Clinical Advisory." });
+        }
+      }
+
+      let documentMimeType: string | null = uploadedFile?.mimetype || null;
+      if (uploadedFile && (!documentMimeType || documentMimeType === "application/octet-stream")) {
+        const extension = path.extname(uploadedFile.originalname).toLowerCase();
+        const mimeTypes: Record<string, string> = {
+          ".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+          ".png": "image/png", ".gif": "image/gif", ".dcm": "application/dicom",
+          ".doc": "application/msword",
+          ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        };
+        documentMimeType = mimeTypes[extension] || documentMimeType || "application/octet-stream";
+      }
+
       const consultant = booking.serviceId ? await storage.getConsultantById(booking.serviceId) : null;
       const bookingUser = await storage.getUserById(booking.userId);
       const providerDisplayName = [req.user.firstName, req.user.lastName].filter(Boolean).join(" ")
@@ -1948,9 +2052,21 @@ export async function registerRoutes(
         ? `https://${process.env.REPLIT_DEV_DOMAIN}`
         : `${protocol}://${host}`;
       const bookingNumber = booking.bookingNumber || `PFN-${String(booking.id).substring(0, 8).toUpperCase()}`;
-      const originalFilename = `clinical-advisory-${String(bookingNumber).replace(/[^a-zA-Z0-9._-]/g, "_")}.pdf`;
-      let privateObjectPath: string | null = null;
+      const pdfFilename = `clinical-advisory-${String(bookingNumber).replace(/[^a-zA-Z0-9._-]/g, "_")}.pdf`;
+
       try {
+        if (uploadedFile) {
+          if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+            throw new Error("Private Case File storage is not configured");
+          }
+          const documentPath = await uploadPrivateCaseFile(
+            uploadedFile.buffer,
+            uploadedFile.originalname,
+            documentMimeType || "application/octet-stream",
+            `case-file-advisory-document-${documentAttachmentId}`,
+          );
+          privateObjectPaths.push(documentPath);
+        }
         const pdfData: PrescriptionPdfData = {
           bookingId: booking.id,
           bookingNumber,
@@ -1986,48 +2102,91 @@ export async function registerRoutes(
           documentMode: "case-file-advisory",
           verificationUrl: `${baseUrl}/api/verify/case-file-advisory/${id}`,
         };
-        privateObjectPath = await generateAndStorePrescriptionPdf(
-          pdfData,
-          baseUrl,
-          { storage: "private-case-file" },
-        );
+        const pdfPath = await generateAndStorePrescriptionPdf(pdfData, baseUrl, { storage: "private-case-file" });
+        privateObjectPaths.push(pdfPath);
       } catch (error) {
-        req.log?.error({ err: error }, "Private Clinical Advisory PDF generation failed");
-        return res.status(503).json({ message: "Private PDF storage is unavailable. The Clinical Advisory was not saved." });
+        req.log?.error({ err: error }, "Private Clinical Advisory file storage failed");
+        for (const objectPath of privateObjectPaths) {
+          await deletePrivateCaseFile(objectPath).catch((cleanupError) => {
+            req.log?.warn({ err: cleanupError }, "Failed to clean up unlinked Clinical Advisory file");
+          });
+        }
+        return res.status(503).json({ message: "Private Case File storage is unavailable. The Clinical Advisory was not saved." });
       }
 
-      const pool = getPool();
+      const attachmentIds = [...new Set([
+        pdfAttachmentId,
+        ...(documentAttachmentId ? [documentAttachmentId] : []),
+        ...requestedAttachmentIds,
+      ])];
+      const documentPath = uploadedFile ? privateObjectPaths[0] : null;
+      const pdfPath = privateObjectPaths[privateObjectPaths.length - 1];
       let client: any = null;
       let result: any;
       try {
         client = await pool.connect();
         await client.query("BEGIN");
-        result = (await client.query(`INSERT INTO case_file_advisories (id, booking_id, author_user_id, narrative, attachment_ids, authored_at) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, booking_id AS "bookingId", author_user_id AS "authorUserId", narrative, attachment_ids AS "attachmentIds", authored_at AS "authoredAt"`, [id, booking.id, req.user.id, narrative, attachmentIds, authoredAt])).rows[0];
-        await client.query("INSERT INTO case_file_messages (id, booking_id, sender_user_id, sender_role, kind, body, created_at) VALUES ($1,$2,$3,$4,'clinical_advisory_reference',$5,$6)", [messageId, booking.id, req.user.id, req.user.role, JSON.stringify({ advisoryId: id, narrative }), authoredAt]);
+        result = (await client.query(
+          `INSERT INTO case_file_advisories (id, booking_id, author_user_id, narrative, attachment_ids, authored_at)
+           VALUES ($1,$2,$3,$4,$5,$6)
+           RETURNING id, booking_id AS "bookingId", author_user_id AS "authorUserId",
+                     narrative, attachment_ids AS "attachmentIds", authored_at AS "authoredAt"`,
+          [id, booking.id, req.user.id, narrative, attachmentIds, authoredAt],
+        )).rows[0];
+        await client.query(
+          "INSERT INTO case_file_messages (id, booking_id, sender_user_id, sender_role, kind, body, created_at) VALUES ($1,$2,$3,$4,'clinical_advisory_reference',$5,$6)",
+          [messageId, booking.id, req.user.id, req.user.role, JSON.stringify({ advisoryId: id, narrative }), authoredAt],
+        );
         await client.query(
           "INSERT INTO case_file_attachments (id, booking_id, message_id, uploader_user_id, uploader_role, original_filename, mime_type, byte_size, object_path, source, category, created_at) VALUES ($1,$2,NULL,$3,$4,$5,'application/pdf',NULL,$6,'document','uncategorized',$7)",
-          [pdfAttachmentId, booking.id, req.user.id, req.user.role, originalFilename, privateObjectPath, authoredAt],
+          [pdfAttachmentId, booking.id, req.user.id, req.user.role, pdfFilename, pdfPath, authoredAt],
         );
+        if (uploadedFile && documentAttachmentId && documentPath) {
+          await client.query(
+            "INSERT INTO case_file_attachments (id, booking_id, message_id, uploader_user_id, uploader_role, original_filename, mime_type, byte_size, object_path, source, category, created_at) VALUES ($1,$2,NULL,$3,$4,$5,$6,$7,$8,'clinical_advisory_document','uncategorized',$9)",
+            [documentAttachmentId, booking.id, req.user.id, req.user.role, uploadedFile.originalname, documentMimeType, uploadedFile.size, documentPath, authoredAt],
+          );
+        }
         await client.query("COMMIT");
       } catch (error) {
         if (client) await client.query("ROLLBACK").catch(() => {});
-        if (privateObjectPath) {
-          await deletePrivateCaseFile(privateObjectPath).catch((cleanupError) => {
-            req.log?.error({ err: cleanupError, objectPath: privateObjectPath }, "Failed to clean up unlinked Clinical Advisory PDF");
+        for (const objectPath of privateObjectPaths) {
+          await deletePrivateCaseFile(objectPath).catch((cleanupError) => {
+            req.log?.error({ err: cleanupError }, "Failed to clean up unlinked Clinical Advisory file");
           });
         }
         throw error;
       } finally {
         client?.release();
       }
+
       broadcastCaseFileUpdate(booking, { type: "case_file_updated", bookingId: booking.id, change: "advisory_added", advisoryId: id });
       broadcastCaseFileUpdate(booking, { type: "case_file_updated", bookingId: booking.id, change: "message_created", messageId });
-      res.status(201).json(result);
+      res.status(201).json({
+        ...result,
+        documentAttachments: uploadedFile && documentAttachmentId ? [{
+          id: documentAttachmentId,
+          originalFilename: uploadedFile.originalname,
+          mimeType: documentMimeType,
+          byteSize: uploadedFile.size,
+        }] : [],
+      });
     } catch (error) {
       req.log?.error({ err: error }, "Case File Advisory failed");
       res.status(500).json({ message: "Failed to add Clinical Advisory" });
     }
+  };
+
+  app.post("/api/bookings/:bookingId/case-file/advisories", isAuthenticated, async (req: any, res) => {
+    return publishCaseFileAdvisory(req, res);
   });
+
+  app.post(
+    "/api/bookings/:bookingId/case-file/advisories/submit",
+    isAuthenticated,
+    caseFileAdvisoryUploadMiddleware,
+    async (req: any, res) => publishCaseFileAdvisory(req, res, req.file, true),
+  );
 
   app.get("/api/verify/case-file-advisory/:advisoryId", async (req: any, res) => {
     try {

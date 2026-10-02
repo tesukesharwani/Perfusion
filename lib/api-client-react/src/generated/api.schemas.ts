@@ -413,6 +413,13 @@ export interface CaseFileVitalInput {
   gcs?: number | null;
 }
 
+export interface CaseFileAdvisoryDocumentAttachment {
+  id: string;
+  originalFilename: string;
+  mimeType: string;
+  byteSize: number;
+}
+
 export interface CaseFileAdvisory {
   id: string;
   bookingId: string;
@@ -420,6 +427,7 @@ export interface CaseFileAdvisory {
   narrative: string;
   /** @nullable */
   attachmentIds?: string[] | null;
+  documentAttachments?: CaseFileAdvisoryDocumentAttachment[];
   authoredAt: string;
 }
 
@@ -430,6 +438,12 @@ export interface CaseFileAdvisoryInput {
      */
   narrative: string;
   attachmentIds?: string[];
+}
+
+export interface CaseFileAdvisorySubmissionInput {
+  /** @maxLength 20000 */
+  narrative?: string;
+  file?: Blob;
 }
 
 export type CaseFileAttachmentInputSource = typeof CaseFileAttachmentInputSource[keyof typeof CaseFileAttachmentInputSource];

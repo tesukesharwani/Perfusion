@@ -111,6 +111,12 @@ export type Advisory = {
   authoredAt: string;
   authorUserId?: string;
   attachmentIds?: string[] | null;
+  documentAttachments?: {
+    id: string;
+    originalFilename: string;
+    mimeType: string;
+    byteSize: number;
+  }[];
 };
 
 export type CaseFileAggregate = {

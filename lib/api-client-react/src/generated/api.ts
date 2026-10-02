@@ -28,6 +28,7 @@ import type {
   CallbackDeviceReminder,
   CaseFileAdvisory,
   CaseFileAdvisoryInput,
+  CaseFileAdvisorySubmissionInput,
   CaseFileAggregate,
   CaseFileAttachmentInput,
   CaseFileCapabilities,
@@ -2794,6 +2795,85 @@ export const useCreateCaseFileAdvisory = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getCreateCaseFileAdvisoryMutationOptions(options));
+    }
+
+export const getSubmitCaseFileAdvisoryUrl = (bookingId: string,) => {
+
+
+
+
+  return `/api/bookings/${bookingId}/case-file/advisories/submit`
+}
+
+/**
+ * @summary Submit a Clinical Advisory with an optional private document
+ */
+export const submitCaseFileAdvisory = async (bookingId: string,
+    caseFileAdvisorySubmissionInput: CaseFileAdvisorySubmissionInput, options?: RequestInit): Promise<CaseFileAdvisory> => {
+    const formData = new FormData();
+if(caseFileAdvisorySubmissionInput.narrative !== undefined) {
+ formData.append(`narrative`, caseFileAdvisorySubmissionInput.narrative);
+ }
+if(caseFileAdvisorySubmissionInput.file !== undefined) {
+ formData.append(`file`, caseFileAdvisorySubmissionInput.file);
+ }
+
+  return customFetch<CaseFileAdvisory>(getSubmitCaseFileAdvisoryUrl(bookingId),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body:
+      formData,
+  }
+);}
+
+
+
+
+export const getSubmitCaseFileAdvisoryMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitCaseFileAdvisory>>, TError,{bookingId: string;data: BodyType<CaseFileAdvisorySubmissionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitCaseFileAdvisory>>, TError,{bookingId: string;data: BodyType<CaseFileAdvisorySubmissionInput>}, TContext> => {
+
+const mutationKey = ['submitCaseFileAdvisory'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitCaseFileAdvisory>>, {bookingId: string;data: BodyType<CaseFileAdvisorySubmissionInput>}> = (props) => {
+          const {bookingId,data} = props ?? {};
+
+          return  submitCaseFileAdvisory(bookingId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitCaseFileAdvisoryMutationResult = NonNullable<Awaited<ReturnType<typeof submitCaseFileAdvisory>>>
+    export type SubmitCaseFileAdvisoryMutationBody = BodyType<CaseFileAdvisorySubmissionInput>
+    export type SubmitCaseFileAdvisoryMutationError = ErrorType<void>
+
+    /**
+ * @summary Submit a Clinical Advisory with an optional private document
+ */
+export const useSubmitCaseFileAdvisory = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitCaseFileAdvisory>>, TError,{bookingId: string;data: BodyType<CaseFileAdvisorySubmissionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof submitCaseFileAdvisory>>,
+        TError,
+        {bookingId: string;data: BodyType<CaseFileAdvisorySubmissionInput>},
+        TContext
+      > => {
+      return useMutation(getSubmitCaseFileAdvisoryMutationOptions(options));
     }
 
 export const getCreateCaseFileAttachmentUrl = (bookingId: string,) => {

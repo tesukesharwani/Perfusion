@@ -4,6 +4,7 @@
 - [Admin credential sharing](admin-credential-sharing.md) — admin booking exports may include login IDs and access guidance, never passwords or hashes; sensitive exports require auditing.
 - [Callback-device privacy](callback-device-privacy.md) — reveal personal device numbers only for an active consultation through the audited, no-store admin emergency flow.
 - [Clinical Advisory history](prescription-history.md) — user-facing records use advisory terminology; signed follow-ups stay immutable and cumulative PDFs show the complete chronological trail.
+- [Advisory upload boundary](case-file-advisory-attachments.md) — Advise documents stay privately linked to advisories; ordinary chat uploads and historical signed-review PDFs remain separate.
 - [Code backup scope](code-backup-policy.md) — code snapshots include source and project assets, but exclude runtime uploads, historical backups, dependencies, secrets, and Git metadata.
 - [Shared mobile backend](shared-mobile-backend.md) — web and mobile use one API and database; clients never connect directly to PostgreSQL or maintain parallel user/booking data.
 - [Consultation call routing](consultation-call-routing.md) — Stream is default after ring/accept; Daily is explicit rollback; Ward Contacts and cellular bridge stay dormant.
