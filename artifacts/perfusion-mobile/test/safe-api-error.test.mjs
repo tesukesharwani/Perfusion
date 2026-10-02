@@ -12,6 +12,8 @@ test("hides raw JSON, database details, traces, and HTML error responses", () =>
   for (const message of [
     '{"error":"SQLSTATE 23505"}',
     "Error: INSERT INTO bookings failed",
+    'column patient_name does not exist',
+    'duplicate key value violates unique constraint "bookings_pkey"',
     "at createBooking (/home/runner/workspace/node_modules/db/index.js:1:2)",
     "<!doctype html><html><body>Internal Server Error</body></html>",
     "x".repeat(241),

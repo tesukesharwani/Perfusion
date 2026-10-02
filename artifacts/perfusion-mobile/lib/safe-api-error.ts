@@ -1,5 +1,5 @@
 const INTERNAL_ERROR_CONTENT =
-  /(?:\b(?:select|insert|update|delete|sqlstate|constraint|stack trace|typeerror|referenceerror)\b|(?:^|\n)\s*at\s+[\w$.<>\[\]]+\s*\(|node_modules|\/home\/runner\/|<!doctype|<html)/i;
+  /(?:\b(?:select|insert|update|delete|sqlstate|constraint|foreign key|duplicate key|violates|relation|column|schema|database|stack trace|typeerror|referenceerror)\b|(?:^|\n)\s*at\s+[\w$.<>\[\]]+\s*\(|node_modules|\/home\/runner\/|<!doctype|<html)/i;
 
 export function safeApiErrorMessage(value: unknown, fallback: string): string {
   if (typeof value !== "string") return fallback;
