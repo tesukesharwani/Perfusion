@@ -1214,13 +1214,19 @@ components:
           items: { $ref: "#/components/schemas/CaseFileAdvisory" }
     CaseFileAggregateBooking:
       type: object
-      required: [id, bookingNumber, patientName, patientAge, patientGender, providerName, serviceName, appointmentSlot, status, bookingType, userId, providerId, postRxCallsEnabled, postRxVideoEnabled]
+      required: [id, bookingNumber, patientName, patientAge, patientGender, patientContact, patientWeight, patientAllergyNotSpecified, uhidIpNumber, seekerHospitalName, seekerHospitalLocation, providerName, serviceName, appointmentSlot, status, bookingType, userId, providerId, postRxCallsEnabled, postRxVideoEnabled]
       properties:
         id: { type: string }
         bookingNumber: { type: ["string", "null"] }
         patientName: { type: string }
         patientAge: { type: integer }
         patientGender: { type: ["string", "null"] }
+        patientContact: { type: ["string", "null"] }
+        patientWeight: { type: ["string", "null"] }
+        patientAllergyNotSpecified: { type: boolean }
+        uhidIpNumber: { type: ["string", "null"] }
+        seekerHospitalName: { type: ["string", "null"] }
+        seekerHospitalLocation: { type: ["string", "null"] }
         providerName: { type: ["string", "null"] }
         serviceName: { type: string }
         appointmentSlot: { type: ["string", "null"] }

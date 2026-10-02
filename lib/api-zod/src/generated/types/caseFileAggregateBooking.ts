@@ -17,6 +17,17 @@ export interface CaseFileAggregateBooking {
   /** @nullable */
   patientGender: string | null;
   /** @nullable */
+  patientContact: string | null;
+  /** @nullable */
+  patientWeight: string | null;
+  patientAllergyNotSpecified: boolean;
+  /** @nullable */
+  uhidIpNumber: string | null;
+  /** @nullable */
+  seekerHospitalName: string | null;
+  /** @nullable */
+  seekerHospitalLocation: string | null;
+  /** @nullable */
   providerName: string | null;
   serviceName: string;
   /** @nullable */

@@ -1641,10 +1641,17 @@ export async function registerRoutes(
         submittedByUserId: booking.userId,
         submittedAt: booking.createdAt,
       };
-      const profile = (await pool.query("SELECT allergies, comorbidities, baseline_medications AS \"baselineMedications\", baseline_parameters AS \"baselineParameters\", past_admissions AS \"pastAdmissions\", emergency_contact AS \"emergencyContact\" FROM case_file_profiles WHERE patient_user_id = $1", [booking.userId])).rows[0] || {
-        allergies: booking.patientAllergyNotSpecified ? null : booking.patientAllergies,
-        comorbidities: null, baselineMedications: null, baselineParameters: null, pastAdmissions: null, emergencyContact: booking.patientContact || null,
+      // Keep the legacy profile envelope for client compatibility, but never
+      // populate it from account-scoped data that could belong to another patient.
+      const profile = {
+        allergies: null,
+        comorbidities: null,
+        baselineMedications: null,
+        baselineParameters: null,
+        pastAdmissions: null,
+        emergencyContact: null,
       };
+      const seeker = await storage.getUserById(booking.userId);
       const latest = (await pool.query(`SELECT id, booking_id AS "bookingId", recorded_by_user_id AS "recordedByUserId",
         observed_at AS "observedAt", systolic_bp AS "systolicBp", diastolic_bp AS "diastolicBp",
         heart_rate AS "heartRate", respiratory_rate AS "respiratoryRate", intake, output,
@@ -1668,6 +1675,12 @@ export async function registerRoutes(
         patientName: booking.patientName,
         patientAge: booking.patientAge,
         patientGender: booking.patientGender || null,
+        patientContact: booking.patientContact || null,
+        patientWeight: booking.patientWeight || null,
+        patientAllergyNotSpecified: booking.patientAllergyNotSpecified ?? true,
+        uhidIpNumber: booking.uhidIpNumber || null,
+        seekerHospitalName: seeker?.hospitalName || null,
+        seekerHospitalLocation: seeker?.hospitalAddress || null,
         providerName: booking.providerName || null,
         serviceName: booking.serviceName,
         appointmentSlot: booking.appointmentSlot || null,

@@ -39,9 +39,22 @@ import { format } from "date-fns";
 
 function getComorbidityEntries(value: string | null | undefined): string[] {
   return (value || "")
-    .split(/\r\n|\n|\r/)
+    .split(/\r\n|\n|\r|[,;]\s*/)
     .map((entry) => entry.trim())
     .filter(Boolean);
+}
+
+function ProfileField({ label, value }: { label: string; value?: string | number | null }) {
+  const displayValue = value == null || String(value).trim() === ""
+    ? "Not recorded for this case"
+    : String(value).trim();
+
+  return (
+    <div className="min-w-0">
+      <span className="text-xs font-semibold text-muted-foreground uppercase">{label}</span>
+      <p className="mt-0.5 font-medium break-words">{displayValue}</p>
+    </div>
+  );
 }
 
 function videoDuration(file: File): Promise<number> {
@@ -371,6 +384,7 @@ export default function CaseFilePage() {
 
   const caps = caseFile.capabilities;
   const comorbidityEntries = getComorbidityEntries(caseFile.summary.comorbidities);
+  const allergyEntries = getComorbidityEntries(caseFile.summary.allergies);
   const callbackDevice = caseFile.booking.callbackDevice;
   const selectedCallbackDeviceIsEligible = eligibleCallbackDevices.some((device) => device.id === selectedCallbackDeviceId);
   const assignedCallbackDeviceIsEligible = eligibleCallbackDevices.some((device) => device.id === callbackDevice?.deviceId);
@@ -519,9 +533,9 @@ export default function CaseFilePage() {
 
       {/* Context Strip */}
       <div className="flex-none bg-muted/40 border-b px-4 py-1.5 flex items-center gap-3 text-xs overflow-x-auto whitespace-nowrap cursor-pointer hover:bg-muted/60 transition-colors" onClick={() => setActiveTab("overview")}>
-        {caseFile.profile.allergies && caseFile.profile.allergies.toLowerCase() !== "none noted" && (
-          <Badge variant="destructive" className="h-5 px-1.5 text-[10px] uppercase font-bold shrink-0">{caseFile.profile.allergies}</Badge>
-        )}
+        {allergyEntries.map((entry, index) => (
+          <Badge key={`${entry}-${index}`} variant="destructive" className="h-5 px-1.5 text-[10px] uppercase font-bold shrink-0">{entry}</Badge>
+        ))}
         <span className="text-muted-foreground font-medium shrink-0">Complaint:</span>
         <span className="font-medium text-foreground truncate">{caseFile.summary.presentingComplaint || "Not recorded"}</span>
       </div>
@@ -594,40 +608,48 @@ export default function CaseFilePage() {
                       <User className="h-4 w-4" /> Patient Profile
                     </h3>
                     <div className="bg-card rounded-xl p-4 border text-sm space-y-3 shadow-sm">
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <span className="text-xs font-semibold text-muted-foreground uppercase">Allergies</span>
-                          <p className="mt-0.5 font-medium text-destructive">{caseFile.profile.allergies || "None noted"}</p>
-                        </div>
-                        <div>
-                          <span className="text-xs font-semibold text-muted-foreground uppercase">Patient-wide Comorbidities</span>
-                          <p className="mt-0.5 font-medium">{caseFile.profile.comorbidities || "None noted"}</p>
-                        </div>
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                        <ProfileField label="Patient" value={caseFile.booking.patientName} />
+                        <ProfileField label="Age" value={caseFile.booking.patientAge != null ? `${caseFile.booking.patientAge} years` : null} />
+                        <ProfileField label="Gender" value={caseFile.booking.patientGender} />
+                        <ProfileField label="Booking number" value={caseFile.booking.bookingNumber} />
+                        <ProfileField label="UHID / IP number" value={caseFile.booking.uhidIpNumber} />
+                        <ProfileField label="Weight" value={caseFile.booking.patientWeight ? `${caseFile.booking.patientWeight} kg` : null} />
+                        <ProfileField label="Patient contact" value={caseFile.booking.patientContact} />
+                        <ProfileField label="Hospital" value={caseFile.booking.seekerHospitalName} />
+                        <ProfileField label="Hospital location" value={caseFile.booking.seekerHospitalLocation} />
                       </div>
-                      {caseFile.profile.baselineMedications && (
-                        <div>
-                          <span className="text-xs font-semibold text-muted-foreground uppercase">Baseline Meds</span>
-                          <p className="mt-0.5 whitespace-pre-wrap">{caseFile.profile.baselineMedications}</p>
-                        </div>
-                      )}
-                      {caseFile.profile.baselineParameters && (
-                        <div>
-                          <span className="text-xs font-semibold text-muted-foreground uppercase">Baseline Parameters</span>
-                          <p className="mt-0.5 whitespace-pre-wrap">{caseFile.profile.baselineParameters}</p>
-                        </div>
-                      )}
-                      {caseFile.profile.pastAdmissions && (
-                        <div>
-                          <span className="text-xs font-semibold text-muted-foreground uppercase">Past Admissions</span>
-                          <p className="mt-0.5 whitespace-pre-wrap">{caseFile.profile.pastAdmissions}</p>
-                        </div>
-                      )}
-                      {caseFile.profile.emergencyContact && (
-                        <div>
-                          <span className="text-xs font-semibold text-muted-foreground uppercase">Emergency Contact</span>
-                          <p className="mt-0.5 whitespace-pre-wrap">{caseFile.profile.emergencyContact}</p>
-                        </div>
-                      )}
+                      <div className="space-y-2 border-t pt-3">
+                        <span className="text-xs font-semibold text-muted-foreground uppercase">Allergies · this case</span>
+                        {allergyEntries.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {allergyEntries.map((entry, index) => (
+                              <Badge key={`${entry}-${index}`} variant="destructive" className="max-w-full whitespace-normal">{entry}</Badge>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">
+                            {caseFile.booking.patientAllergyNotSpecified
+                              ? "Allergy status was not specified for this case."
+                              : "No allergy details are recorded for this case."}
+                          </p>
+                        )}
+                      </div>
+                      <div className="space-y-2 border-t pt-3">
+                        <span className="text-xs font-semibold text-muted-foreground uppercase">Comorbidities · this case</span>
+                        {comorbidityEntries.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {comorbidityEntries.map((entry, index) => (
+                              <Badge key={`${entry}-${index}`} variant="secondary" className="max-w-full whitespace-normal">{entry}</Badge>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">Not recorded for this case.</p>
+                        )}
+                      </div>
+                      <p className="border-t pt-3 text-xs leading-relaxed text-muted-foreground">
+                        Baseline medications, baseline parameters, past admissions, and emergency-contact details are not linked to this booking and are not shown.
+                      </p>
                     </div>
                   </div>
                 </TabsContent>

@@ -22,6 +22,7 @@ import {
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { getGetCaseFileQueryKey, useGetCaseFile } from "@workspace/api-client-react";
 
 import { AppAlert } from "@/components/AppAlert";
 import { useAuth } from "@/contexts/AuthContext";
@@ -79,7 +80,7 @@ async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
 
 function getComorbidityEntries(value: string | null | undefined): string[] {
   return (value || "")
-    .split(/\r\n|\n|\r/)
+    .split(/\r\n|\n|\r|[,;]\s*/)
     .map((entry) => entry.trim())
     .filter(Boolean);
 }
@@ -120,7 +121,7 @@ export default function CaseFileScreen() {
     }),
     onSuccess: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["case-file", bookingId] }),
+        queryClient.invalidateQueries({ queryKey: getGetCaseFileQueryKey(bookingId) }),
         queryClient.invalidateQueries({ queryKey: ["booking", bookingId] }),
         queryClient.invalidateQueries({ queryKey: ["bookings"] }),
         queryClient.invalidateQueries({ queryKey: ["consultations"] }),
@@ -213,11 +214,8 @@ export default function CaseFileScreen() {
     }
   };
 
-  const aggregate = useQuery<CaseFileAggregate>({
-    queryKey: ["case-file", bookingId],
-    queryFn: () => requestJson(`/api/bookings/${bookingId}/case-file`),
-    enabled: !!bookingId,
-    refetchInterval: 15_000,
+  const aggregate = useGetCaseFile<CaseFileAggregate>(bookingId, {
+    query: { enabled: !!bookingId, refetchInterval: 15_000 },
   });
   const messages = useQuery<{ messages: CaseFileMessage[]; nextCursor?: string | null }>({
     queryKey: ["case-file-messages", bookingId],
@@ -516,7 +514,7 @@ export default function CaseFileScreen() {
         advisories={advisories.data || caseFile.advisories || []}
         bookingId={bookingId}
         onRefresh={() => {
-          queryClient.invalidateQueries({ queryKey: ["case-file", bookingId] });
+          queryClient.invalidateQueries({ queryKey: getGetCaseFileQueryKey(bookingId) });
           queryClient.invalidateQueries({ queryKey: ["case-file-vitals", bookingId] });
           queryClient.invalidateQueries({ queryKey: ["case-file-advisories", bookingId] });
           queryClient.invalidateQueries({ queryKey: ["case-file-messages", bookingId] });
@@ -957,19 +955,43 @@ function CaseFileSheet({
                 <InfoSection label="PROVISIONAL DIAGNOSIS" value={aggregate.summary.workingDiagnosis} />
                 <InfoSection label="CLINICAL SUMMARY" value={aggregate.summary.clinicalSummary} />
                 <Pressable onPress={onOpenProfile} style={[styles.primaryOutline, { borderColor: palette.border }]}>
-                  <Text style={[styles.primaryOutlineText, { color: palette.foreground }]}>View Patient Profile & Past Records</Text>
+                  <Text style={[styles.primaryOutlineText, { color: palette.foreground }]}>View Patient Profile</Text>
                   <Feather name="arrow-right" size={17} color={palette.foreground} />
                 </Pressable>
               </>
             )}
             {type === "profile" && (
               <>
-                <InfoSection label="ALLERGIES" value={aggregate.profile.allergies} warning />
-                <InfoSection label="PATIENT-WIDE COMORBIDITIES" value={aggregate.profile.comorbidities} />
-                <InfoSection label="BASELINE MEDICATIONS" value={aggregate.profile.baselineMedications} />
-                <InfoSection label="BASELINE PARAMETERS" value={aggregate.profile.baselineParameters} />
-                <InfoSection label="PAST ADMISSIONS" value={aggregate.profile.pastAdmissions} />
-                <InfoSection label="EMERGENCY CONTACT" value={aggregate.profile.emergencyContact} />
+                <Text style={[styles.eyebrow, { color: palette.mutedForeground }]}>PATIENT DETAILS · THIS CASE</Text>
+                <View style={styles.profileGrid}>
+                  <View style={styles.profileCell}><InfoSection label="PATIENT" value={aggregate.booking.patientName} /></View>
+                  <View style={styles.profileCell}><InfoSection label="AGE" value={aggregate.booking.patientAge != null ? `${aggregate.booking.patientAge} years` : "Not recorded for this case"} /></View>
+                  <View style={styles.profileCell}><InfoSection label="GENDER" value={aggregate.booking.patientGender || "Not recorded for this case"} /></View>
+                  <View style={styles.profileCell}><InfoSection label="BOOKING NUMBER" value={aggregate.booking.bookingNumber || "Not recorded for this case"} /></View>
+                  <View style={styles.profileCell}><InfoSection label="UHID / IP NUMBER" value={aggregate.booking.uhidIpNumber || "Not recorded for this case"} /></View>
+                  <View style={styles.profileCell}><InfoSection label="WEIGHT" value={aggregate.booking.patientWeight ? `${aggregate.booking.patientWeight} kg` : "Not recorded for this case"} /></View>
+                  <View style={styles.profileCell}><InfoSection label="PATIENT CONTACT" value={aggregate.booking.patientContact || "Not recorded for this case"} /></View>
+                  <View style={styles.profileCell}><InfoSection label="HOSPITAL" value={aggregate.booking.seekerHospitalName || "Not recorded for this case"} /></View>
+                  <View style={styles.profileCell}><InfoSection label="HOSPITAL LOCATION" value={aggregate.booking.seekerHospitalLocation || "Not recorded for this case"} /></View>
+                </View>
+                <ClinicalTagSection
+                  label="ALLERGIES · THIS CASE"
+                  value={aggregate.summary.allergies}
+                  warning
+                  emptyState={aggregate.booking.patientAllergyNotSpecified
+                    ? "Allergy status was not specified for this case."
+                    : "No allergy details are recorded for this case."}
+                />
+                <ClinicalTagSection
+                  label="COMORBIDITIES · THIS CASE"
+                  value={aggregate.summary.comorbidities}
+                  emptyState="Not recorded for this case."
+                />
+                <View style={[styles.profileNote, { backgroundColor: palette.conversationSoft, borderColor: palette.conversationBorder }]}>
+                  <Text style={[styles.profileNoteText, { color: palette.conversationMuted }]}>
+                    Baseline medications, baseline parameters, past admissions, and emergency-contact details are not linked to this booking and are not shown.
+                  </Text>
+                </View>
               </>
             )}
             {type === "vitals" && (
@@ -1152,6 +1174,46 @@ function InfoSection({ label, value, warning }: { label: string; value?: string 
   );
 }
 
+function ClinicalTagSection({
+  label,
+  value,
+  emptyState,
+  warning,
+}: {
+  label: string;
+  value?: string | null;
+  emptyState: string;
+  warning?: boolean;
+}) {
+  const palette = useColors();
+  const entries = getComorbidityEntries(value);
+  return (
+    <View style={styles.infoSection}>
+      <Text style={[styles.eyebrow, { color: palette.mutedForeground }]}>{label}</Text>
+      {entries.length > 0 ? (
+        <View style={styles.profileTags}>
+          {entries.map((entry, index) => (
+            <View
+              key={`${entry}-${index}`}
+              style={[
+                styles.profileTag,
+                {
+                  backgroundColor: warning ? palette.redTint : palette.plumTint,
+                  borderColor: warning ? palette.destructive : palette.quiet,
+                },
+              ]}
+            >
+              <Text style={[styles.profileTagText, { color: warning ? palette.destructive : palette.quiet }]}>{entry}</Text>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <Text style={[styles.infoValue, { color: palette.mutedForeground }]}>{emptyState}</Text>
+      )}
+    </View>
+  );
+}
+
 function SubmitButton({ label, disabled, pending, onPress }: { label: string; disabled: boolean; pending: boolean; onPress: () => void }) {
   const palette = useColors();
   return (
@@ -1287,6 +1349,13 @@ const styles = StyleSheet.create({
   sheetContent: { padding: 18, gap: 18 },
   infoSection: { gap: 6 },
   infoValue: { fontSize: 14, lineHeight: 21, fontFamily: "Inter_500Medium" },
+  profileGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  profileCell: { width: "47%" },
+  profileTags: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  profileTag: { borderWidth: 1, borderRadius: 13, paddingHorizontal: 9, paddingVertical: 5 },
+  profileTagText: { fontSize: 11, lineHeight: 15, fontFamily: "Inter_600SemiBold" },
+  profileNote: { borderWidth: 1, borderRadius: 12, padding: 12 },
+  profileNoteText: { fontSize: 11, lineHeight: 16, fontFamily: "Inter_400Regular" },
   primaryOutline: { height: 48, borderRadius: 13, borderWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14 },
   primaryOutlineText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   flowsheet: { borderWidth: 1, borderRadius: 12, overflow: "hidden", minWidth: 620 },

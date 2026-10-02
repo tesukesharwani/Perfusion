@@ -118,6 +118,10 @@ export type CaseFileAggregate = {
     patientName: string;
     patientAge: number;
     patientGender?: string | null;
+    patientContact?: string | null;
+    patientWeight?: string | null;
+    patientAllergyNotSpecified?: boolean;
+    uhidIpNumber?: string | null;
     providerName?: string | null;
     serviceName: string;
     appointmentSlot?: string | null;
