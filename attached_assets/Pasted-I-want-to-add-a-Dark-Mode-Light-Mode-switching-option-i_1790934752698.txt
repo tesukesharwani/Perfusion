@@ -1,0 +1,27 @@
+I want to add a Dark Mode / Light Mode switching option in the Profile section of the application.
+
+Understand the issue first. Do not make any changes yet.
+
+Before implementing anything, briefly explain:
+1. What you understand about the requested Dark/Light Mode functionality.
+2. Which existing Profile section, theme/styling system, components, and state management you need to inspect.
+3. Whether the application already has any theme variables, CSS tokens, Tailwind configuration, context/provider, local storage, or existing theme logic that should be reused.
+4. What specific changes you intend to make to add the theme switcher.
+
+Wait for my confirmation before making any changes.
+
+Once I confirm:
+
+- Add a clear Dark Mode / Light Mode toggle inside the existing Profile section.
+- Reuse the application's existing theme/styling architecture if one already exists rather than creating a separate or conflicting system.
+- The selected theme should apply consistently across the application, including relevant pages, navigation, cards, forms, buttons, modals, text, backgrounds, borders, and other existing UI elements.
+- Preserve the current Light Mode appearance as much as possible; do not redesign the UI.
+- Make the selected theme persist appropriately when the user navigates between screens or reloads the application, using the existing persistence mechanism if one already exists.
+- Keep the implementation compatible with all existing user roles and workflows.
+- Make the smallest clean change necessary.
+- Do not perform broad refactoring, redesign, dependency changes, or unrelated code changes unless genuinely required.
+- Do not alter existing functionality unrelated to theming.
+- Check for potential regression issues affecting other screens, roles, states, responsive layouts, or workflows.
+- Do not spend time testing after implementation—I will test it myself.
+
+If the existing architecture supports this with a small focused change, implement it that way. If multiple substantial components are genuinely required, divide the work into clear milestones.
