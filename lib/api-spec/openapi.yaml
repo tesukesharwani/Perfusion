@@ -966,13 +966,14 @@ components:
         phoneNumber: { type: string, minLength: 7, maxLength: 25 }
     ConsultationDevice:
       type: object
-      required: [id, staffName, deviceName, phoneNumber, installationId, createdAt, updatedAt]
+      required: [id, staffName, deviceName, phoneNumber, installationId, isActive, createdAt, updatedAt]
       properties:
         id: { type: string }
         staffName: { type: ["string", "null"], maxLength: 100 }
         deviceName: { type: string }
         phoneNumber: { type: string }
         installationId: { type: ["string", "null"] }
+        isActive: { type: boolean }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     ConsultationDeviceInput:
@@ -990,6 +991,7 @@ components:
         deviceName: { type: string, minLength: 1, maxLength: 100 }
         phoneNumber: { type: string, minLength: 7, maxLength: 25 }
         installationId: { type: ["string", "null"], maxLength: 120 }
+        isActive: { type: boolean, enum: [true], description: Select this device for all non-expired active/scheduled consultations and as the default for new bookings. Requires a linked installation. }
     ConsultationCallbackSelection:
       type: object
       required: [deviceId]

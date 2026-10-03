@@ -86,6 +86,7 @@ export interface User {
 }
 
 export interface CallbackDevice {
+  isActive: boolean;
   id: string;
   staffName: string | null;
   deviceName: string;

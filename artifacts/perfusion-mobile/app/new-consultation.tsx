@@ -146,7 +146,7 @@ export default function NewConsultationScreen() {
   const linkedCurrentDevice = eligibleCallbackDevices.find((device) => device.installationId === currentInstallation.data);
   const effectiveCallbackDeviceId = selectedCallbackDeviceId
     ? eligibleCallbackDevices.some((device) => device.id === selectedCallbackDeviceId) ? selectedCallbackDeviceId : null
-    : linkedCurrentDevice?.id || null;
+    : eligibleCallbackDevices.find((device) => device.isActive)?.id || linkedCurrentDevice?.id || null;
   const slotRangeStart = istDate(new Date());
   const slotRangeEnd = shiftDate(slotRangeStart, 29);
   const slotsQuery = useQuery<SlotsResponse>({
@@ -432,7 +432,7 @@ export default function NewConsultationScreen() {
                         <Feather name={active ? "check-circle" : "smartphone"} size={19} color={active ? palette.primary : palette.mutedForeground} />
                         <View style={{ flex: 1 }}>
                           <Text style={[styles.selectedName, { color: palette.foreground }]}>{device.staffName}</Text>
-                          <Text style={[styles.selectedMeta, { color: palette.quiet }]}>{device.deviceName}{device.installationId === currentInstallation.data ? " · This installation · default" : ""}</Text>
+                          <Text style={[styles.selectedMeta, { color: palette.quiet }]}>{device.deviceName}{device.isActive ? " · Active callback device" : device.installationId === currentInstallation.data ? " · This phone" : ""}</Text>
                         </View>
                       </Pressable>
                     );

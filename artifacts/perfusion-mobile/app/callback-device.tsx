@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
-import { useQuery } from "@tanstack/react-query";
-import { Redirect, router } from "expo-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Redirect, router, useFocusEffect } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View,
@@ -16,6 +16,7 @@ import { getPushDeviceId } from "@/lib/push-device";
 export default function CallbackDeviceScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
   const {
     user,
     callbackDevices, callbackDevicesLoading, callbackDevicesError,
@@ -41,9 +42,13 @@ export default function CallbackDeviceScreen() {
       !!device.staffName?.trim(),
   );
   const onboarding = !linkedCurrentDevice;
-  const visibleDevices = onboarding
-    ? callbackDevices.filter((device) => !!device.staffName?.trim())
-    : callbackDevices;
+  const visibleDevices = callbackDevices;
+  useFocusEffect(React.useCallback(() => {
+    if (user?.role !== "care_seeker") return;
+    void refreshCallbackDevices();
+    const timer = setInterval(() => void refreshCallbackDevices(), 15_000);
+    return () => clearInterval(timer);
+  }, [user?.id]));
 
   const save = async () => {
     setError(null);
@@ -82,7 +87,7 @@ export default function CallbackDeviceScreen() {
           staffName: userName.trim(),
           deviceName: deviceName.trim(),
           phoneNumber: phoneNumber.trim(),
-          installationId,
+          ...(onboarding ? { installationId } : {}),
         });
       }
       if (
@@ -152,6 +157,34 @@ export default function CallbackDeviceScreen() {
     }
   };
 
+  const makeActive = (device: (typeof callbackDevices)[number]) => {
+    if (!device.staffName?.trim()) {
+      edit(device);
+      setError("Add your name before making this device active.");
+      return;
+    }
+    AppAlert.alert(
+      "Change active callback device?",
+      `Use ${device.deviceName} for all active and scheduled consultations on this account, and as the default for new bookings? Completed consultations will not change.${!device.installationId ? "\n\nThis entry will be linked to this phone, replacing this phone's previous registration. For another physical phone, sign in there and link this entry instead." : ""}`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Make active", onPress: () => {
+          setSaving(true);
+          setError(null);
+          void (async () => {
+            await updateCallbackDevice(device.id, {
+              isActive: true,
+              ...(!device.installationId ? { installationId: await getPushDeviceId() } : {}),
+            });
+            void queryClient.invalidateQueries({ predicate: query =>
+              /consultation|case-file/i.test(String(query.queryKey[0])) });
+          })().catch(cause => setError(cause instanceof Error ? cause.message : "Could not change the active device."))
+            .finally(() => setSaving(false));
+        } },
+      ],
+    );
+  };
+
   if (!user) return <Redirect href="/login" />;
   if (user.role !== "care_seeker") return <Redirect href="/(tabs)" />;
   if (user.needsProfile) return <Redirect href="/complete-profile" />;
@@ -180,6 +213,13 @@ export default function CallbackDeviceScreen() {
         </Text>
       )}
 
+      {!onboarding && (
+        <Text style={[styles.description, { color: colors.mutedForeground }]}>
+          {callbackDevices.some(device => device.isActive)
+            ? "Active is the account-wide callback choice. This phone identifies the app installation; it is not necessarily the active device."
+            : "Choose an active device for all consultations. Until then, consultations keep their existing device assignments."}
+        </Text>
+      )}
       {currentInstallation.isLoading ? (
         <View style={styles.loading}><ActivityIndicator color={colors.primary} /><Text style={{ color: colors.mutedForeground }}>Checking this phone…</Text></View>
       ) : null}
@@ -210,14 +250,15 @@ export default function CallbackDeviceScreen() {
       {visibleDevices.map((device) => {
         const linked = !!device.installationId && device.installationId === currentInstallation.data;
         return (
-          <View key={device.id} style={[styles.deviceCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View key={device.id} testID={`callback-device-card-${device.id}`} style={[styles.deviceCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.deviceInfo}>
               {!!device.staffName && <Text style={[styles.deviceMeta, { color: colors.mutedForeground }]}>{device.staffName}</Text>}
               <Text style={[styles.deviceName, { color: colors.foreground }]}>{device.deviceName}</Text>
               <Text style={[styles.deviceMeta, { color: colors.mutedForeground }]}>{device.phoneNumber}</Text>
+              {device.isActive && <Text style={[styles.deviceMeta, { color: colors.success }]}>Active for callbacks</Text>}
               {(!onboarding || !!device.installationId) && (
                 <Text style={[styles.deviceMeta, { color: linked ? colors.success : colors.mutedForeground }]}>
-                  {linked ? "This phone" : device.installationId ? "On another phone" : "Ready to use"}
+                  {linked ? "This phone" : device.installationId ? "On another phone" : "Not linked to a phone"}
                 </Text>
               )}
             </View>
@@ -225,6 +266,7 @@ export default function CallbackDeviceScreen() {
               <Pressable
                 disabled={saving || !currentInstallation.data}
                 onPress={() => {
+                    if (!device.staffName?.trim()) { edit(device); return; }
                   if (device.installationId && !linked) {
                     AppAlert.alert(
                       "Use this device on this phone?",
@@ -244,9 +286,10 @@ export default function CallbackDeviceScreen() {
               >
                 <Text style={[styles.useDeviceText, { color: colors.primary }]}>Use this</Text>
               </Pressable>
-            ) : (
+            ) : null}
+              <View style={{ alignItems: "flex-end", gap: 10 }}>
               <View style={styles.actions}>
-                <Pressable onPress={() => edit(device)} accessibilityLabel={`Edit ${device.deviceName}`} hitSlop={8}>
+                <Pressable disabled={saving} onPress={() => edit(device)} accessibilityLabel={`Edit ${device.deviceName}`} testID={`edit-callback-device-${device.id}`} hitSlop={8}>
                   <Feather name="edit-2" size={17} color={colors.primary} />
                 </Pressable>
                 <Pressable
@@ -266,15 +309,26 @@ export default function CallbackDeviceScreen() {
                     }
                   }}
                   accessibilityLabel={linked ? "Unlink this phone" : "Link this phone"}
+                  testID={`link-callback-device-${device.id}`}
                   hitSlop={8}
                 >
                   <Feather name={linked ? "smartphone" : "link"} size={17} color={linked ? colors.success : colors.primary} />
                 </Pressable>
-                <Pressable disabled={saving} onPress={() => remove(device)} accessibilityLabel={`Remove ${device.deviceName}`} hitSlop={8}>
+                <Pressable disabled={saving} onPress={() => remove(device)} accessibilityLabel={`Remove ${device.deviceName}`} testID={`remove-callback-device-${device.id}`} hitSlop={8}>
                   <Feather name="trash-2" size={17} color={colors.destructive} />
                 </Pressable>
               </View>
-            )}
+              {!onboarding && <Pressable
+                accessibilityRole="button"
+                disabled={saving || callbackDevicesLoading || !!callbackDevicesError || device.isActive}
+                testID={`activate-callback-device-${device.id}`}
+                onPress={() => makeActive(device)}
+              >
+                <Text style={[styles.useDeviceText, { color: device.isActive ? colors.success : colors.primary }]}>
+                  {device.isActive ? "Active" : device.installationId ? "Make active" : "Link & make active"}
+                </Text>
+              </Pressable>}
+              </View>
           </View>
         );
       })}
@@ -282,6 +336,11 @@ export default function CallbackDeviceScreen() {
       <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
         {editingId ? "Edit device" : onboarding && visibleDevices.length > 0 ? "Or add a new device" : onboarding ? "Add your device" : "Add another device"}
       </Text>
+      {!onboarding && !editingId && (
+        <Text style={[styles.deviceMeta, { color: colors.mutedForeground }]}>
+          Add another phone's directory entry here, then sign in on that phone to link it. To change this phone's details, use Edit.
+        </Text>
+      )}
       <Text style={[styles.label, { color: colors.foreground }]}>Your name</Text>
       <TextInput
         style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border }]}

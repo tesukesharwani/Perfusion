@@ -1,5 +1,45 @@
 import { getPool } from "../db";
 import { resolveConsultationLifecycle } from "./consultation-lifecycle";
+import type { PoolClient } from "pg";
+
+export async function ensureActiveCallbackDeviceSchema() {
+  await getPool().query("ALTER TABLE consultation_callback_devices ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT false");
+  await getPool().query(`CREATE UNIQUE INDEX IF NOT EXISTS consultation_callback_devices_active_idx
+    ON consultation_callback_devices (user_id) WHERE is_active AND archived_at IS NULL`);
+}
+
+// Caller holds the account lock and a transaction. Keep the booking-owned
+// routing fields authoritative, including reminders and the existing call API.
+export async function activateCallbackDevice(client: PoolClient, userId: string, deviceId: string) {
+  const now = new Date();
+  const { rows } = await client.query(
+    `SELECT id, status, appointment_slot AS "appointmentSlot"
+     FROM bookings WHERE user_id = $1 AND booking_type = 'consultation'
+       AND status NOT IN ('completed', 'cancelled', 'rejected', 'report_ready')
+     ORDER BY id FOR UPDATE`, [userId],
+  );
+  const ids = rows.filter(booking => {
+    const lifecycle = resolveConsultationLifecycle(booking, now);
+    return !!lifecycle.expiresAt && lifecycle.expiresAt > now &&
+      lifecycle.status !== "completed" && lifecycle.status !== "cancelled";
+  }).map(booking => booking.id);
+  await client.query(
+    `UPDATE consultation_callback_devices SET is_active = false, updated_at = now()
+     WHERE user_id = $1 AND is_active`, [userId],
+  );
+  await client.query(
+    `UPDATE consultation_callback_devices SET is_active = true, updated_at = now()
+     WHERE id = $1 AND user_id = $2 AND archived_at IS NULL`, [deviceId, userId],
+  );
+  const changed = await client.query(
+    `UPDATE bookings SET callback_device_id = $2, callback_device_confirmed_at = now(),
+       callback_device_reminded_at = NULL, updated_at = now()
+     WHERE id = ANY($1::varchar[]) AND user_id = $3
+     RETURNING id, user_id AS "userId", provider_id AS "providerId"`,
+    [ids, deviceId, userId],
+  );
+  return changed.rows;
+}
 
 export const CALLBACK_RECONFIRM_MS = 4 * 60 * 60 * 1000;
 

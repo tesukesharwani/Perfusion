@@ -116,6 +116,7 @@ export const ListConsultationDevicesResponseItem = zod.object({
   "deviceName": zod.string(),
   "phoneNumber": zod.string(),
   "installationId": zod.string().nullable(),
+  "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -166,7 +167,8 @@ export const UpdateConsultationDeviceBody = zod.object({
   "staffName": zod.string().min(1).max(updateConsultationDeviceBodyStaffNameMax).optional(),
   "deviceName": zod.string().min(1).max(updateConsultationDeviceBodyDeviceNameMax).optional(),
   "phoneNumber": zod.string().min(updateConsultationDeviceBodyPhoneNumberMin).max(updateConsultationDeviceBodyPhoneNumberMax).optional(),
-  "installationId": zod.string().max(updateConsultationDeviceBodyInstallationIdMax).nullish()
+  "installationId": zod.string().max(updateConsultationDeviceBodyInstallationIdMax).nullish(),
+  "isActive": zod.literal(true).optional().describe('Select this device for all non-expired active\/scheduled consultations and as the default for new bookings. Requires a linked installation.')
 })
 
 export const updateConsultationDeviceResponseStaffNameMax = 100;
@@ -179,6 +181,7 @@ export const UpdateConsultationDeviceResponse = zod.object({
   "deviceName": zod.string(),
   "phoneNumber": zod.string(),
   "installationId": zod.string().nullable(),
+  "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })

@@ -17,6 +17,7 @@ export interface ConsultationDevice {
   phoneNumber: string;
   /** @nullable */
   installationId: string | null;
+  isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

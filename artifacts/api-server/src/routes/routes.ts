@@ -42,6 +42,7 @@ import {
   hasActiveCallbackAssignments,
   listDueCallbackDeviceReminders,
   migrateLegacyCallbackDevice,
+  activateCallbackDevice,
 } from "../services/consultation-callback-devices";
 import {
   AssignConsultationCallbackDeviceBody,
@@ -2551,19 +2552,35 @@ export async function registerRoutes(
       delete bookingData.callbackDeviceRemindedAt;
       const requiresCallbackDevice = req.user?.role === "care_seeker" &&
         bookingData.bookingType === "consultation";
-      if (requiresCallbackDevice && (typeof rawCallbackDeviceId !== "string" ||
-          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawCallbackDeviceId))) {
+      let effectiveCallbackDeviceId = rawCallbackDeviceId;
+      if (requiresCallbackDevice) {
+        callbackDeviceGuardClient = await getPool().connect();
+        await callbackDeviceGuardClient.query("BEGIN");
+        // NO KEY UPDATE allows the insert's FK lock on its other client while
+        // serializing account-wide activation against new bookings.
+        await callbackDeviceGuardClient.query("SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE", [userId]);
+        if (effectiveCallbackDeviceId === undefined || effectiveCallbackDeviceId === null) {
+          effectiveCallbackDeviceId = (await callbackDeviceGuardClient.query(
+            `SELECT id FROM consultation_callback_devices WHERE user_id = $1 AND is_active AND archived_at IS NULL`,
+            [userId],
+          )).rows[0]?.id;
+        }
+      }
+      if (requiresCallbackDevice && (typeof effectiveCallbackDeviceId !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(effectiveCallbackDeviceId))) {
         return res.status(400).json({ message: "Select a registered, linked callback device with a staff name for this consultation." });
       }
-      if (rawCallbackDeviceId !== undefined && rawCallbackDeviceId !== null) {
+      if (effectiveCallbackDeviceId !== undefined && effectiveCallbackDeviceId !== null) {
         if (bookingData.bookingType !== "consultation" ||
-            typeof rawCallbackDeviceId !== "string" ||
-            !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawCallbackDeviceId)) {
+            typeof effectiveCallbackDeviceId !== "string" ||
+            !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(effectiveCallbackDeviceId)) {
           return res.status(400).json({ message: "Select a valid callback device for this consultation." });
         }
-        const client = await getPool().connect();
-        callbackDeviceGuardClient = client;
-        await client.query("BEGIN");
+        const client = callbackDeviceGuardClient || await getPool().connect();
+        if (!callbackDeviceGuardClient) {
+          callbackDeviceGuardClient = client;
+          await client.query("BEGIN");
+        }
         // Keep this row stable against unlink/edit/archive until the booking is
         // inserted on a separate client.
         const device = await client.query(
@@ -2572,14 +2589,14 @@ export async function registerRoutes(
              AND installation_id IS NOT NULL AND btrim(installation_id) <> ''
              AND staff_name IS NOT NULL AND btrim(staff_name) <> ''
            FOR SHARE`,
-          [rawCallbackDeviceId, userId],
+          [effectiveCallbackDeviceId, userId],
         );
         if (!device.rows.length) {
           return res.status(400).json({
             message: "Select a registered, linked callback device with a staff name for this consultation.",
           });
         }
-        bookingData.callbackDeviceId = rawCallbackDeviceId;
+        bookingData.callbackDeviceId = effectiveCallbackDeviceId;
         bookingData.callbackDeviceConfirmedAt = new Date();
         bookingData.callbackDeviceRemindedAt = null;
       }
@@ -4771,7 +4788,7 @@ export async function registerRoutes(
 
   // ── Account device directory and per-consultation assignment ────────────
   const callbackDeviceColumns = `id, staff_name AS "staffName", device_name AS "deviceName", phone_number AS "phoneNumber",
-    installation_id AS "installationId", created_at AS "createdAt", updated_at AS "updatedAt"`;
+    installation_id AS "installationId", is_active AS "isActive", created_at AS "createdAt", updated_at AS "updatedAt"`;
   const validCallbackPhone = (phone: string) =>
     /^\+?[\d\s\-().]{7,25}$/.test(phone) && phone.replace(/\D/g, "").length >= 7;
 
@@ -4838,14 +4855,55 @@ export async function registerRoutes(
     try {
       client = await getPool().connect();
       await client.query("BEGIN");
+      await client.query("SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE", [req.user.id]);
       const locked = await client.query(
-        `SELECT id FROM consultation_callback_devices
+        `SELECT id, installation_id AS "installationId", staff_name AS "staffName", is_active AS "isActive"
+         FROM consultation_callback_devices
          WHERE id = $1 AND user_id = $2 AND archived_at IS NULL FOR UPDATE`,
         [req.params.id, req.user.id],
       );
       if (!locked.rows.length) {
         await client.query("ROLLBACK");
         return res.status(404).json({ message: "Device not found." });
+      }
+      const target = locked.rows[0];
+      const installationId = Object.prototype.hasOwnProperty.call(parsed.data, "installationId")
+        ? parsed.data.installationId?.trim() || null : target.installationId;
+      if (parsed.data.isActive && (!installationId || !(parsed.data.staffName ?? target.staffName)?.trim())) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ message: "Link this device to a phone and add a name before making it active." });
+      }
+      if (parsed.data.installationId === null && target.isActive) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ message: "Choose another active callback device before unlinking this one." });
+      }
+      // Explicit account-wide selection reassigns bookings before moving a
+      // physical installation, so the old entry cannot strand active cases.
+      const changedBookings = parsed.data.isActive
+        ? await activateCallbackDevice(client, req.user.id, req.params.id) : [];
+      if (typeof parsed.data.installationId === "string") {
+        const previous = await client.query(
+          `SELECT id FROM consultation_callback_devices
+           WHERE user_id = $1 AND installation_id = $2 AND id <> $3 FOR UPDATE`,
+          [req.user.id, installationId, req.params.id],
+        );
+        for (const device of previous.rows) {
+            const assigned = (await client.query(
+              `SELECT booking_type AS "bookingType", status, appointment_slot AS "appointmentSlot" FROM bookings
+               WHERE user_id = $1 AND callback_device_id = $2 AND booking_type = 'consultation'`,
+              [req.user.id, device.id],
+            )).rows.some((booking: any) => !caseFileReadOnly(booking));
+            if (assigned) {
+              await client.query("ROLLBACK");
+              return res.status(409).json({ message: "Use Make active to move this phone and its active consultations together." });
+            }
+          const active = (await client.query("SELECT is_active FROM consultation_callback_devices WHERE id = $1", [device.id])).rows[0]?.is_active;
+          if (active) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ message: "Use Make active before moving the active phone registration." });
+          }
+          await client.query("UPDATE consultation_callback_devices SET installation_id = NULL, updated_at = now() WHERE id = $1", [device.id]);
+        }
       }
       if (parsed.data.installationId === null &&
           await hasActiveCallbackAssignments(req.user.id, req.params.id)) {
@@ -4877,6 +4935,9 @@ export async function registerRoutes(
         );
       }
       await client.query("COMMIT");
+      for (const booking of changedBookings) {
+        broadcastCaseFileUpdate(booking, { type: "case_file_updated", bookingId: booking.id, change: "callback_device_changed" });
+      }
       return res.json(device);
     } catch (error: any) {
       if (client) await client.query("ROLLBACK").catch(() => {});
@@ -4896,6 +4957,7 @@ export async function registerRoutes(
     try {
       client = await getPool().connect();
       await client.query("BEGIN");
+      await client.query("SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE", [req.user.id]);
       const { rows } = await client.query(
         `SELECT id FROM consultation_callback_devices
          WHERE id = $1 AND user_id = $2 AND archived_at IS NULL FOR UPDATE`,
@@ -4910,7 +4972,7 @@ export async function registerRoutes(
         return res.status(409).json({ message: "Reassign this device's active consultations before removing it." });
       }
       await client.query(
-        `UPDATE consultation_callback_devices SET archived_at = now(), installation_id = NULL, updated_at = now()
+        `UPDATE consultation_callback_devices SET archived_at = now(), installation_id = NULL, is_active = false, updated_at = now()
          WHERE id = $1 AND user_id = $2`,
         [req.params.id, req.user.id],
       );
@@ -4941,6 +5003,7 @@ export async function registerRoutes(
       }
       client = await getPool().connect();
       await client.query("BEGIN");
+      await client.query("SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE", [req.user.id]);
       const device = (await client.query(
         `SELECT device_name AS "deviceName", staff_name AS "staffName"
          FROM consultation_callback_devices

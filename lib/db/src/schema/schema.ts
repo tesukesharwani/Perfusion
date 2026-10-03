@@ -257,6 +257,7 @@ export const consultationCallbackDevices = pgTable("consultation_callback_device
   deviceName: varchar("device_name", { length: 100 }).notNull(),
   phoneNumber: varchar("phone_number", { length: 25 }).notNull(),
   installationId: varchar("installation_id", { length: 120 }),
+  isActive: boolean("is_active").notNull().default(false),
   legacyUserId: varchar("legacy_user_id"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -264,6 +265,8 @@ export const consultationCallbackDevices = pgTable("consultation_callback_device
 }, (table) => [
   uniqueIndex("consultation_callback_devices_legacy_user_idx").on(table.legacyUserId),
   uniqueIndex("consultation_callback_devices_installation_idx").on(table.userId, table.installationId),
+  uniqueIndex("consultation_callback_devices_active_idx").on(table.userId)
+    .where(sql`is_active AND archived_at IS NULL`),
 ]);
 
 // Bookings table
