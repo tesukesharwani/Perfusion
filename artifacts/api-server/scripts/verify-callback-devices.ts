@@ -79,34 +79,50 @@ async function main() {
        VALUES ($1,$2,'consultation','synthetic','Synthetic callback test','Synthetic outsider patient',40,0,'booked',$3)`,
       [outsiderBookingId, outsiderId, new Date(Date.now() - 3600_000).toISOString()],
     );
+    const snapshotBookings = async () => (await pool.query(
+      "SELECT * FROM bookings WHERE id=ANY($1::varchar[]) ORDER BY id", [bookingIds],
+    )).rows;
+    const originalBookings = await snapshotBookings();
     const selected = await request(`/${c.id}`, "PATCH", { isActive: true });
     assert.equal(selected.status, 200, JSON.stringify(selected.body));
     assert.equal(selected.body.isActive, true);
     const assertAssignments = async (activeId: string) => {
-      const { rows } = await pool.query("SELECT id,callback_device_id FROM bookings WHERE id=ANY($1::varchar[])", [bookingIds]);
-      for (let i = 0; i < bookingIds.length; i++) assert.equal(
-        rows.find(row => row.id === bookingIds[i]).callback_device_id, i < 3 ? activeId : i === 5 ? null : a.id,
+      assert.deepEqual(await snapshotBookings(), originalBookings,
+        "Changing the default must not modify any existing booking, including callback assignment and reminder timestamps");
+      const { rows } = await pool.query(
+        `SELECT b.id, d.installation_id FROM bookings b
+         JOIN consultation_callback_devices d ON d.id = b.callback_device_id AND d.user_id = b.user_id
+         WHERE b.id=ANY($1::varchar[]) ORDER BY b.id`, [bookingIds],
       );
+      assert.equal(rows.length, fixtures.length);
+      assert.ok(rows.every(row => row.installation_id === installation),
+        "Existing consultations must still resolve to Phone A's installation");
       const directory = (await request()).body;
       assert.equal(directory.filter((device: any) => device.isActive).length, 1);
       assert.equal(directory.find((device: any) => device.isActive).id, activeId);
     };
     await assertAssignments(c.id);
-    assert.equal((await request(`/${c.id}`, "DELETE")).status, 409);
+    assert.equal((await request(`/${a.id}`, "DELETE")).status, 409);
     assert.equal((await request(`/${c.id}`, "PATCH", { installationId: null })).status, 409);
     assert.equal((await request(`/${b.id}`, "PATCH", { isActive: true })).status, 400);
     await assertAssignments(c.id); // failed selection rolled back
-    const moved = await request(`/${b.id}`, "PATCH", { isActive: true, installationId: installation });
-    assert.equal(moved.status, 200, JSON.stringify(moved.body));
+    const blockedMove = await request(`/${b.id}`, "PATCH", { isActive: true, installationId: installation });
+    assert.equal(blockedMove.status, 409, JSON.stringify(blockedMove.body));
+    await assertAssignments(c.id);
+    const linked = await request(`/${b.id}`, "PATCH", {
+      isActive: true, installationId: `test-installation-${randomUUID()}`,
+    });
+    assert.equal(linked.status, 200, JSON.stringify(linked.body));
     await assertAssignments(b.id);
     const directory = (await request()).body;
-    assert.equal(directory.find((device: any) => device.id === a.id).installationId, null);
-    assert.equal(directory.find((device: any) => device.id === b.id).installationId, installation);
+    assert.equal(directory.find((device: any) => device.id === a.id).installationId, installation);
+    assert.ok(directory.find((device: any) => device.id === b.id).installationId);
     assert.equal((await request(`/${c.id}`, "PATCH", { installationId: installation })).status, 409);
     await assertAssignments(b.id);
-    assert.equal((await request(`/${a.id}`, "DELETE")).status, 204);
-    assert.equal((await request()).body.some((device: any) => device.id === a.id), false);
-    assert.ok((await pool.query("SELECT archived_at FROM consultation_callback_devices WHERE id=$1", [a.id])).rows[0].archived_at);
+    assert.equal((await request(`/${a.id}`, "DELETE")).status, 409);
+    const disposable = await create("Disposable Phone");
+    assert.equal((await request(`/${disposable.id}`, "DELETE")).status, 204);
+    assert.equal((await request()).body.some((device: any) => device.id === disposable.id), false);
     // The same index still rejects clones after an intentional registration move.
     assert.equal((await request("", "POST", { deviceName: "Clone", phoneNumber: "+910000000004", installationId: installation })).status, 409);
     const simultaneous = await Promise.all([
@@ -116,7 +132,7 @@ async function main() {
     assert.ok(simultaneous.every(response => response.status === 200));
     const activeId = (await request()).body.find((device: any) => device.isActive).id;
     await assertAssignments(activeId);
-    console.log("PASS: multiple directory entries, installation duplicate protection, edits, active selection, atomic installation move, active-deletion/unlink guards, completed/expired preservation, and cross-account denial.");
+    console.log("PASS: future-only default changes preserve every booking field and assigned ringing installation; unsafe registration moves roll back; duplicate protection, edits, archive guards, concurrent default selection, and cross-account denial.");
   } finally {
     await pool.query("DELETE FROM bookings WHERE id=ANY($1::varchar[])", [bookingIds]);
     await pool.query("DELETE FROM consultation_callback_devices WHERE user_id=ANY($1::varchar[])", [users]);

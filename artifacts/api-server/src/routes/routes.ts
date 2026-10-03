@@ -4877,10 +4877,11 @@ export async function registerRoutes(
         await client.query("ROLLBACK");
         return res.status(409).json({ message: "Choose another active callback device before unlinking this one." });
       }
-      // Explicit account-wide selection reassigns bookings before moving a
-      // physical installation, so the old entry cannot strand active cases.
-      const changedBookings = parsed.data.isActive
-        ? await activateCallbackDevice(client, req.user.id, req.params.id) : [];
+      // Change only the future-booking default. Existing cases retain their
+      // assigned directory entry and its phone registration.
+      if (parsed.data.isActive) {
+        await activateCallbackDevice(client, req.user.id, req.params.id);
+      }
       if (typeof parsed.data.installationId === "string") {
         const previous = await client.query(
           `SELECT id FROM consultation_callback_devices
@@ -4895,7 +4896,7 @@ export async function registerRoutes(
             )).rows.some((booking: any) => !caseFileReadOnly(booking));
             if (assigned) {
               await client.query("ROLLBACK");
-              return res.status(409).json({ message: "Use Make active to move this phone and its active consultations together." });
+              return res.status(409).json({ message: "Reassign this device's active consultations individually before moving its phone registration. Changing the default does not move existing consultations." });
             }
           const active = (await client.query("SELECT is_active FROM consultation_callback_devices WHERE id = $1", [device.id])).rows[0]?.is_active;
           if (active) {
@@ -4935,9 +4936,6 @@ export async function registerRoutes(
         );
       }
       await client.query("COMMIT");
-      for (const booking of changedBookings) {
-        broadcastCaseFileUpdate(booking, { type: "case_file_updated", bookingId: booking.id, change: "callback_device_changed" });
-      }
       return res.json(device);
     } catch (error: any) {
       if (client) await client.query("ROLLBACK").catch(() => {});

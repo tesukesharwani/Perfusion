@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Redirect, router, useFocusEffect } from "expo-router";
 import React, { useState } from "react";
 import {
@@ -16,7 +16,6 @@ import { getPushDeviceId } from "@/lib/push-device";
 export default function CallbackDeviceScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const queryClient = useQueryClient();
   const {
     user,
     callbackDevices, callbackDevicesLoading, callbackDevicesError,
@@ -160,15 +159,15 @@ export default function CallbackDeviceScreen() {
   const makeActive = (device: (typeof callbackDevices)[number]) => {
     if (!device.staffName?.trim()) {
       edit(device);
-      setError("Add your name before making this device active.");
+      setError("Add your name before making this device the default.");
       return;
     }
     AppAlert.alert(
-      "Change active callback device?",
-      `Use ${device.deviceName} for all active and scheduled consultations on this account, and as the default for new bookings? Completed consultations will not change.${!device.installationId ? "\n\nThis entry will be linked to this phone, replacing this phone's previous registration. For another physical phone, sign in there and link this entry instead." : ""}`,
+      "Change default callback device?",
+      `Use ${device.deviceName} as the default for future consultations? Existing consultations will keep their assigned device. You can select another registered device when booking.${!device.installationId ? "\n\nThis entry will be linked to this phone. It cannot replace a registration used by an active consultation. For another physical phone, sign in there and link this entry instead." : ""}`,
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Make active", onPress: () => {
+        { text: "Make default", onPress: () => {
           setSaving(true);
           setError(null);
           void (async () => {
@@ -176,8 +175,6 @@ export default function CallbackDeviceScreen() {
               isActive: true,
               ...(!device.installationId ? { installationId: await getPushDeviceId() } : {}),
             });
-            void queryClient.invalidateQueries({ predicate: query =>
-              /consultation|case-file/i.test(String(query.queryKey[0])) });
           })().catch(cause => setError(cause instanceof Error ? cause.message : "Could not change the active device."))
             .finally(() => setSaving(false));
         } },
@@ -216,8 +213,8 @@ export default function CallbackDeviceScreen() {
       {!onboarding && (
         <Text style={[styles.description, { color: colors.mutedForeground }]}>
           {callbackDevices.some(device => device.isActive)
-            ? "Active is the account-wide callback choice. This phone identifies the app installation; it is not necessarily the active device."
-            : "Choose an active device for all consultations. Until then, consultations keep their existing device assignments."}
+            ? "Active is the default for future consultations only. Existing consultations keep their assigned device. You can choose another device when booking."
+            : "Choose an active device as the default for future consultations. Existing consultations keep their assigned device."}
         </Text>
       )}
       {currentInstallation.isLoading ? (
@@ -255,7 +252,7 @@ export default function CallbackDeviceScreen() {
               {!!device.staffName && <Text style={[styles.deviceMeta, { color: colors.mutedForeground }]}>{device.staffName}</Text>}
               <Text style={[styles.deviceName, { color: colors.foreground }]}>{device.deviceName}</Text>
               <Text style={[styles.deviceMeta, { color: colors.mutedForeground }]}>{device.phoneNumber}</Text>
-              {device.isActive && <Text style={[styles.deviceMeta, { color: colors.success }]}>Active for callbacks</Text>}
+              {device.isActive && <Text style={[styles.deviceMeta, { color: colors.success }]}>Default for future bookings</Text>}
               {(!onboarding || !!device.installationId) && (
                 <Text style={[styles.deviceMeta, { color: linked ? colors.success : colors.mutedForeground }]}>
                   {linked ? "This phone" : device.installationId ? "On another phone" : "Not linked to a phone"}
@@ -325,7 +322,7 @@ export default function CallbackDeviceScreen() {
                 onPress={() => makeActive(device)}
               >
                 <Text style={[styles.useDeviceText, { color: device.isActive ? colors.success : colors.primary }]}>
-                  {device.isActive ? "Active" : device.installationId ? "Make active" : "Link & make active"}
+                  {device.isActive ? "Default" : device.installationId ? "Make default" : "Link & make default"}
                 </Text>
               </Pressable>}
               </View>

@@ -168,7 +168,7 @@ export const UpdateConsultationDeviceBody = zod.object({
   "deviceName": zod.string().min(1).max(updateConsultationDeviceBodyDeviceNameMax).optional(),
   "phoneNumber": zod.string().min(updateConsultationDeviceBodyPhoneNumberMin).max(updateConsultationDeviceBodyPhoneNumberMax).optional(),
   "installationId": zod.string().max(updateConsultationDeviceBodyInstallationIdMax).nullish(),
-  "isActive": zod.literal(true).optional().describe('Select this device for all non-expired active\/scheduled consultations and as the default for new bookings. Requires a linked installation.')
+  "isActive": zod.literal(true).optional().describe('Select this device as the default for future bookings only. Existing consultation assignments stay unchanged. Requires a linked installation.')
 })
 
 export const updateConsultationDeviceResponseStaffNameMax = 100;

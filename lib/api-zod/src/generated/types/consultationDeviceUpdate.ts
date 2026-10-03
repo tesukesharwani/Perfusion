@@ -27,6 +27,6 @@ export interface ConsultationDeviceUpdate {
      * @nullable
      */
   installationId?: string | null;
-  /** Select this device for all non-expired active/scheduled consultations and as the default for new bookings. Requires a linked installation. */
+  /** Select this device as the default for future bookings only. Existing consultation assignments stay unchanged. Requires a linked installation. */
   isActive?: true;
 }

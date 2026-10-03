@@ -11,7 +11,7 @@
 - [Stream participant provisioning](stream-participant-provisioning.md) — provision both identities before call creation; first-call success must not depend on prior client connections.
 - [Audio effect prompt limit](audio-effect-prompt-limit.md) — sound-effect requests must keep text under 450 characters or the provider rejects them.
 - [Consultation lifecycle authority](consultation-lifecycle-authority.md) — server owns IST timing and pause state; define booked-slot conflict policy before adding exclusion.
-- [Consultation callback devices](mobile-callback-device.md) — an account device directory is distinct from each consultation's assigned device and ward/cellular contacts.
+- [Consultation callback devices](mobile-callback-device.md) — defaults affect future bookings only; existing assignments, Provider call routing and reminder logic stay unchanged.
 - [Appointment reminder recipients](appointment-reminder-recipients.md) — Provider pre-consultation calls use the linked account's registered phone; preserve Seeker selection and dispatch.
 - [Mobile SSE streaming](mobile-sse-streaming.md) — Expo React Native XHR delivers incremental response text, enabling authenticated SSE without another package.
 - [Android EAS Gradle logs](android-eas-gradle-logs.md) — EAS build log files may be Brotli-encoded despite a .txt extension; decode before diagnosing native failures.
