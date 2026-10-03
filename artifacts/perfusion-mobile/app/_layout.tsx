@@ -28,6 +28,7 @@ import { BrandedLoading } from "@/components/BrandedLoading";
 import { IncomingCallOverlay } from "@/components/IncomingCallOverlay";
 import { InAppCallContainer } from "@/components/InAppCallContainer";
 import { AppAlertHost } from "@/components/AppAlert";
+import { navigationStartupState } from "@/lib/navigation-startup";
 import { PersistentCallScreen } from "@/app/call/[bookingId]";
 import { AppThemeProvider, useAppTheme } from "@/contexts/AppThemeContext";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
@@ -146,6 +147,7 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
   const colors = useColors();
   const pathname = usePathname();
   const splashDismissed = useRef(false);
+  const navigationReadyUserId = useRef<string | null>(null);
   const handledCallNotificationResponses = useRef(new Set<string>());
   const [pendingNotificationResponse, setPendingNotificationResponse] =
     useState<Notifications.NotificationResponse | null>(null);
@@ -368,7 +370,14 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
       setNotificationTarget(null);
     }
   }, [notificationTarget, user?.id, pathname, redirectHref]);
-  const showingWelcome = loading || waitingForCallbackDevice;
+  const startup = navigationStartupState(
+    user?.id ?? null,
+    navigationReadyUserId.current,
+    loading,
+    waitingForCallbackDevice,
+  );
+  navigationReadyUserId.current = startup.readyUserId;
+  const showingWelcome = startup.showWelcome;
   const canDismissSplash = fontsReady && (showingWelcome || redirectHref === null);
 
   useEffect(() => {

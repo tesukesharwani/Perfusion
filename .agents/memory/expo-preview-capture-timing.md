@@ -20,3 +20,15 @@ blank capture, and distinguish expected unauthorized API responses from client
 render errors. Keep cold-start and signed-in/device verification explicitly
 separate. For Android picker bugs, verify on a signed-in Android build with real
 documents; do not infer native lifecycle behavior from a web preview.
+
+Programmatic browser file selection can cancel before files are delivered, and
+cancelled picker inputs may remain in the DOM. Such an automation failure is not
+proof of an Android upload or private-storage failure.
+
+**Why:** Browser chooser activation/cancellation and Android activity-return
+behavior are separate mechanisms; retries of headless chooser automation did not
+provide a reliable end-to-end native booking check.
+
+**How to apply:** Check actual chooser completion before asserting upload results,
+and report separately what was verified through real backend uploads, lifecycle
+unit tests, browser interactions, and physical Android checks.
