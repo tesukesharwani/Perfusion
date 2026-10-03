@@ -28,6 +28,7 @@ import { AppAlert } from "@/components/AppAlert";
 import { useAuth } from "@/contexts/AuthContext";
 import { useScreenActive } from "@/hooks/useScreenActive";
 import { draftAfterSend } from "@/lib/chat-draft";
+import { ringConsultation } from "@/lib/consultation-call";
 import { apiFetch } from "@/hooks/useApi";
 import { useColors } from "@/hooks/useColors";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
@@ -142,10 +143,12 @@ export default function CaseFileScreen() {
     setStartingCall(callType);
     setCallError(null);
     try {
-      const result = await requestJson<{ session: { sessionGeneration: string } }>(`/api/call/ring/${bookingId}`, {
-        method: "POST",
-        body: JSON.stringify({ callType }),
-      });
+      const result = await ringConsultation({
+        bookingId, callerId: user?.id,
+        appointmentSlot: aggregate.data?.booking.appointmentSlot,
+        status: aggregate.data?.booking.status,
+        eligible: callType === "voice" ? aggregate.data?.capabilities.callsEnabled : aggregate.data?.capabilities.videoEnabled,
+      }, callType);
       router.push(`/call/${bookingId}?mode=${callType}&generation=${result.session.sessionGeneration}`);
     } catch (error) {
       const reason = error instanceof Error ? error.message : "Could not start the call.";

@@ -13,7 +13,7 @@ import {
   statusPresentation,
 } from "@/lib/mobile-models";
 import { useColors } from "@/hooks/useColors";
-import { apiFetch } from "@/hooks/useApi";
+import { ringConsultation } from "@/lib/consultation-call";
 import { designTokens } from "@/constants/designTokens";
 import { cardShadow } from "@/constants/nativeShadows";
 import { AppAlert } from "@/components/AppAlert";
@@ -124,17 +124,11 @@ export function BookingCard({ booking, dashboard = false, onStatusToggle, status
       if (Platform.OS !== "web") {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       }
-      const res = await apiFetch(`/api/call/ring/${booking.id}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ callType }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || data.reason || "Cannot start call");
-      }
-      const result: { session?: { sessionGeneration?: string } } = await res.json();
-      router.push(`/call/${booking.id}?mode=${callType}&generation=${result.session?.sessionGeneration || ""}`);
+      const result = await ringConsultation({
+        bookingId: booking.id, callerId: user?.id, appointmentSlot: booking.appointmentSlot,
+        status: booking.status, eligible: callsAvailable,
+      }, callType);
+      router.push(`/call/${booking.id}?mode=${callType}&generation=${result.session.sessionGeneration}`);
     } catch (error) {
       if (Platform.OS !== "web") {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);

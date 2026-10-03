@@ -40,6 +40,8 @@ import { AppAlert } from "@/components/AppAlert";
 import { BRAND_GRADIENT, END_CALL_GRADIENT, designTokens } from "@/constants/designTokens";
 import { elevatedShadow } from "@/constants/nativeShadows";
 import { useCallAudioRouting } from "@/hooks/useCallAudioRouting";
+import { logCallDiagnostic } from "@/lib/consultation-call";
+import { safeApiErrorMessage } from "@/lib/safe-api-error";
 
 interface StreamCredentials {
   apiKey: string;
@@ -198,8 +200,14 @@ export function StreamCallMedia({
         user: { id: credentials.userId, name: credentials.userName },
         token: credentials.token,
       });
+      logCallDiagnostic("stream_client_created", {
+        bookingId, callId: credentials.callId, streamUserId: credentials.userId,
+      });
       activeCall = activeClient.call(credentials.callType, credentials.callId);
       await activeCall.join({ create: false });
+      logCallDiagnostic("stream_join_succeeded", {
+        bookingId, callId: credentials.callId, callingState: activeCall.state.callingState,
+      });
       if (!isLive()) return;
       mediaSetupPromise = (async () => {
         if (voiceCall) {
@@ -234,18 +242,26 @@ export function StreamCallMedia({
         setCall(activeCall);
       })
       .catch(async (error: unknown) => {
+        logCallDiagnostic("stream_join_failed", {
+          bookingId, callId: credentials.callId, streamUserId: credentials.userId,
+          code: (error as { code?: unknown } | null)?.code,
+          errorName: error instanceof Error ? error.name : "Unknown",
+          message: safeApiErrorMessage(error instanceof Error ? error.message : null, "Stream connection failed"),
+        });
         if (timeout) clearTimeout(timeout);
         if (!disposed) setCleanupPending(true);
         let retirementSucceeded = true;
-        let message = error instanceof Error
-          ? error.message
-          : "Could not join the secure Stream call. Check your connection and try again.";
+        // Keep actionable messages owned by this app, not raw SDK responses.
+        const appMessage = error instanceof Error && [
+          "The call is taking too long to connect. Check your connection and try again.",
+          "Please update the app to use reliable audio routing for native incoming calls.",
+        ].includes(error.message) ? error.message : null;
+        let message = appMessage || "Could not join the secure Stream call. Check your connection and try again.";
         try {
           await retireAttempt();
         } catch (cleanupError) {
           retirementSucceeded = false;
-          const detail = cleanupError instanceof Error ? ` ${cleanupError.message}` : "";
-          message = `The call could not be safely reset. Please restart the app before trying again.${detail}`;
+          message = "The call could not be safely reset. Please restart the app before trying again.";
         }
         if (!disposed) {
           setConnectionError(message);

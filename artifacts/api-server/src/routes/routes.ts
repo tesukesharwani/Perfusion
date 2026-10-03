@@ -36,6 +36,7 @@ import { logger } from "../lib/logger";
 import { createHash, randomUUID } from "crypto";
 import { inspectCaseFileVideo, isCaseFileVideo } from "../services/case-file-video";
 import { StreamClient } from "@stream-io/node-sdk";
+import { provisionStreamCall, StreamCallProvisioningError } from "../services/stream-call-provisioning";
 import {
   callbackDeviceAssignment,
   hasActiveCallbackAssignments,
@@ -7409,6 +7410,17 @@ export async function registerRoutes(
       let recipientInstallationId: string | null = null;
 
       const lifecycle = resolveConsultationLifecycle(booking);
+      if (process.env.NODE_ENV !== "production") {
+        req.log.info({
+          stage: "eligibility", bookingId, callerId,
+          recipientUserId: isSeeker ? provider?.userId : booking.userId,
+          callerRole, callType, serverTime: new Date().toISOString(), timezone: "Asia/Kolkata",
+          storedStatus: booking.status, lifecycleStatus: lifecycle.status,
+          callEligible: lifecycle.scheduleAvailable && lifecycle.status === "ongoing",
+          windowStart: lifecycle.startsAt, windowEnd: lifecycle.expiresAt,
+          extendedUntil: booking.callWindowExtendedUntil,
+        }, "Consultation call eligibility");
+      }
       if (!lifecycle.scheduleAvailable || lifecycle.status !== "ongoing") {
         const error = !lifecycle.scheduleAvailable
           ? "The consultation schedule does not contain a usable start time"
@@ -7421,6 +7433,7 @@ export async function registerRoutes(
                 : "The consultation has not started";
         return res.status(403).json({
           error,
+          code: !lifecycle.scheduleAvailable ? "CALL_SCHEDULE_INVALID" : `CALL_${lifecycle.status.toUpperCase()}`,
           status: lifecycle.status,
           windowStart: lifecycle.startsAt,
           windowEnd: lifecycle.expiresAt,
@@ -7466,7 +7479,9 @@ export async function registerRoutes(
 
       // Find recipient userId
       const recipientUserId = isSeeker ? provider?.userId : booking.userId;
-      if (!recipientUserId) return res.status(400).json({ error: "Cannot find recipient" });
+      if (!recipientUserId || recipientUserId === callerId) {
+        return res.status(400).json({ error: "This consultation needs two different call participants", code: "CALL_PARTICIPANTS_INVALID" });
+      }
       if (callerRole === "provider") {
         const { rows } = await getPool().query(
           `SELECT installation_id AS "installationId"
@@ -7503,16 +7518,35 @@ export async function registerRoutes(
         }
         try {
           const streamClient = new StreamClient(streamApiKey, streamApiSecret);
-          await streamClient.video.call("default", sessionGeneration).getOrCreate({
-            data: {
-              created_by_id: callerId,
-              members: [{ user_id: callerId }, { user_id: recipientUserId }],
-            },
+          await provisionStreamCall(streamClient, sessionGeneration, callerId, recipientUserId, (stage) => {
+            if (process.env.NODE_ENV !== "production") {
+              req.log.info({
+                stage, bookingId, sessionGeneration, callerId, recipientUserId, callerRole, callType,
+                serverTime: new Date().toISOString(),
+                timezone: "Asia/Kolkata",
+                storedStatus: booking.status,
+                lifecycleStatus: lifecycle.status,
+                callEligible: true,
+                windowStart: lifecycle.startsAt,
+                windowEnd: lifecycle.expiresAt,
+                extendedUntil: booking.callWindowExtendedUntil,
+              }, "Consultation call provisioning");
+            }
           });
           videoRoomUrl = `stream://default/${sessionGeneration}`;
         } catch (error) {
-          req.log.error({ err: error, bookingId, sessionGeneration }, "Failed to create Stream Video call");
-          return res.status(502).json({ error: "Could not create Stream Video call" });
+          const stage = error instanceof StreamCallProvisioningError ? error.stage : "call";
+          req.log.error({
+            err: error instanceof StreamCallProvisioningError ? error.cause : error,
+            stage, bookingId, sessionGeneration, callerId, recipientUserId, callerRole, callType,
+            lifecycleStatus: lifecycle.status, windowStart: lifecycle.startsAt, windowEnd: lifecycle.expiresAt,
+          }, "Failed to provision Stream Video call");
+          return res.status(502).json({
+            error: stage === "participants"
+              ? "The call service could not prepare the participants. Please try again."
+              : "The call service could not start this call. Please try again.",
+            code: stage === "participants" ? "STREAM_PARTICIPANTS_UNAVAILABLE" : "STREAM_CREATE_FAILED",
+          });
         }
       } else {
         // Stream booking links are not media rooms. Only the explicit rollback
@@ -7943,12 +7977,7 @@ export async function registerRoutes(
       const userName = `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.email || "Participant";
       try {
         const streamClient = new StreamClient(apiKey, apiSecret);
-        await streamClient.video.call("default", callId).getOrCreate({
-          data: {
-            created_by_id: session.callerId,
-            members: [{ user_id: session.callerId }, { user_id: session.recipientUserId }],
-          },
-        });
+        await provisionStreamCall(streamClient, callId, session.callerId, session.recipientUserId);
         // A call-scoped token cannot join another booking's room even if its ID is learned.
         // Cover the two-hour accepted-session lifetime plus a small reconnect margin.
         const token = streamClient.generateCallToken({
@@ -7967,8 +7996,16 @@ export async function registerRoutes(
           mediaProvider: "stream",
         });
       } catch (error) {
-        req.log.error({ err: error, bookingId, sessionGeneration: session.sessionGeneration }, "Failed to generate Stream Video credentials");
-        return res.status(502).json({ error: "Failed to generate Stream Video credentials" });
+        const stage = error instanceof StreamCallProvisioningError ? error.stage : "credentials";
+        req.log.error({
+          err: error instanceof StreamCallProvisioningError ? error.cause : error,
+          stage, bookingId, sessionGeneration: session.sessionGeneration,
+          callerId: session.callerId, recipientUserId: session.recipientUserId,
+        }, "Failed to prepare Stream Video credentials");
+        return res.status(502).json({
+          error: "The call service could not prepare your connection. Please try again.",
+          code: stage === "participants" ? "STREAM_PARTICIPANTS_UNAVAILABLE" : "STREAM_CONNECTION_SETUP_FAILED",
+        });
       }
     } catch (error) {
       req.log.error({ err: error }, "Stream Video credentials request failed");
