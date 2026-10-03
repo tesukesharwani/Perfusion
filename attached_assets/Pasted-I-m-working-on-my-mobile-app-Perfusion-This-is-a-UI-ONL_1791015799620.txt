@@ -1,0 +1,44 @@
+I'm working on my mobile app "Perfusion". This is a UI-ONLY change to the Case File (patient case) screen. Please read this whole prompt carefully before touching any code.
+
+## IMPORTANT – scope and guardrails
+- The Case File screen exists in BOTH the Seeker and the Provider flows, and some features exist only in the Seeker flow and not in the Provider flow. Do NOT remove, merge or "fix" any of those differences. Do NOT touch any logic, API calls, state management, navigation, permissions, role checks, data models, or any other feature.
+- Change ONLY the visual layout of exactly TWO things, and apply the same change in BOTH the Provider and the Seeker versions of this screen:
+  1. The "Assigned user · device" card
+  2. The "Latest vitals" cards
+- Everything else on the screen (header, allergy/condition pills, presenting complaint row, Full chart link, + button, chat area, empty state, message bar, attach button, send button, keyboard behaviour) must stay exactly as it is today and must work exactly as it did before.
+- Keep all existing fonts, font sizes, font weights, colors, spacing, border radius, icons and theme tokens. Do not introduce new fonts, new sizes or new colors. Reuse the existing styles/tokens wherever possible.
+
+## The attached images
+- Images 1 and 2: my CURRENT screen (this is the source of truth for fonts, sizes, colors and spacing).
+- Image 3: the style of the new compact vitals chips.
+- Image 4: a design PROTOTYPE of the result. It is only a visual REFERENCE, not code to copy. Do not copy-paste its HTML/CSS or recreate the screen from it. Take the idea and implement it inside my existing components using my existing styling system. Where the prototype and my current app differ in fonts or sizes, my current app wins.
+
+## Why
+When the user taps the message box and the keyboard opens, the screen becomes too cramped because the Assigned user card and the big vitals cards take a lot of vertical space. I want to save space so more of the chat stays visible. Keyboard behaviour itself must not change: the message bar simply moves up above the keyboard as it does now.
+
+## Change 1 – Assigned user · device card → collapsible
+- Default state is COLLAPSED. Collapsed it shows a single compact row inside the same bordered card style: the existing users icon on the left, the existing small uppercase label "ASSIGNED USER · DEVICE", the assigned user's name below it (e.g. "Karan"), and a chevron on the right.
+- Tapping the row expands/collapses it (chevron rotates ~90°). When expanded it shows exactly what it shows today: phone number, "Last confirmed …" text, and the existing "Change assigned user/device" button.
+- The expand/collapse state is local UI state only. The "Change assigned user/device" button must keep its current handler and behaviour. Keep all existing conditions for when this card is shown or hidden (including any differences between Seeker and Provider).
+
+## Change 2 – Latest vitals → one row of small chips
+- Replace the 5 tall vital cards (BP, HR, I/O, RR, GCS) with ONE single row of small rounded pill chips, as in image 3.
+- Chip text format: "BP 128/—", "HR 96", "I/O 350", "RR 18", "GCS 14". Use the same data source, the same values, and the same formatting/units logic the cards use today. When a value is missing show "—" (e.g. "HR —"). Drop the secondary lines (units line, "UO 40 mL/hr", timestamp) from the chip itself.
+- Keep the existing color for each vital (BP red/coral, HR plum, I/O green, RR blue, GCS amber): a light tinted background with a darker text color of the same hue, taken from the colors the current cards already use.
+- The 5 chips must all be visible at once WITHOUT horizontal scrolling on a normal phone width (~360dp): equal flexible widths (flex 1), small gap (~5dp), font about 11.5sp semibold, no wrapping (single line), small vertical padding (~6dp), fully rounded. If the text is too long for a chip, reduce the font slightly or shrink gracefully, but never wrap. Only if the app can show more than 5 vitals, fall back to a horizontally scrollable row.
+- Keep the "● LATEST VITALS" label, the orange "Full chart" link and the round gradient "+" button exactly as they are now (same position, same behaviour). The "+" button sits at the right of the label row and must not overlap the chips (the chips row goes below the label row).
+- If tapping a vital card currently does something (opens details, edit, etc.), the matching chip must do the same thing.
+- The "Latest vitals" label row + chips together should be noticeably shorter than the current section.
+
+## Don't
+- Don't change the status/header, pills row, presenting complaint row, chat list, empty state, message bar, or keyboard handling.
+- Don't rename components or props, don't refactor unrelated code, don't change data fetching.
+- Don't add new dependencies.
+
+## Done when
+- Seeker and Provider Case File screens both show the collapsed Assigned user row and the single-row vitals chips.
+- Fonts, sizes, colors and spacing of everything else are identical to before.
+- With the keyboard open, more of the chat area is visible than before, and the message bar sits right above the keyboard like it does today.
+- All existing functionality (messaging, attachments, Full chart, +, change assigned user/device, role-specific features) works exactly as before.
+
+When finished, give me a short list of the files you changed and confirm that you did not modify any logic.

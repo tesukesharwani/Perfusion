@@ -14,3 +14,14 @@ inactive control or act on a closing dialog, producing false application failure
 **How to apply:** Wait for enabled-state semantics before pressing, then wait for
 the confirmation to close and its effect to complete before opening another
 dialog. Keep native-device verification separate from browser interaction checks.
+
+Do not assume native accessibility props or every Pressable translate into the
+DOM attributes and roles expected by a browser test.
+
+**Why:** Expo browser checks encountered an omitted expansion attribute and a
+working, existing Pressable without the assumed DOM button role. Those were
+automation assumptions, not broken native handlers.
+
+**How to apply:** Target explicit test IDs or inspect the actual rendered control,
+then verify visible expansion and resulting requests. Do not change production
+behavior solely to satisfy a browser locator or attribute assumption.

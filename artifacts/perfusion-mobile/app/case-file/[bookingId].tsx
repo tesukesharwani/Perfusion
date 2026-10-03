@@ -427,13 +427,13 @@ export default function CaseFileScreen() {
             )}
           </View>
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vitalStrip} testID="case-file-vitals-strip">
+        <View style={styles.vitalStrip} testID="case-file-vitals-strip">
           <VitalCell label="BP" value={latest?.systolicBp ? `${latest.systolicBp}/${latest.diastolicBp || "—"}` : "—"} detail="mmHg" accent={palette.primary} tint={palette.coralTint} />
           <VitalCell label="HR" value={latest?.heartRate != null ? `${latest.heartRate}` : "—"} detail="bpm" accent={palette.quiet} tint={palette.plumTint} />
           <VitalCell label="I/O" value={latest?.intake != null || latest?.output != null ? `${(latest?.intake || 0) - (latest?.output || 0)} mL` : "—"} detail={`UO ${latest?.hourlyUrineOutput ?? "—"} mL/hr`} accent={palette.success} tint={palette.greenTint} />
           <VitalCell label="RR" value={latest?.respiratoryRate != null ? `${latest.respiratoryRate}` : "—"} detail="/min" accent={palette.blue} tint={palette.blueTint} />
           <VitalCell label="GCS" value={latest?.gcs != null ? `${latest.gcs}/15` : "—"} detail={latest?.observedAt ? new Date(latest.observedAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "Not recorded"} accent={palette.warning} tint={palette.goldTint} />
-        </ScrollView>
+        </View>
       </View>
 
       {sortedMessages.length === 0 ? (
@@ -597,6 +597,7 @@ function CallbackDeviceRow({
   onSelect: (deviceId: string) => void;
 }) {
   const palette = useColors();
+  const [expanded, setExpanded] = useState(false);
   const opacity = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     if (!assignment?.due || !canManage) {
@@ -619,16 +620,25 @@ function CallbackDeviceRow({
 
   return (
     <View style={{ borderWidth: 1, borderColor: palette.border, backgroundColor: palette.background, borderRadius: 14, padding: 13, gap: 9 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
+      <Pressable
+        onPress={() => setExpanded((open) => !open)}
+        accessibilityRole="button"
+        accessibilityLabel="Assigned user and device"
+        accessibilityState={{ expanded }}
+        testID="case-file-assignment-toggle"
+        style={{ flexDirection: "row", alignItems: "center", gap: 9 }}
+      >
         <Feather name="users" size={17} color={palette.primary} />
         <View style={{ flex: 1 }}>
           <Text style={{ color: palette.mutedForeground, fontSize: 10, letterSpacing: 0.5, fontFamily: "Inter_700Bold" }}>ASSIGNED USER · DEVICE</Text>
           <Text numberOfLines={1} style={{ color: palette.foreground, fontSize: 13, fontFamily: "Inter_600SemiBold", marginTop: 3 }}>
             {assignedStaffName || "No user assigned"}
           </Text>
-          {!!currentDeviceName && <Text numberOfLines={1} style={{ color: palette.mutedForeground, fontSize: 11, marginTop: 2 }}>{currentDeviceName}</Text>}
+          {expanded && !!currentDeviceName && <Text numberOfLines={1} style={{ color: palette.mutedForeground, fontSize: 11, marginTop: 2 }}>{currentDeviceName}</Text>}
         </View>
-      </View>
+        <Feather name="chevron-right" size={17} color={palette.mutedForeground} style={{ transform: [{ rotate: expanded ? "90deg" : "0deg" }] }} />
+      </Pressable>
+      {expanded && <View testID="case-file-assignment-details" style={{ gap: 9 }}>
       {canManage && loading && (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <ActivityIndicator size="small" color={palette.primary} />
@@ -647,6 +657,7 @@ function CallbackDeviceRow({
         <>
           <Pressable
             onPress={onTogglePicker}
+            testID="case-file-change-assignment"
             disabled={saving || loading}
             style={{ minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: 10, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card }}
             accessibilityRole="button"
@@ -688,6 +699,7 @@ function CallbackDeviceRow({
           )}
         </>
       )}
+      </View>}
     </View>
   );
 }
@@ -706,11 +718,11 @@ function VitalCell({
   tint: string;
 }) {
   const palette = useColors();
+  // Compact presentation only; the callers retain their existing values and units.
+  const chipValue = label === "I/O" ? value.replace(/ mL$/, "") : label === "GCS" ? value.replace(/\/15$/, "") : value;
   return (
-    <View style={[styles.vitalCell, { backgroundColor: tint, borderColor: palette.border }]}>
-      <Text style={[styles.vitalLabel, { color: accent }]}>{label}</Text>
-      <Text style={[styles.vitalValue, { color: palette.foreground }]}>{value}</Text>
-      <Text style={[styles.vitalDetail, { color: palette.mutedForeground }]}>{detail}</Text>
+    <View accessibilityLabel={`${label} ${value}, ${detail}`} testID={`case-file-vital-${label}`} style={[styles.chip, styles.vitalCell, { backgroundColor: tint, borderColor: palette.border }]}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.chipText, { color: accent, flexShrink: 1 }]}>{label} {chipValue}</Text>
     </View>
   );
 }
@@ -1446,9 +1458,9 @@ const styles = StyleSheet.create({
   chartButton: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 },
   freshness: { width: 7, height: 7, borderRadius: 4 },
   chartLink: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
-  vitalStrip: { flexDirection: "row", alignItems: "stretch", gap: 7, paddingRight: 12, paddingBottom: 2 },
+  vitalStrip: { flexDirection: "row", alignItems: "stretch", gap: 5, paddingRight: 12, paddingBottom: 2 },
   vitalGrid: { flexDirection: "row", marginTop: 7 },
-  vitalCell: { width: 72, minHeight: 58, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 12, borderWidth: 1, justifyContent: "center" },
+  vitalCell: { flex: 1, minWidth: 0, paddingHorizontal: 2, borderRadius: designTokens.radius.pill, justifyContent: "center" },
   vitalLabel: { fontSize: 9, fontFamily: "Inter_700Bold", letterSpacing: 0.4 },
   vitalValue: { fontSize: 13, marginTop: 2, fontFamily: "Sora_600SemiBold" },
   vitalDetail: { fontSize: 8, lineHeight: 11, marginTop: 2, fontFamily: "Inter_400Regular" },

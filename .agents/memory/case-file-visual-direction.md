@@ -14,3 +14,16 @@ For Case File chat, show images and videos directly without an outer colored mes
 **Why:** People reviewing clinical conversations need to recognize the media without opening every file, while raw upload names add noise and can expose unnecessary information.
 
 **How to apply:** Retain original filenames in private storage/downloads, but display neutral media type labels where needed. Keep visual treatments in Perfusion's existing design system.
+
+Case File visual references are references only, not replacement implementation.
+Existing app typography, colors and theme tokens take precedence over prototype
+HTML. Preserve Seeker/Provider differences and existing card visibility rules.
+
+**Why:** The user explicitly limited the compact Case File request to assigned
+device presentation and vital chips, prohibited copying prototype HTML, and
+emphasized preserving role-specific features and keyboard behavior.
+
+**How to apply:** Make bounded changes inside the existing components. Only
+requested local presentation state, such as expansion, is appropriate for a
+UI-only request; leave API calls, data calculations, permissions, navigation,
+messaging and keyboard handling unchanged.
