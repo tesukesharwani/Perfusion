@@ -20,3 +20,15 @@ Unanswered-call alerts belong to the recipient, never to the caller of that outg
 **Why:** The missed-call feature was requested specifically for the person who did not answer, while preserving existing explicit call actions. Notification visibility and call acceptance are different states.
 
 **How to apply:** Retain the selected seeker installation's scope for missed-call history and delivery. Do not infer missed calls from terminal events broadcast to both participants, and do not alter ringing durations without a separate product decision.
+
+Missed-call history belongs inside the existing Dashboard bell for seekers and
+providers, not in Profile or a separate floating notice.
+
+**Why:** On 2026-10-03 the user explicitly requested one notification entry point
+and removal of the broken Profile Missed Calls section, while retaining existing
+callback confirmations and consultation notifications.
+
+**How to apply:** Reuse the server's recipient/installation-scoped missed-call
+inbox, show actual callers and times, and derive unread badges from real records.
+Keep loading/error states independent so an inbox failure does not hide existing
+confirmation or consultation information.

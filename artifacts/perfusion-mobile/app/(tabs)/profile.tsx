@@ -28,8 +28,6 @@ import { useAppTheme } from "@/contexts/AppThemeContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { BrandMark } from "@/components/BrandMark";
 import { ScreenHeading } from "@/components/ScreenHeading";
-import { MissedCallsNotice } from "@/components/MissedCallsNotice";
-import { getPushDeviceId } from "@/lib/push-device";
 import { apiFetch, getBaseUrl, getStoredCookie } from "@/hooks/useApi";
 import { useColors } from "@/hooks/useColors";
 import { designTokens } from "@/constants/designTokens";
@@ -140,12 +138,6 @@ export default function ProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user, logout, callbackDevices } = useAuth();
-  const currentInstallation = useQuery({
-    queryKey: ["mobile-push-device-id"],
-    queryFn: getPushDeviceId,
-    enabled: !!user,
-    staleTime: Infinity,
-  });
   const queryClient = useQueryClient();
   const [loggingOut, setLoggingOut] = useState(false);
   const providerConsultants = useQuery<ProviderConsultant[]>({
@@ -446,10 +438,6 @@ export default function ProfileScreen() {
             </Text>
           )}
         </View>
-      )}
-
-      {!!user && !!currentInstallation.data && (
-        <MissedCallsNotice key={user.id} userId={user.id} installationId={currentInstallation.data} />
       )}
 
       {user?.role === "care_seeker" && (

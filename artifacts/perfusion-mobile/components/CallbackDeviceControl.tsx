@@ -13,8 +13,9 @@ import { useColors } from "@/hooks/useColors";
 import { useScreenActive } from "@/hooks/useScreenActive";
 import { getPushDeviceId } from "@/lib/push-device";
 import { designTokens } from "@/constants/designTokens";
+import { MissedCallsNotice, type MissedCallInbox } from "@/components/MissedCallsNotice";
 
-export function CallbackDeviceControl({ iconStyle }: { iconStyle: StyleProp<ViewStyle> }) {
+export function CallbackDeviceControl({ iconStyle, missedCalls }: { iconStyle: StyleProp<ViewStyle>; missedCalls?: MissedCallInbox }) {
   const colors = useColors();
   const { user } = useAuth();
   const active = useScreenActive();
@@ -67,13 +68,14 @@ export function CallbackDeviceControl({ iconStyle }: { iconStyle: StyleProp<View
     <>
       <Pressable
         style={({ pressed }) => [iconStyle, { opacity: pressed ? 0.8 : 1 }]}
-        onPress={() => { selection.reset(); setOpen(true); void devices.refetch(); }}
+        onPress={() => { selection.reset(); setOpen(true); void devices.refetch(); if (missedCalls?.installation.data) void missedCalls.query.refetch(); }}
         accessibilityRole="button"
         accessibilityLabel="Callback device"
         accessibilityState={{ expanded: open }}
         testID="callback-device-bell"
       >
         <Feather name="bell" size={19} color="#FFFFFF" />
+        {!!missedCalls?.query.data?.unreadCount && <View testID="provider-missed-call-count" style={styles.badge}><Text style={styles.badgeText}>{missedCalls.query.data.unreadCount > 9 ? "9+" : missedCalls.query.data.unreadCount}</Text></View>}
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <View style={styles.backdrop}>
@@ -85,6 +87,7 @@ export function CallbackDeviceControl({ iconStyle }: { iconStyle: StyleProp<View
                 <Feather name="x" size={20} color={colors.foreground} />
               </Pressable>
             </View>
+            <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 10 }}>
             <Text style={[styles.secondary, { color: colors.mutedForeground }]}>Incoming calls ring on the selected device.</Text>
             {devices.isLoading ? <ActivityIndicator color={colors.primary} /> : devices.isError ? (
               <View style={styles.state}>
@@ -95,7 +98,7 @@ export function CallbackDeviceControl({ iconStyle }: { iconStyle: StyleProp<View
               <>
                 {missingSelection && <Text accessibilityRole="alert" style={[styles.secondary, { color: colors.destructive }]}>The selected device is unavailable. Choose another registered device.</Text>}
                 {!selectedId && !!devices.data?.devices.length && <Text style={[styles.secondary, { color: colors.mutedForeground }]}>Choose a device to stop ringing on all devices.</Text>}
-                <ScrollView style={styles.list}>
+                <View>
                   {devices.data?.devices.map((device, index) => {
                     const selected = device.installationId === selectedId;
                     const label = device.installationId === currentInstallation.data ? "This device" : `${device.platform === "ios" ? "iPhone" : "Android"} device ${index + 1}`;
@@ -115,7 +118,7 @@ export function CallbackDeviceControl({ iconStyle }: { iconStyle: StyleProp<View
                       </Pressable>
                     );
                   })}
-                </ScrollView>
+                </View>
                 {!devices.data?.devices.length && <Text style={[styles.secondary, { color: colors.mutedForeground }]}>No mobile devices are registered. Sign in on your phone and allow notifications, then refresh.</Text>}
                 <Pressable onPress={() => void devices.refetch()} accessibilityRole="button" disabled={devices.isFetching || selection.isPending}>
                   <Text style={{ color: colors.primary }}>{devices.isFetching ? "Refreshing…" : "Refresh devices"}</Text>
@@ -124,6 +127,8 @@ export function CallbackDeviceControl({ iconStyle }: { iconStyle: StyleProp<View
             )}
             {selection.isPending && <ActivityIndicator color={colors.primary} />}
             {selection.isError && <Text accessibilityRole="alert" style={[styles.secondary, { color: colors.destructive }]}>{errorMessage || "Could not save the callback device. Refresh and try again."}</Text>}
+            {missedCalls && <MissedCallsNotice inbox={missedCalls} onOpen={() => setOpen(false)} />}
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -132,13 +137,14 @@ export function CallbackDeviceControl({ iconStyle }: { iconStyle: StyleProp<View
 }
 
 const styles = StyleSheet.create({
+  badge: { position: "absolute", top: 2, right: 2, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: designTokens.color.coral, alignItems: "center", justifyContent: "center" },
+  badgeText: { color: "#FFFFFF", fontSize: 9, fontFamily: "Inter_700Bold" },
   backdrop: { flex: 1, justifyContent: "center", padding: designTokens.spacing.xl, backgroundColor: "rgba(0,0,0,0.45)" },
-  menu: { width: "100%", maxWidth: 380, alignSelf: "center", padding: designTokens.spacing.lg, borderRadius: designTokens.radius.sheet, borderWidth: 1, gap: 14 },
+  menu: { width: "100%", maxWidth: 380, maxHeight: "80%", alignSelf: "center", padding: designTokens.spacing.lg, borderRadius: designTokens.radius.sheet, borderWidth: 1, gap: 14 },
   heading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   title: { fontSize: 17, fontFamily: "Sora_600SemiBold" },
   secondary: { fontSize: 12, lineHeight: 18, fontFamily: "Inter_400Regular" },
   state: { gap: 12 },
-  list: { maxHeight: 260 },
   row: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, padding: 12, marginBottom: 8, borderWidth: 1, borderRadius: designTokens.radius.small },
   deviceName: { flex: 1, fontSize: 13, fontFamily: "Inter_600SemiBold" },
 });

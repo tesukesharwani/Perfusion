@@ -7,7 +7,7 @@
 - [Advisory upload boundary](case-file-advisory-attachments.md) — Advise documents stay privately linked to advisories; ordinary chat uploads and historical signed-review PDFs remain separate.
 - [Code backup scope](code-backup-policy.md) — code snapshots include source and project assets, but exclude runtime uploads, historical backups, dependencies, secrets, and Git metadata.
 - [Shared mobile backend](shared-mobile-backend.md) — web and mobile use one API and database; clients never connect directly to PostgreSQL or maintain parallel user/booking data.
-- [Consultation call routing](consultation-call-routing.md) — Stream is default after ring/accept; Daily is explicit rollback; Ward Contacts and cellular bridge stay dormant.
+- [Consultation call routing](consultation-call-routing.md) — Stream after ring/accept; missed calls belong in the Dashboard bell; Ward/cellular stay dormant.
 - [Stream participant provisioning](stream-participant-provisioning.md) — provision both identities before call creation; first-call success must not depend on prior client connections.
 - [Audio effect prompt limit](audio-effect-prompt-limit.md) — sound-effect requests must keep text under 450 characters or the provider rejects them.
 - [Consultation lifecycle authority](consultation-lifecycle-authority.md) — server owns IST timing and pause state; define booked-slot conflict policy before adding exclusion.

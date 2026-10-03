@@ -1,0 +1,78 @@
+Also fix and integrate the **Missed Calls notification** into the existing Dashboard bell notification system.
+
+### Current behavior
+
+The Dashboard already has a **bell/notification icon** that currently works for things such as:
+
+* Callback confirmations
+* Consultation bookings / consultation due notifications
+
+Keep all of those existing notifications working exactly as they currently do.
+
+There is also currently a **Missed Calls** section somewhere in the Profile area, under the Dark Mode option.
+
+That Missed Calls section currently does not work and always shows:
+
+> “Could not load missed calls. Try again shortly.”
+
+### Required change
+
+Remove the Missed Calls section from the Profile page.
+
+Instead, integrate missed-call notifications into the existing **Dashboard bell notification system**.
+
+When the user taps the bell:
+
+* Continue showing the existing callback/consultation notifications.
+* Also show a **Missed Calls** notification when there is actually a missed call.
+* If there are no missed calls, do not show a false/made-up missed-call notification.
+* The missed-call information must come from the actual existing call/missed-call data.
+* Make the missed-call data load correctly instead of always showing “Could not load missed calls.”
+* If multiple missed calls exist, handle them using the existing notification/list pattern.
+* Clearly show relevant information such as the missed call and when it occurred, using the existing UI conventions.
+
+### Important
+
+First trace the existing missed-call implementation and find out:
+
+* Where missed calls are stored/generated.
+* Which API/service currently attempts to load them.
+* Why the Profile section currently fails with “Could not load missed calls.”
+* How the existing Dashboard bell notifications are loaded.
+* Whether there is already an API/data source that can be reused.
+
+Then fix the underlying missed-call loading issue and connect it to the existing Dashboard notification system.
+
+### Do NOT
+
+* Break existing callback confirmation notifications.
+* Break consultation due notifications.
+* Create a second notification system.
+* Create fake missed-call records.
+* Show a missed-call notification when there is no actual missed call.
+* Keep the broken Missed Calls section in Profile.
+* Change unrelated Profile functionality.
+* Change the existing callback-call behavior.
+
+Reuse the existing backend, APIs, database, call records, and notification architecture wherever possible.
+
+### Final verification
+
+Test these cases:
+
+1. **No missed calls** → Bell works normally and does not show a missed-call notification.
+2. **One missed call** → Bell shows the missed-call notification.
+3. **Multiple missed calls** → Bell correctly shows them according to the existing notification UI.
+4. **Existing callback confirmation** → Still appears in the bell.
+5. **Consultation due notification** → Still appears in the bell.
+6. **Profile** → Missed Calls section is completely removed.
+7. **No “Could not load missed calls” error** remains in the Profile because the feature has been moved to the Dashboard notification system.
+
+After implementation, tell me:
+
+* Why missed calls were failing to load.
+* Which API/service provides the missed-call data.
+* Which files/functions were changed.
+* How missed calls are now connected to the Dashboard bell.
+* Confirm existing bell notifications still work.
+* Confirm the Profile Missed Calls section was removed.

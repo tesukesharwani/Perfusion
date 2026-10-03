@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppAlert } from "@/components/AppAlert";
 import { BookingCard } from "@/components/BookingCard";
 import { CallbackDeviceControl } from "@/components/CallbackDeviceControl";
+import { MissedCallsNotice, useMissedCallInbox } from "@/components/MissedCallsNotice";
 import { ConsultationSkeletons, StateCard } from "@/components/SharedStates";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiFetch } from "@/hooks/useApi";
@@ -57,6 +58,7 @@ export default function DashboardScreen() {
   const queryClient = useQueryClient();
   const seeker = isSeekerRole(user?.role);
   const screenActive = useScreenActive();
+  const missedCalls = useMissedCallInbox(user?.id, screenActive);
   const consultations = useConsultations(user?.role, user?.id, screenActive);
   const [remindersOpen, setRemindersOpen] = React.useState(false);
   const callbackReminders = useQuery<Array<{ bookingId: string; patientName: string; deviceName: string | null; dueAt: string | null }>>({
@@ -99,6 +101,7 @@ export default function DashboardScreen() {
   });
 
   const liveCount = bookings.filter((item) => ["ongoing", "in_progress", "processing"].includes(item.status)).length;
+  const notificationCount = (callbackReminders.data?.length || 0) + (missedCalls.query.data?.unreadCount || 0);
   const name = user?.firstName || user?.name?.split(" ")[0] || "there";
   const date = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
   const hospitalPlace = user?.hospitalAddress || user?.location || user?.city;
@@ -119,18 +122,23 @@ export default function DashboardScreen() {
       >
         <View style={styles.heroTop}>
           <Text style={styles.heroEyebrow}>PERFUSION</Text>
-          {user?.role === "provider" ? <CallbackDeviceControl key={user.id} iconStyle={styles.headerIcon} /> : <Pressable
+          {user?.role === "provider" ? <CallbackDeviceControl key={user.id} iconStyle={styles.headerIcon} missedCalls={missedCalls} /> : <Pressable
             style={({ pressed }) => [styles.headerIcon, { opacity: pressed ? 0.8 : 1 }]}
             accessibilityLabel="Notifications"
             accessibilityRole="button"
             disabled={!seeker}
-            onPress={() => setRemindersOpen(true)}
+            testID="dashboard-notification-bell"
+            onPress={() => {
+              setRemindersOpen(true);
+              void callbackReminders.refetch();
+              if (missedCalls.installation.data) void missedCalls.query.refetch();
+            }}
           >
             <Feather name="bell" size={19} color="#FFFFFF" />
             {liveCount > 0 && <View style={styles.notificationDot} />}
-            {seeker && !!callbackReminders.data?.length && (
-              <View style={styles.reminderBadge}>
-                <Text style={styles.reminderBadgeText}>{callbackReminders.data.length > 9 ? "9+" : callbackReminders.data.length}</Text>
+            {seeker && notificationCount > 0 && (
+              <View style={styles.reminderBadge} testID="dashboard-notification-count">
+                <Text style={styles.reminderBadgeText}>{notificationCount > 9 ? "9+" : notificationCount}</Text>
               </View>
             )}
           </Pressable>}
@@ -231,14 +239,16 @@ export default function DashboardScreen() {
     <Modal visible={remindersOpen} transparent animationType="slide" onRequestClose={() => setRemindersOpen(false)}>
       <View style={styles.reminderBackdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => setRemindersOpen(false)} />
-        <View style={[styles.reminderSheet, { backgroundColor: palette.card, borderColor: palette.border, paddingBottom: Math.max(insets.bottom, 18) }]}>
+        <View testID="dashboard-notification-sheet" style={[styles.reminderSheet, { backgroundColor: palette.card, borderColor: palette.border, paddingBottom: Math.max(insets.bottom, 18) }]}>
           <View style={styles.reminderHeading}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.reminderTitle, { color: palette.foreground }]}>Callback confirmations</Text>
-              <Text style={[styles.reminderSubtitle, { color: palette.mutedForeground }]}>Due for your consultation bookings</Text>
+              <Text style={[styles.reminderTitle, { color: palette.foreground }]}>Notifications</Text>
+              <Text style={[styles.reminderSubtitle, { color: palette.mutedForeground }]}>For your consultation bookings</Text>
             </View>
             <Pressable onPress={() => setRemindersOpen(false)} accessibilityLabel="Close reminders"><Feather name="x" size={20} color={palette.foreground} /></Pressable>
           </View>
+          <ScrollView contentContainerStyle={{ gap: 9 }} style={{ flexShrink: 1 }}>
+          <Text style={[styles.reminderPatient, { color: palette.foreground }]}>Callback confirmations</Text>
           {callbackReminders.isLoading ? (
             <View style={styles.reminderState}><ActivityIndicator color={palette.primary} /><Text style={{ color: palette.mutedForeground }}>Checking confirmations…</Text></View>
           ) : callbackReminders.isError ? (
@@ -247,10 +257,11 @@ export default function DashboardScreen() {
               <Pressable onPress={() => void callbackReminders.refetch()}><Text style={{ color: palette.primary, fontFamily: "Inter_600SemiBold" }}>Try again</Text></Pressable>
             </View>
           ) : callbackReminders.data?.length ? (
-            <ScrollView contentContainerStyle={{ gap: 9 }}>
+            <View style={{ gap: 9 }}>
               {callbackReminders.data.map((item) => (
                 <Pressable
                   key={item.bookingId}
+                  testID={`callback-confirmation-${item.bookingId}`}
                   onPress={() => {
                     setRemindersOpen(false);
                     router.push(`/case-file/${encodeURIComponent(item.bookingId)}`);
@@ -266,13 +277,15 @@ export default function DashboardScreen() {
                   <Feather name="arrow-right" size={17} color={palette.primary} />
                 </Pressable>
               ))}
-            </ScrollView>
+            </View>
           ) : (
             <View style={styles.reminderState}>
               <Feather name="check-circle" size={27} color={palette.success} />
               <Text style={{ color: palette.mutedForeground, textAlign: "center" }}>No callback confirmations are due.</Text>
             </View>
           )}
+          <MissedCallsNotice inbox={missedCalls} onOpen={() => setRemindersOpen(false)} />
+          </ScrollView>
         </View>
       </View>
     </Modal>
