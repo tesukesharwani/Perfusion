@@ -8,3 +8,10 @@ Password recovery proves email ownership with a short-lived, one-time six-digit 
 **Why:** Recovery must provide an alternate route into the existing account without creating a parallel identity/session system or allowing an unverified password change.
 
 **How to apply:** Preserve the verify-before-session boundary and reuse existing account/session architecture when changing recovery behavior. Continue through the app's existing role and account-status routing after recovery.
+
+After a correct code, require an explicit “Change Password” or “Skip for Now”
+choice before leaving recovery. Saving a new password or successfully finishing
+without a change proceeds through normal account routing.
+
+**Why:** The user requires a password-change opportunity before Dashboard access,
+while keeping recovery-code validation and authenticated-session behavior intact.

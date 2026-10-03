@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BrandMark } from "@/components/BrandMark";
+import { AppAlert } from "@/components/AppAlert";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { useAuth, type User } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
@@ -102,6 +103,26 @@ export default function ForgotPasswordScreen() {
       setRecoveredUser(user);
       setStep("verified");
       setNotice("Your email is verified and you’re signed in.");
+      AppAlert.alert(
+        "Change your password?",
+        "You’re signed in. Would you like to change your password now?",
+        [
+          {
+            text: "Change Password",
+            onPress: () => {
+              setError(null);
+              setNotice(null);
+              setStep("password");
+            },
+          },
+          {
+            text: "Skip for Now",
+            // Use the verified response, not the previous render's user state.
+            onPress: () => { void continueToApp(user); },
+          },
+        ],
+        { cancelable: false },
+      );
       if (Platform.OS !== "web") {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
@@ -137,6 +158,7 @@ export default function ForgotPasswordScreen() {
       setConfirmPassword("");
       setStep("verified");
       setNotice("Your password has been updated.");
+      routeAfterRecovery(recoveredUser);
     } catch (cause) {
       setError(getErrorMessage(cause, "Could not update the password."));
     } finally {
@@ -159,12 +181,12 @@ export default function ForgotPasswordScreen() {
     }
   };
 
-  const continueToApp = async () => {
+  const continueToApp = async (user: User | null = recoveredUser) => {
     setBusy(true);
     setError(null);
     try {
       if (!passwordChanged) await finishPasswordReset();
-      routeAfterRecovery(recoveredUser);
+      routeAfterRecovery(user);
     } catch (cause) {
       setError(getErrorMessage(cause, "Could not finish account recovery."));
     } finally {
@@ -448,11 +470,11 @@ export default function ForgotPasswordScreen() {
                 testID="choose-recovery-password-button"
               >
                 <Text style={[styles.linkText, { color: colors.primary }]}>
-                  {passwordChanged ? "Change password again" : "Set a new password"}
+                  {passwordChanged ? "Change password again" : "Change Password"}
                 </Text>
               </Pressable>
               <Pressable
-                onPress={continueToApp}
+                onPress={() => { void continueToApp(); }}
                 disabled={busy}
                 accessibilityRole="button"
                 style={({ pressed }) => [
@@ -468,7 +490,7 @@ export default function ForgotPasswordScreen() {
                   <ActivityIndicator color={colors.primaryForeground} size="small" />
                 ) : (
                   <Text style={[styles.primaryButtonText, { color: colors.primaryForeground }]}>
-                    Continue to your account
+                    {passwordChanged ? "Continue to your account" : "Skip for Now"}
                   </Text>
                 )}
               </Pressable>
@@ -569,15 +591,15 @@ export default function ForgotPasswordScreen() {
               </Pressable>
               <Pressable
                 onPress={() => {
-                  setStep("verified");
-                  setError(null);
+                  void continueToApp();
                 }}
+                disabled={busy}
                 accessibilityRole="link"
                 testID="skip-password-change-link"
                 style={styles.secondaryButton}
               >
                 <Text style={[styles.linkText, { color: colors.primary }]}>
-                  Skip for now
+                  Skip for Now
                 </Text>
               </Pressable>
             </>
