@@ -228,6 +228,7 @@ export default function DashboardScreen() {
               key={booking.id}
               booking={booking}
               dashboard
+              showScheduleDate
               onStatusToggle={user?.role === "provider" ? (value) => consultationStatus.mutate(value) : undefined}
               statusTogglePending={consultationStatus.isPending}
             />

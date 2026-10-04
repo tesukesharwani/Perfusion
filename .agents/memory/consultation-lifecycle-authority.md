@@ -22,3 +22,9 @@ New routine consultation slots remain bookable only while the server time is str
 **Why:** The cutoff is exclusive at start plus 15 minutes, and weekday-only labels do not identify the actual appointment instant.
 
 **How to apply:** Enforce the cutoff in shared slot generation and immediately before booking persistence. Keep client availability displays aligned, but leave lifecycle status timing unchanged.
+
+Relative schedule labels (“Today” and “Tomorrow”) refer to IST calendar days, independently of the phone's timezone. Use the saved appointment date; never assign the viewing date or current year to an undated legacy slot. Relative labels are presentation only and must not replace persisted appointment labels.
+
+**Why:** The user wants concise Dashboard date context without changing consultation scheduling or timezone handling. Phone-local date parsing can show a different day from the server-owned IST consultation schedule.
+
+**How to apply:** Compare the saved schedule's IST date with the current IST date only to choose the relative label. Preserve emergency and unresolvable legacy handling, and keep display formatting out of sorting, status, and call authorization.

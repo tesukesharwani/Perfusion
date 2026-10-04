@@ -17,12 +17,14 @@ import { ringConsultation } from "@/lib/consultation-call";
 import { designTokens } from "@/constants/designTokens";
 import { cardShadow } from "@/constants/nativeShadows";
 import { AppAlert } from "@/components/AppAlert";
+import { formatConsultationSchedule } from "@/lib/consultation-schedule-display";
 
 export type { Booking };
 
 type Props = {
   booking: Booking;
   dashboard?: boolean;
+  showScheduleDate?: boolean;
   onStatusToggle?: (booking: Booking) => void;
   statusTogglePending?: boolean;
 };
@@ -38,7 +40,7 @@ function cityAbbreviation(city?: string | null) {
   return cityName.slice(0, 3).toUpperCase() || "—";
 }
 
-export function BookingCard({ booking, dashboard = false, onStatusToggle, statusTogglePending = false }: Props) {
+export function BookingCard({ booking, dashboard = false, showScheduleDate = false, onStatusToggle, statusTogglePending = false }: Props) {
   const palette = useColors();
   const { user } = useAuth();
   const [expanded, setExpanded] = useState(false);
@@ -94,7 +96,9 @@ export function BookingCard({ booking, dashboard = false, onStatusToggle, status
       : initials;
   const title = providerConsultation ? hospital || "Consultation" : service;
   const patientContext = seeker ? booking.patientName : null;
-  const time = formatTime(booking.appointmentSlot || booking.timeSlot || booking.scheduledDate);
+  const time = showScheduleDate && booking.bookingType === "consultation"
+    ? formatConsultationSchedule(booking)
+    : formatTime(booking.appointmentSlot || booking.timeSlot || booking.scheduledDate);
   const callsAvailable =
     !terminal &&
     booking.bookingType === "consultation" &&
