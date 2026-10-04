@@ -43,3 +43,4 @@
 - [Expo preview capture timing](expo-preview-capture-timing.md) — Expo web captures may show transient blank/splash frames; native cold starts and picker lifecycle still need device checks.
 - [Navigation lifecycle](navigation-lifecycle.md) — same-account refreshes after external pickers must keep navigation mounted; preserve initial account/device gates.
 - [Mobile interaction testing](mobile-interaction-testing.md) — wait for enabled controls and completed dialog dismissal; click delivery alone is not proof of an action.
+- [Clinical vitals time semantics](clinical-vitals-time-semantics.md) — last-hour UO belongs to the saved observation, not a rolling current-time calculation or intake/output balance.

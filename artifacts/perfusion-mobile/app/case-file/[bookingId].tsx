@@ -299,6 +299,10 @@ export default function CaseFileScreen() {
         blue: palette.blue,
       });
   const latest = caseFile.latestVitals;
+  const observedAt = latest?.observedAt ? new Date(latest.observedAt) : null;
+  const recordedTime = observedAt && !Number.isNaN(observedAt.getTime())
+    ? observedAt.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
+    : null;
   const staleness = caseFile.latestVitalsFreshness || "stale";
   const freshnessColor = staleness === "fresh" ? palette.success : staleness === "aging" ? palette.warning : palette.primary;
   const gender = booking.patientGender ? booking.patientGender.slice(0, 1).toUpperCase() : "";
@@ -410,9 +414,14 @@ export default function CaseFileScreen() {
 
       <View style={[styles.vitalsDock, { backgroundColor: palette.background, borderBottomColor: palette.conversationBorder }]}>
         <View style={styles.vitalsHeadingRow}>
-          <View style={styles.vitalsTitle}>
-            <View style={[styles.freshness, { backgroundColor: freshnessColor }]} />
-            <Text style={[styles.eyebrow, { color: palette.conversationMuted }]}>LATEST VITALS</Text>
+          <View style={styles.vitalsHeading}>
+            <View style={styles.vitalsTitle}>
+              <View style={[styles.freshness, { backgroundColor: freshnessColor }]} />
+              <Text style={[styles.eyebrow, { color: palette.conversationMuted }]}>LATEST VITALS</Text>
+            </View>
+            <Text testID="case-file-vitals-recorded-time" style={[styles.vitalsRecordedTime, { color: palette.conversationMuted }]}>
+              {recordedTime ? `Recorded ${recordedTime}` : "Not recorded"}
+            </Text>
           </View>
           <View style={styles.vitalHeaderActions}>
             <Pressable onPress={() => setSheet("vitals")} style={styles.chartButton}>
@@ -430,7 +439,7 @@ export default function CaseFileScreen() {
         <View style={styles.vitalStrip} testID="case-file-vitals-strip">
           <VitalCell label="BP" value={latest?.systolicBp ? `${latest.systolicBp}/${latest.diastolicBp || "—"}` : "—"} detail="mmHg" accent={palette.primary} tint={palette.coralTint} />
           <VitalCell label="HR" value={latest?.heartRate != null ? `${latest.heartRate}` : "—"} detail="bpm" accent={palette.quiet} tint={palette.plumTint} />
-          <VitalCell label="I/O" value={latest?.intake != null || latest?.output != null ? `${(latest?.intake || 0) - (latest?.output || 0)} mL` : "—"} detail={`UO ${latest?.hourlyUrineOutput ?? "—"} mL/hr`} accent={palette.success} tint={palette.greenTint} />
+          <VitalCell label="UO (last hour)" value={latest?.hourlyUrineOutput != null ? `${latest.hourlyUrineOutput}` : "—"} detail="mL/hr" accent={palette.success} tint={palette.greenTint} />
           <VitalCell label="RR" value={latest?.respiratoryRate != null ? `${latest.respiratoryRate}` : "—"} detail="/min" accent={palette.blue} tint={palette.blueTint} />
           <VitalCell label="GCS" value={latest?.gcs != null ? `${latest.gcs}/15` : "—"} detail={latest?.observedAt ? new Date(latest.observedAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "Not recorded"} accent={palette.warning} tint={palette.goldTint} />
         </View>
@@ -718,11 +727,13 @@ function VitalCell({
   tint: string;
 }) {
   const palette = useColors();
-  // Compact presentation only; the callers retain their existing values and units.
-  const chipValue = label === "I/O" ? value.replace(/ mL$/, "") : label === "GCS" ? value.replace(/\/15$/, "") : value;
+  // Keep the longer UO time qualifier readable without changing equal-width pills.
+  const isUrineOutput = label === "UO (last hour)";
+  const chipValue = label === "GCS" ? value.replace(/\/15$/, "") : value;
   return (
-    <View accessibilityLabel={`${label} ${value}, ${detail}`} testID={`case-file-vital-${label}`} style={[styles.chip, styles.vitalCell, { backgroundColor: tint, borderColor: palette.border }]}>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.chipText, { color: accent, flexShrink: 1 }]}>{label} {chipValue}</Text>
+    <View accessibilityLabel={`${label} ${value}, ${detail}`} testID={`case-file-vital-${label}`} style={[styles.chip, styles.vitalCell, isUrineOutput && styles.vitalUrineCell, { backgroundColor: tint, borderColor: palette.border }]}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.chipText, { color: accent, flexShrink: 1 }]}>{isUrineOutput ? "UO" : label} {chipValue}</Text>
+      {isUrineOutput && <Text style={[styles.vitalTimeQualifier, { color: accent }]}>(last hour)</Text>}
     </View>
   );
 }
@@ -1235,7 +1246,7 @@ function CaseFileSheet({
                 <View style={styles.formGrid}>
                   {[
                     ["bp", "BP", "128/82"], ["hr", "Heart rate", "96"], ["rr", "Resp. rate", "18"],
-                    ["gcs", "GCS", "14"], ["intake", "Intake (mL)", "800"], ["output", "Output (mL)", "480"], ["urine", "UO (mL/hr)", "40"],
+                    ["gcs", "GCS", "14"], ["intake", "Intake (mL)", "800"], ["output", "Output (mL)", "480"], ["urine", "UO (last hour, mL/hr)", "40"],
                   ].map(([key, label, placeholder]) => (
                     <View key={key} style={styles.field}>
                       <Text style={[styles.fieldLabel, { color: palette.mutedForeground }]}>{label}</Text>
@@ -1453,7 +1464,10 @@ const styles = StyleSheet.create({
   complaintText: { fontSize: 12, lineHeight: 16, marginTop: 2, fontFamily: "Inter_600SemiBold" },
   vitalsDock: { borderBottomWidth: 1, paddingLeft: 14, paddingRight: 12, paddingTop: 4, paddingBottom: 7 },
   vitalsHeadingRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 33 },
+  vitalsHeading: { flex: 1, minWidth: 0 },
   vitalsTitle: { flexDirection: "row", alignItems: "center", gap: 7 },
+  vitalsRecordedTime: { fontSize: 9, fontFamily: "Inter_400Regular", marginTop: 3 },
+  vitalTimeQualifier: { fontSize: 8, fontFamily: "Inter_400Regular", textAlign: "center" },
   vitalHeaderActions: { flexDirection: "row", alignItems: "center", gap: 5 },
   chartButton: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 },
   freshness: { width: 7, height: 7, borderRadius: 4 },
@@ -1461,6 +1475,7 @@ const styles = StyleSheet.create({
   vitalStrip: { flexDirection: "row", alignItems: "stretch", gap: 5, paddingRight: 12, paddingBottom: 2 },
   vitalGrid: { flexDirection: "row", marginTop: 7 },
   vitalCell: { flex: 1, minWidth: 0, paddingHorizontal: 2, borderRadius: designTokens.radius.pill, justifyContent: "center" },
+  vitalUrineCell: { flexDirection: "column", gap: 0 },
   vitalLabel: { fontSize: 9, fontFamily: "Inter_700Bold", letterSpacing: 0.4 },
   vitalValue: { fontSize: 13, marginTop: 2, fontFamily: "Sora_600SemiBold" },
   vitalDetail: { fontSize: 8, lineHeight: 11, marginTop: 2, fontFamily: "Inter_400Regular" },
