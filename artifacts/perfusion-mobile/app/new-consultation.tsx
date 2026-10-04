@@ -1,11 +1,13 @@
 import { Feather } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
 import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Image,
   type ImageStyle,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -254,9 +256,9 @@ export default function NewConsultationScreen() {
     }
   };
 
-  const chooseBookingDocument = async (kind: "report" | "chart") => {
+  const chooseBookingDocument = async (kind: "report" | "chart", source: "camera" | "photo_gallery" | "document") => {
     try {
-      const file = await pickCaseFileAttachment("document");
+      const file = await pickCaseFileAttachment(source);
       if (!file) return;
       const addFile = (current: AttachmentDraft[]) => current.some((existing) =>
         existing.uri === file.uri || (existing.name === file.name && existing.size === file.size)
@@ -264,8 +266,32 @@ export default function NewConsultationScreen() {
       if (kind === "report") setReportFiles(addFile);
       else setChartFiles(addFile);
     } catch (error) {
+      if (source === "camera" && Platform.OS !== "web") {
+        const permission = await ImagePicker.getCameraPermissionsAsync().catch(() => null);
+        if (permission && !permission.granted && !permission.canAskAgain) {
+          AppAlert.alert("Camera access needed", "Allow camera access in your phone settings, or choose Photo Gallery or Choose File.", [
+            { text: "Cancel", style: "cancel" },
+            {
+              text: "Open Settings",
+              onPress: () => void Linking.openSettings().catch(() => {
+                AppAlert.alert("Could not open settings", "Open your phone settings and allow camera access for Perfusion.");
+              }),
+            },
+          ]);
+          return;
+        }
+      }
       AppAlert.alert("Could not add file", error instanceof Error ? error.message : "Choose a supported document and try again.");
     }
+  };
+
+  const showBookingDocumentSources = (kind: "report" | "chart") => {
+    AppAlert.alert(kind === "report" ? "Upload Reports" : "Treatment Chart", "Choose a source.", [
+      { text: "Camera / Take Photo", onPress: () => void chooseBookingDocument(kind, "camera") },
+      { text: "Photo Gallery", onPress: () => void chooseBookingDocument(kind, "photo_gallery") },
+      { text: "Choose File", onPress: () => void chooseBookingDocument(kind, "document") },
+      { text: "Cancel", style: "cancel" },
+    ]);
   };
 
   const book = useMutation({
@@ -491,13 +517,13 @@ export default function NewConsultationScreen() {
               label="Upload Reports"
               icon="file-text"
               count={reportFiles.length}
-              onPress={() => void chooseBookingDocument("report")}
+              onPress={() => showBookingDocumentSources("report")}
             />
             <UploadPrompt
               label="Treatment Chart"
               icon="clipboard"
               count={chartFiles.length}
-              onPress={() => void chooseBookingDocument("chart")}
+              onPress={() => showBookingDocumentSources("chart")}
             />
           </View>
           {(reportFiles.length > 0 || chartFiles.length > 0) && (
