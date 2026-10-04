@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
-import { Redirect, router, useFocusEffect } from "expo-router";
+import { Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View,
@@ -14,6 +14,7 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { getPushDeviceId } from "@/lib/push-device";
 
 export default function CallbackDeviceScreen() {
+  const { source } = useLocalSearchParams<{ source?: string }>();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const {
@@ -41,6 +42,9 @@ export default function CallbackDeviceScreen() {
       !!device.staffName?.trim(),
   );
   const onboarding = !linkedCurrentDevice;
+  // Profile removes only the add UI; editing and required login setup stay available.
+  const showDeviceForm = source !== "profile" || !!editingId
+    || (onboarding && currentInstallation.isSuccess && !callbackDevicesLoading && !callbackDevicesError);
   const visibleDevices = callbackDevices;
   useFocusEffect(React.useCallback(() => {
     if (user?.role !== "care_seeker") return;
@@ -330,6 +334,8 @@ export default function CallbackDeviceScreen() {
         );
       })}
 
+      {showDeviceForm && (
+      <>
       <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
         {editingId ? "Edit device" : onboarding && visibleDevices.length > 0 ? "Or add a new device" : onboarding ? "Add your device" : "Add another device"}
       </Text>
@@ -385,6 +391,9 @@ export default function CallbackDeviceScreen() {
           <Text style={{ color: colors.mutedForeground }}>Cancel editing</Text>
         </Pressable>
       )}
+      </>
+      )}
+      {!showDeviceForm && !!error && <Text style={{ color: colors.destructive }} accessibilityRole="alert">{error}</Text>}
       {onboarding && (
         <Pressable onPress={() => void logout()} style={styles.cancel} testID="callback-device-sign-out">
           <Text style={{ color: colors.mutedForeground }}>Sign out</Text>

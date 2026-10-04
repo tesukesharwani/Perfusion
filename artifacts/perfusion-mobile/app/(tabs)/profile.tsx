@@ -376,7 +376,7 @@ export default function ProfileScreen() {
 
       {user?.role === "care_seeker" && (
         <Pressable
-          onPress={() => router.push("/callback-device")}
+          onPress={() => router.push({ pathname: "/callback-device", params: { source: "profile" } })}
           style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, padding: 16 }]}
           testID="edit-callback-device"
         >
