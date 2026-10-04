@@ -25,7 +25,7 @@ export function BrandedLoading() {
       start={{ x: 0, y: 0 }}
       end={{ x: 0, y: 1 }}
       style={styles.container}
-      accessibilityLabel="Perfusion. Connected care, Everywhere"
+      accessibilityLabel="Perfusion. Connecting care, Everywhere"
     >
       <View style={styles.logoStage} pointerEvents="none">
         <Image
@@ -47,7 +47,7 @@ export function BrandedLoading() {
         adjustsFontSizeToFit
         minimumFontScale={0.85}
       >
-        Connected care, Everywhere
+        Connecting care, Everywhere
       </Text>
     </LinearGradient>
   );

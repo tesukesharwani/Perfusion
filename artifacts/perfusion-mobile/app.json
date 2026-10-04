@@ -23,8 +23,9 @@
       "package": "com.perfusion.mobile",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/icon.png",
-        "backgroundColor": "#FDF6F1"
+        "foregroundImage": "./assets/images/adaptive-icon-foreground.png",
+        "backgroundImage": "./assets/images/adaptive-icon-background.png",
+        "backgroundColor": "#7A2E4D"
       },
       "permissions": [
         "CAMERA",
@@ -56,13 +57,13 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/perfusion-logo-welcome.png",
+          "image": "./assets/images/perfusion-splash-mark.png",
           "imageWidth": 230,
           "resizeMode": "contain",
-          "backgroundColor": "#EF644A",
+          "backgroundColor": "#7A2E4D",
           "dark": {
-            "image": "./assets/images/perfusion-logo-welcome.png",
-            "backgroundColor": "#EF644A"
+            "image": "./assets/images/perfusion-splash-mark.png",
+            "backgroundColor": "#7A2E4D"
           }
         }
       ],
@@ -70,7 +71,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/images/icon.png",
+          "icon": "./assets/images/perfusion-splash-mark.png",
           "color": "#F0654A"
         }
       ],

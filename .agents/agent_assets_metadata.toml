@@ -187,3 +187,17 @@ mtime_ms = 1790955234680
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/8fd70764-29e3-450c-b944-e5ddc16e42d0/77d7af6d-641c-419e-89b2-34336d8c6aa7"
 storage_version_token = "1790955364755548"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "KmlZURXtXkMh3-g0KvVCu"
+uri = "file://artifacts/perfusion-mobile/assets/images/icon.png"
+type = "image"
+title = "Perfusion HD app icon — 1024 × 1024"
+description = "Opaque, square icon derived from your supplied 1024 HD artwork; ready for native builds and separately managed store listings."
+logical_id = "037c499e-a70b-4ae8-a565-7e7f84dd61f0"
+content_hash = "sha256:7e717ef3085f3058c763dcf3bf1f9b2ea403e3d4159c958c9df1d0d793388895"
+size = 38143
+mtime_ms = 1791146775350
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/037c499e-a70b-4ae8-a565-7e7f84dd61f0/924f4283-b8fc-4e8a-ae0c-e22401b5a0d8"
+storage_version_token = "1791147014883819"
+content_type = "image/png"
