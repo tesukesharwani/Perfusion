@@ -12,7 +12,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -24,7 +23,6 @@ import { File as ExpoFile } from "expo-file-system";
 import { fetch as expoFetch } from "expo/fetch";
 
 import { AppAlert, AppAlertPanel } from "@/components/AppAlert";
-import { useAppTheme } from "@/contexts/AppThemeContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { BrandMark } from "@/components/BrandMark";
 import { ScreenHeading } from "@/components/ScreenHeading";
@@ -66,69 +64,6 @@ function ProfileRow({
         >
           {value}
         </Text>
-      </View>
-    </View>
-  );
-}
-
-function AppearanceSetting({
-  marginHorizontal = 0,
-  marginTop = 0,
-}: {
-  marginHorizontal?: number;
-  marginTop?: number;
-}) {
-  const colors = useColors();
-  const { theme, setTheme } = useAppTheme();
-  const [saving, setSaving] = useState(false);
-
-  const updateTheme = async (enabled: boolean) => {
-    setSaving(true);
-    try {
-      await setTheme(enabled ? "dark" : "light");
-    } catch {
-      AppAlert.alert(
-        "Theme preference not saved",
-        "Your device couldn't save this preference. Please try again.",
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: colors.card,
-          borderColor: colors.border,
-          marginHorizontal,
-          marginTop,
-        },
-      ]}
-    >
-      <View style={styles.appearanceCardContent}>
-        <View style={styles.appearanceCopy}>
-          <Text style={[styles.cardTitle, styles.appearanceTitle, { color: colors.foreground }]}>
-            Dark mode
-          </Text>
-          <Text style={[styles.rowLabel, styles.appearanceDescription, { color: colors.mutedForeground }]}>
-            Use a darker color scheme across the app.
-          </Text>
-        </View>
-        <Switch
-          value={theme === "dark"}
-          onValueChange={(enabled) => void updateTheme(enabled)}
-          disabled={saving}
-          trackColor={{ false: colors.border, true: colors.primary }}
-          thumbColor={theme === "dark" ? colors.primaryForeground : colors.card}
-          ios_backgroundColor={colors.border}
-          accessibilityRole="switch"
-          accessibilityLabel="Dark mode"
-          accessibilityState={{ checked: theme === "dark", disabled: saving }}
-          testID="profile-theme-toggle"
-        />
       </View>
     </View>
   );
@@ -335,7 +270,6 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      <AppearanceSetting />
 
       {user?.role === "provider" && (
         <View
@@ -1012,11 +946,6 @@ function ProviderMyProfile() {
             <ProfileValue label="Contact Phone" value={account.data?.phone || provider.data?.phone} colors={colors} last />
           </ProfileSection>
 
-          <AppearanceSetting
-            marginHorizontal={designTokens.spacing.gutter}
-            marginTop={designTokens.spacing.md}
-          />
-
           <ProfileSection title="PROFESSIONAL DETAILS" colors={colors} style={sectionStyle}>
             <ProfileValue label="Qualification" value={selectedConsultant?.qualification} colors={colors} />
             <ProfileValue label="Specialization" value={selectedConsultant?.specialization} colors={colors} />
@@ -1354,25 +1283,6 @@ const styles = StyleSheet.create({
     fontFamily: "Sora_600SemiBold",
     padding: 16,
     paddingBottom: 12,
-  },
-  appearanceCardContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: designTokens.spacing.gutter,
-    paddingVertical: designTokens.spacing.gutter,
-  },
-  appearanceCopy: {
-    flex: 1,
-    minWidth: 0,
-  },
-  appearanceTitle: {
-    padding: 0,
-    paddingBottom: 0,
-  },
-  appearanceDescription: {
-    marginTop: 4,
-    lineHeight: 17,
   },
   row: {
     flexDirection: "row",

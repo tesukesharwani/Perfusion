@@ -30,7 +30,7 @@ import { InAppCallContainer } from "@/components/InAppCallContainer";
 import { AppAlertHost } from "@/components/AppAlert";
 import { navigationStartupState } from "@/lib/navigation-startup";
 import { PersistentCallScreen } from "@/app/call/[bookingId]";
-import { AppThemeProvider, useAppTheme } from "@/contexts/AppThemeContext";
+import { AppThemeProvider } from "@/contexts/AppThemeContext";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { CallProvider, useCall } from "@/contexts/CallContext";
 import { useColors } from "@/hooks/useColors";
@@ -55,18 +55,17 @@ const queryClient = new QueryClient({
 
 function ThemedSystemChrome() {
   const colors = useColors();
-  const { theme } = useAppTheme();
 
   useEffect(() => {
     if (Platform.OS === "web") return;
     void SystemUI.setBackgroundColorAsync(colors.background).catch((error: unknown) => {
-      console.warn("Could not update the native app background for the selected theme.", error);
+      console.warn("Could not update the native app background.", error);
     });
   }, [colors.background]);
 
   return (
     <StatusBar
-      style={theme === "dark" ? "light" : "dark"}
+      style="dark"
       backgroundColor={colors.background}
     />
   );

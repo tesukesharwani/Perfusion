@@ -1,60 +1,26 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   createContext,
-  useCallback,
   useContext,
-  useEffect,
-  useMemo,
-  useState,
   type PropsWithChildren,
 } from "react";
+import { Appearance, Platform } from "react-native";
 
-const THEME_STORAGE_KEY = "perfusion-mobile-theme";
+// Keep native controls light too, independently of the phone's appearance.
+// React Native Web does not implement Appearance.setColorScheme.
+if (Platform.OS !== "web") Appearance.setColorScheme("light");
 
-export type AppTheme = "light" | "dark";
+export type AppTheme = "light";
 
 type AppThemeContextValue = {
-  theme: AppTheme;
-  setTheme: (theme: AppTheme) => Promise<void>;
+  readonly theme: AppTheme;
 };
 
 const AppThemeContext = createContext<AppThemeContextValue | null>(null);
+const LIGHT_THEME: AppThemeContextValue = { theme: "light" };
 
 export function AppThemeProvider({ children }: PropsWithChildren) {
-  const [theme, setThemeState] = useState<AppTheme>("light");
-  const [isReady, setIsReady] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    AsyncStorage.getItem(THEME_STORAGE_KEY)
-      .then((storedTheme) => {
-        if (active && (storedTheme === "light" || storedTheme === "dark")) {
-          setThemeState(storedTheme);
-        }
-      })
-      .catch((error: unknown) => {
-        console.warn("Could not load the saved theme preference.", error);
-      })
-      .finally(() => {
-        if (active) setIsReady(true);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const setTheme = useCallback(async (nextTheme: AppTheme) => {
-    await AsyncStorage.setItem(THEME_STORAGE_KEY, nextTheme);
-    setThemeState(nextTheme);
-  }, []);
-
-  const value = useMemo(() => ({ theme, setTheme }), [theme, setTheme]);
-
-  if (!isReady) return null;
-
   return (
-    <AppThemeContext.Provider value={value}>
+    <AppThemeContext.Provider value={LIGHT_THEME}>
       {children}
     </AppThemeContext.Provider>
   );
