@@ -5,11 +5,13 @@ import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  type ImageStyle,
   Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
+  type StyleProp,
   Switch,
   Text,
   TextInput,
@@ -65,10 +67,25 @@ function istDate(date: Date) {
 }
 
 function absoluteFileUrl(uri?: string | null) {
-  if (!uri) return undefined;
-  return /^https?:\/\//i.test(uri)
-    ? uri
-    : `${getBaseUrl()}${uri.startsWith("/") ? uri : `/${uri}`}`;
+  const value = uri?.trim();
+  if (!value) return undefined;
+  // Older consultant photos are inline images, not paths on the API server.
+  return /^(https?:\/\/|data:image\/)/i.test(value)
+    ? value
+    : `${getBaseUrl()}${value.startsWith("/") ? value : `/${value}`}`;
+}
+
+function ConsultantPhoto({ uri, style, fallbackSize }: {
+  uri?: string;
+  style: StyleProp<ImageStyle>;
+  fallbackSize: number;
+}) {
+  const palette = useColors();
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  if (!uri || failedUri === uri) {
+    return <Feather name="user" size={fallbackSize} color={palette.mutedForeground} />;
+  }
+  return <Image source={{ uri }} style={style} onError={() => setFailedUri(uri)} />;
 }
 
 function shiftDate(value: string, amount: number) {
@@ -521,9 +538,11 @@ export default function NewConsultationScreen() {
             <View style={[styles.sheetHandle, { backgroundColor: palette.border }]} />
             <View style={styles.sheetHeading}>
               <View style={[styles.photo, styles.sheetPhoto, { backgroundColor: palette.accent }]}>
-                {slotConsultant?.photo || slotConsultant?.profilePhoto
-                  ? <Image source={{ uri: slotConsultant.photo || slotConsultant.profilePhoto || "" }} style={styles.imagePhoto} />
-                  : <Feather name="user" size={20} color={palette.mutedForeground} />}
+                <ConsultantPhoto
+                  uri={absoluteFileUrl(slotConsultant?.photoUrl || slotConsultant?.photo || slotConsultant?.profilePhoto)}
+                  style={styles.imagePhoto}
+                  fallbackSize={20}
+                />
               </View>
               <View style={{ flex: 1 }}>
                 <Text numberOfLines={1} style={[styles.consultantName, { color: palette.foreground }]}>{slotConsultant?.displayName || slotConsultant?.name}</Text>
@@ -660,9 +679,7 @@ export default function NewConsultationScreen() {
                   <>
                     <View style={styles.portfolioLead}>
                       <View style={[styles.portfolioAvatar, { backgroundColor: palette.accent }]}>
-                        {profilePhoto
-                          ? <Image source={{ uri: profilePhoto }} style={styles.portfolioAvatarImage} />
-                          : <Feather name="user" size={30} color={palette.mutedForeground} />}
+                        <ConsultantPhoto uri={profilePhoto} style={styles.portfolioAvatarImage} fallbackSize={30} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.portfolioName, { color: palette.foreground }]}>{profile.displayName || profile.name || "Consultant"}</Text>
@@ -810,7 +827,7 @@ function ConsultantCard({
         style={styles.cardMain}
       >
         <View style={[styles.cardPhoto, { backgroundColor: palette.accent }]}>
-          {photo ? <Image source={{ uri: photo }} style={styles.cardImage} /> : <Feather name="user" size={23} color={palette.mutedForeground} />}
+          <ConsultantPhoto uri={photo} style={styles.cardImage} fallbackSize={23} />
         </View>
         <View style={styles.cardCopy}>
           <Text numberOfLines={1} style={[styles.consultantName, { color: palette.foreground }]}>{name}</Text>

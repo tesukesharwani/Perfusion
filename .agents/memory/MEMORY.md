@@ -44,3 +44,4 @@
 - [Navigation lifecycle](navigation-lifecycle.md) — same-account refreshes after external pickers must keep navigation mounted; preserve initial account/device gates.
 - [Mobile interaction testing](mobile-interaction-testing.md) — wait for enabled controls and completed dialog dismissal; click delivery alone is not proof of an action.
 - [Clinical vitals time semantics](clinical-vitals-time-semantics.md) — last-hour UO belongs to the saved observation, not a rolling current-time calculation or intake/output balance.
+- [Consultant photo compatibility](consultant-photo-compatibility.md) — historical inline image data remains valid alongside public-storage URLs; never turn it into an API-relative path.
