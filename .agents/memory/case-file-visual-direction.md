@@ -27,3 +27,14 @@ emphasized preserving role-specific features and keyboard behavior.
 requested local presentation state, such as expansion, is appropriate for a
 UI-only request; leave API calls, data calculations, permissions, navigation,
 messaging and keyboard handling unchanged.
+
+For Seeker Case File space-saving changes, compact the collapsed callback
+summary only; preserve its existing expansion interaction, animation and
+expanded contents. Compact Vitals controls without sacrificing touch targets
+or changing Provider presentation.
+
+**Why:** The user explicitly requested more chat space, not changes to the
+expandable sections or clinical workflows.
+
+**How to apply:** Keep compact styling role-specific and separate visual
+button size from its touch area. Leave chat and scrolling behavior unchanged.

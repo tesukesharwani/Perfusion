@@ -306,6 +306,20 @@ export default function CaseFileScreen() {
   const staleness = caseFile.latestVitalsFreshness || "stale";
   const freshnessColor = staleness === "fresh" ? palette.success : staleness === "aging" ? palette.warning : palette.primary;
   const gender = booking.patientGender ? booking.patientGender.slice(0, 1).toUpperCase() : "";
+  const vitalHeaderActions = (
+    <View style={[styles.vitalHeaderActions, seeker && styles.compactVitalHeaderActions]}>
+      <Pressable onPress={() => setSheet("vitals")} style={styles.chartButton}>
+        <Text style={[styles.chartLink, { color: palette.primary }]}>Full chart</Text>
+      </Pressable>
+      {capabilities.canAddVitals && (
+        <Pressable onPress={() => setSheet("add-vitals")} style={[styles.addVital, seeker && styles.compactAddVital]} accessibilityLabel="Add vitals">
+          <LinearGradient colors={BRAND_GRADIENT} style={[styles.addVitalGradient, seeker && styles.compactAddVitalGradient]}>
+            <Feather name="plus" size={seeker ? 17 : 19} color="#FFFFFF" />
+          </LinearGradient>
+        </Pressable>
+      )}
+    </View>
+  );
 
   return (
     <KeyboardAvoidingView behavior="padding" style={[styles.screen, { backgroundColor: palette.conversationBackground }]}>
@@ -413,7 +427,7 @@ export default function CaseFileScreen() {
       </View>
 
       <View style={[styles.vitalsDock, { backgroundColor: palette.background, borderBottomColor: palette.conversationBorder }]}>
-        <View style={styles.vitalsHeadingRow}>
+        <View style={[styles.vitalsHeadingRow, seeker && styles.compactVitalsHeadingRow]}>
           <View style={styles.vitalsHeading}>
             <View style={styles.vitalsTitle}>
               <View style={[styles.freshness, { backgroundColor: freshnessColor }]} />
@@ -423,19 +437,9 @@ export default function CaseFileScreen() {
               {recordedTime ? `Recorded ${recordedTime}` : "Not recorded"}
             </Text>
           </View>
-          <View style={styles.vitalHeaderActions}>
-            <Pressable onPress={() => setSheet("vitals")} style={styles.chartButton}>
-              <Text style={[styles.chartLink, { color: palette.primary }]}>Full chart</Text>
-            </Pressable>
-            {capabilities.canAddVitals && (
-              <Pressable onPress={() => setSheet("add-vitals")} style={styles.addVital} accessibilityLabel="Add vitals">
-                <LinearGradient colors={BRAND_GRADIENT} style={styles.addVitalGradient}>
-                  <Feather name="plus" size={19} color="#FFFFFF" />
-                </LinearGradient>
-              </Pressable>
-            )}
-          </View>
+          {!seeker && vitalHeaderActions}
         </View>
+        {seeker && vitalHeaderActions}
         <View style={styles.vitalStrip} testID="case-file-vitals-strip">
           <VitalCell label="BP" value={latest?.systolicBp ? `${latest.systolicBp}/${latest.diastolicBp || "—"}` : "—"} detail="mmHg" accent={palette.primary} tint={palette.coralTint} />
           <VitalCell label="HR" value={latest?.heartRate != null ? `${latest.heartRate}` : "—"} detail="bpm" accent={palette.quiet} tint={palette.plumTint} />
@@ -632,17 +636,26 @@ function CallbackDeviceRow({
       <Pressable
         onPress={() => setExpanded((open) => !open)}
         accessibilityRole="button"
-        accessibilityLabel="Assigned user and device"
+        accessibilityLabel={expanded ? "Assigned user and device" : `Assigned user - ${assignedStaffName || "No user assigned"}`}
         accessibilityState={{ expanded }}
         testID="case-file-assignment-toggle"
-        style={{ flexDirection: "row", alignItems: "center", gap: 9 }}
+        hitSlop={expanded ? undefined : 13}
+        style={{ flexDirection: "row", alignItems: "center", gap: 9, ...(!expanded && { minHeight: 18 }) }}
       >
         <Feather name="users" size={17} color={palette.primary} />
         <View style={{ flex: 1 }}>
-          <Text style={{ color: palette.mutedForeground, fontSize: 10, letterSpacing: 0.5, fontFamily: "Inter_700Bold" }}>ASSIGNED USER · DEVICE</Text>
-          <Text numberOfLines={1} style={{ color: palette.foreground, fontSize: 13, fontFamily: "Inter_600SemiBold", marginTop: 3 }}>
-            {assignedStaffName || "No user assigned"}
-          </Text>
+          {expanded ? (
+            <>
+              <Text style={{ color: palette.mutedForeground, fontSize: 10, letterSpacing: 0.5, fontFamily: "Inter_700Bold" }}>ASSIGNED USER · DEVICE</Text>
+              <Text numberOfLines={1} style={{ color: palette.foreground, fontSize: 13, fontFamily: "Inter_600SemiBold", marginTop: 3 }}>
+                {assignedStaffName || "No user assigned"}
+              </Text>
+            </>
+          ) : (
+            <Text numberOfLines={1} ellipsizeMode="tail" style={{ color: palette.foreground, fontSize: 13, fontFamily: "Inter_600SemiBold" }}>
+              Assigned user - {assignedStaffName || "No user assigned"}
+            </Text>
+          )}
           {expanded && !!currentDeviceName && <Text numberOfLines={1} style={{ color: palette.mutedForeground, fontSize: 11, marginTop: 2 }}>{currentDeviceName}</Text>}
         </View>
         <Feather name="chevron-right" size={17} color={palette.mutedForeground} style={{ transform: [{ rotate: expanded ? "90deg" : "0deg" }] }} />
@@ -1464,11 +1477,13 @@ const styles = StyleSheet.create({
   complaintText: { fontSize: 12, lineHeight: 16, marginTop: 2, fontFamily: "Inter_600SemiBold" },
   vitalsDock: { borderBottomWidth: 1, paddingLeft: 14, paddingRight: 12, paddingTop: 4, paddingBottom: 7 },
   vitalsHeadingRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 33 },
+  compactVitalsHeadingRow: { paddingRight: 120 },
   vitalsHeading: { flex: 1, minWidth: 0 },
   vitalsTitle: { flexDirection: "row", alignItems: "center", gap: 7 },
   vitalsRecordedTime: { fontSize: 9, fontFamily: "Inter_400Regular", marginTop: 3 },
   vitalTimeQualifier: { fontSize: 8, fontFamily: "Inter_400Regular", textAlign: "center" },
   vitalHeaderActions: { flexDirection: "row", alignItems: "center", gap: 5 },
+  compactVitalHeaderActions: { position: "absolute", top: 0, right: 12, height: 44, zIndex: 1 },
   chartButton: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 },
   freshness: { width: 7, height: 7, borderRadius: 4 },
   chartLink: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
@@ -1481,6 +1496,8 @@ const styles = StyleSheet.create({
   vitalDetail: { fontSize: 8, lineHeight: 11, marginTop: 2, fontFamily: "Inter_400Regular" },
   addVital: { width: 44, height: 44, borderRadius: 22, overflow: "hidden", marginLeft: 2 },
   addVitalGradient: { flex: 1, alignItems: "center", justifyContent: "center" },
+  compactAddVital: { alignItems: "center", justifyContent: "center" },
+  compactAddVitalGradient: { flex: 0, width: 32, height: 32, borderRadius: 16 },
   chat: { flex: 1 },
   chatContent: { paddingHorizontal: 16, paddingVertical: 12, gap: 11 },
   dateDivider: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginBottom: 6 },
