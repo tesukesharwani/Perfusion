@@ -44,7 +44,7 @@
       ]
     },
     "web": {
-      "favicon": "./assets/images/icon.png"
+      "favicon": "./assets/images/icon-rounded.png"
     },
     "plugins": [
       [

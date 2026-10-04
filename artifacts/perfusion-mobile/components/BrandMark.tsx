@@ -8,7 +8,7 @@ export function BrandMark({ compact = false, large = false }: { compact?: boolea
   return (
     <View style={styles.row} accessibilityLabel="Perfusion">
       <Image
-        source={require("../assets/images/icon.png")}
+        source={require("../assets/images/icon-rounded.png")}
         resizeMode="contain"
         style={[styles.mark, compact && styles.compactMark, large && styles.largeMark]}
         accessibilityLabel="Perfusion logo"
