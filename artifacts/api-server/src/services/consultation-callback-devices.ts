@@ -1,6 +1,107 @@
 import { getPool } from "../db";
 import { resolveConsultationLifecycle } from "./consultation-lifecycle";
-import type { PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
+
+export const callbackDeviceColumns = `id, staff_name AS "staffName", device_name AS "deviceName", phone_number AS "phoneNumber",
+  installation_id AS "installationId", is_active AS "isActive", created_at AS "createdAt", updated_at AS "updatedAt"`;
+
+type CallbackDeviceRecord = {
+  id: string;
+  staffName: string | null;
+  deviceName: string;
+  phoneNumber: string;
+  installationId: string | null;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+type RegistrationInput = {
+  staffName?: string;
+  deviceName: string;
+  phoneNumber: string;
+  installationId?: string;
+};
+
+// Serialize claims of the same installation across accounts. The existing
+// per-account unique index alone does not prevent cross-account claims.
+export async function installationBelongsToOtherAccount(
+  client: PoolClient, userId: string, installationId: string,
+): Promise<boolean> {
+  await client.query("SELECT pg_advisory_xact_lock(hashtext($1::text))", [installationId]);
+  const { rows } = await client.query(
+    `SELECT 1 FROM consultation_callback_devices
+     WHERE installation_id = $1 AND user_id <> $2 AND archived_at IS NULL LIMIT 1`,
+    [installationId, userId],
+  );
+  return rows.length > 0;
+}
+
+export async function registerCallbackDevice(
+  userId: string, input: RegistrationInput, database: Pick<Pool, "connect"> = getPool(),
+) {
+  const client = await database.connect();
+  const staffName = input.staffName?.trim() || null;
+  const deviceName = input.deviceName.trim();
+  const phoneNumber = input.phoneNumber.trim();
+  const installationId = input.installationId?.trim() || null;
+  try {
+    await client.query("BEGIN");
+    // Also serializes retries without an installation ID for this account.
+    await client.query("SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE", [userId]);
+    let existing: CallbackDeviceRecord | undefined;
+    if (installationId) {
+      // Archived records are not registrations; release a legacy stale link,
+      // keeping the historical record (and any booking assignment) intact.
+      await client.query(
+        `UPDATE consultation_callback_devices SET installation_id = NULL, updated_at = now()
+         WHERE user_id = $1 AND installation_id = $2 AND archived_at IS NOT NULL`,
+        [userId, installationId],
+      );
+      const owned = await client.query<CallbackDeviceRecord>(
+        `SELECT ${callbackDeviceColumns} FROM consultation_callback_devices
+         WHERE user_id = $1 AND installation_id = $2 AND archived_at IS NULL`,
+        [userId, installationId],
+      );
+      existing = owned.rows[0];
+      if (!existing && await installationBelongsToOtherAccount(client, userId, installationId)) {
+        await client.query("ROLLBACK");
+        return { kind: "other_account" as const };
+      }
+    } else {
+      const owned = await client.query<CallbackDeviceRecord>(
+        `SELECT ${callbackDeviceColumns} FROM consultation_callback_devices
+         WHERE user_id = $1 AND installation_id IS NULL AND archived_at IS NULL
+           AND staff_name IS NOT DISTINCT FROM $2::varchar
+           AND device_name = $3 AND phone_number = $4
+         ORDER BY created_at ASC LIMIT 1`,
+        [userId, staffName, deviceName, phoneNumber],
+      );
+      existing = owned.rows[0];
+    }
+    if (existing) {
+      await client.query("COMMIT");
+      return existing.staffName === staffName &&
+        existing.deviceName === deviceName &&
+        existing.phoneNumber === phoneNumber
+        ? { kind: "existing" as const, device: existing }
+        : { kind: "different_details" as const };
+    }
+    const { rows } = await client.query<CallbackDeviceRecord>(
+      `INSERT INTO consultation_callback_devices (user_id, staff_name, device_name, phone_number, installation_id)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING ${callbackDeviceColumns}`,
+      [userId, staffName, deviceName, phoneNumber, installationId],
+    );
+    await client.query("COMMIT");
+    return { kind: "created" as const, device: rows[0] };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
 
 export async function ensureActiveCallbackDeviceSchema() {
   await getPool().query("ALTER TABLE consultation_callback_devices ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT false");

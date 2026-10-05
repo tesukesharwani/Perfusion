@@ -144,6 +144,21 @@ export const CreateConsultationDeviceBody = zod.object({
   "installationId": zod.string().min(1).max(createConsultationDeviceBodyInstallationIdMax).optional()
 })
 
+export const createConsultationDeviceResponseStaffNameMax = 100;
+
+
+
+export const CreateConsultationDeviceResponse = zod.object({
+  "id": zod.string(),
+  "staffName": zod.string().max(createConsultationDeviceResponseStaffNameMax).nullable(),
+  "deviceName": zod.string(),
+  "phoneNumber": zod.string(),
+  "installationId": zod.string().nullable(),
+  "isActive": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
 
 /**
  * @summary Rename, update, or link an owned callback device

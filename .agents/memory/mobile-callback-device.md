@@ -11,11 +11,17 @@ The active/default callback device is a preference for future bookings only. Cha
 
 **How to apply:** Keep installation identity distinct from the future-booking default: never regenerate an installation ID to bypass duplicate protection. Another phone's directory entry can be added without linking this phone's ID, then linked on the actual phone. A default change must not unlink an installation still assigned to active consultations; reject such a registration move rather than silently moving cases. Keep existing Provider routing, consultation-specific assignment handlers and reminder-call logic unchanged. The four-hour due state belongs to each booking. Surface existing confirmation reminders in the Dashboard bell and push notifications, never a second blinking Dashboard body card. Do not repurpose ward/cellular callback numbers; saving a contact number alone does not activate a telephone bridge.
 
-Seeker Profile must not offer adding another callback device. This is a UI-only restriction, not an installation-level registration or selection restriction.
+Seeker Profile's Staff & Devices registration must remain available. A new staff/device pair is not automatically a new physical installation: retries for the same pair should reuse its existing registration, while changed contact details belong in the edit flow.
 
-**Why:** The user explicitly narrowed the request to removing the add-device option from the Profile display to avoid functional risk, rather than enforcing current-install-only behavior.
+**Why:** The user later explicitly asked for Profile → Staff & Devices → Add Device to be reliable, superseding the earlier UI-only restriction. Duplicate installation errors during this flow were blocking legitimate retries.
 
-**How to apply:** Preserve selection, editing, registration APIs, existing sessions, calling, notifications, and required login device setup. Do not infer permission to impose new current-install restrictions from the missing Profile add option.
+**How to apply:** Preserve selection, editing, registration APIs, existing sessions, calling, notifications, and required login device setup. Do not silently overwrite an existing pair or the contact details relied upon by an assigned consultation.
+
+Treat cross-account installation claims as a security boundary. Existing shared installation IDs may predate new protections; never infer which account is the rightful owner or automatically delete, unlink, or transfer either account's historical record.
+
+**Why:** A read-only production audit found a shared installation across two accounts, and the user explicitly prohibited blind ownership changes. The existing per-account uniqueness did not rule out historical cross-account links.
+
+**How to apply:** Prevent new cross-account claims atomically while keeping account-owned lists and existing bookings intact. Investigate any historical overlap with the affected account owners before deciding how to resolve it.
 
 Provider ringing preference is different: the provider Dashboard bell selects
 one registered mobile push installation account-wide. Do not turn this into a

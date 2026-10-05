@@ -43,6 +43,9 @@ import {
   listDueCallbackDeviceReminders,
   migrateLegacyCallbackDevice,
   activateCallbackDevice,
+  callbackDeviceColumns,
+  registerCallbackDevice,
+  installationBelongsToOtherAccount,
 } from "../services/consultation-callback-devices";
 import {
   AssignConsultationCallbackDeviceBody,
@@ -4787,8 +4790,6 @@ export async function registerRoutes(
   });
 
   // ── Account device directory and per-consultation assignment ────────────
-  const callbackDeviceColumns = `id, staff_name AS "staffName", device_name AS "deviceName", phone_number AS "phoneNumber",
-    installation_id AS "installationId", is_active AS "isActive", created_at AS "createdAt", updated_at AS "updatedAt"`;
   const validCallbackPhone = (phone: string) =>
     /^\+?[\d\s\-().]{7,25}$/.test(phone) && phone.replace(/\D/g, "").length >= 7;
 
@@ -4824,16 +4825,16 @@ export async function registerRoutes(
     }
     try {
       await migrateLegacyCallbackDevice(req.user.id);
-      const { rows } = await getPool().query(
-        `INSERT INTO consultation_callback_devices (user_id, staff_name, device_name, phone_number, installation_id)
-         VALUES ($1, $2, $3, $4, $5)
-         RETURNING ${callbackDeviceColumns}`,
-        [req.user.id, parsed.data.staffName?.trim() || null, parsed.data.deviceName.trim(), parsed.data.phoneNumber.trim(),
-          parsed.data.installationId?.trim() || null],
-      );
-      return res.status(201).json(rows[0]);
+      const registration = await registerCallbackDevice(req.user.id, parsed.data);
+      if (registration.kind === "other_account") {
+        return res.status(409).json({ message: "This installation is linked to another Seeker account. Sign in to that account and unlink it first, or contact support." });
+      }
+      if (registration.kind === "different_details") {
+        return res.status(409).json({ message: "This installation is already linked to another staff/device pair on your account. Edit that pair or unlink this installation before adding a new one." });
+      }
+      return res.status(registration.kind === "created" ? 201 : 200).json(registration.device);
     } catch (error: any) {
-      if (error?.code === "23505") return res.status(409).json({ message: "This device installation is already registered." });
+      if (error?.code === "23505") return res.status(409).json({ message: "This installation is already registered. Refresh the device list and try again." });
       req.log?.error({ err: error }, "Could not register callback device");
       return res.status(500).json({ message: "Could not register device" });
     }
@@ -4867,6 +4868,12 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Device not found." });
       }
       const target = locked.rows[0];
+      if (typeof parsed.data.installationId === "string" &&
+          parsed.data.installationId.trim() !== target.installationId &&
+          await installationBelongsToOtherAccount(client, req.user.id, parsed.data.installationId.trim())) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ message: "This installation is linked to another Seeker account. Sign in to that account and unlink it first, or contact support." });
+      }
       const installationId = Object.prototype.hasOwnProperty.call(parsed.data, "installationId")
         ? parsed.data.installationId?.trim() || null : target.installationId;
       if (parsed.data.isActive && (!installationId || !(parsed.data.staffName ?? target.staffName)?.trim())) {

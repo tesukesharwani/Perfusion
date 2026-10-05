@@ -142,6 +142,11 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/ConsultationDeviceInput" }
       responses:
+        "200":
+          description: Existing registration returned for an identical retry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConsultationDevice" }
         "201":
           description: Registered device
           content:
