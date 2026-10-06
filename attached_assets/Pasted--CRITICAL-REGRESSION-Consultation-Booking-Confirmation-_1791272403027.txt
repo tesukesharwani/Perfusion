@@ -1,0 +1,350 @@
+### CRITICAL REGRESSION — Consultation Booking Confirmation / Notification Calls and Messages Have Stopped
+
+Feature:
+
+Care Seeker → Consultation → Book Consultation → Booking Confirmation
+
+We previously had a working notification/confirmation system in the Web application.
+
+After a consultation was successfully booked, the system used to automatically send the appropriate confirmation/reminder communication to BOTH:
+
+- Care Seeker
+- Provider/Consultant
+
+This was a working and important feature.
+
+After some recent changes were made elsewhere in the Web application, this functionality has suddenly stopped working.
+
+Now, after successfully booking a consultation:
+
+- The Care Seeker does not receive the expected confirmation call/message.
+- The Provider does not receive the expected confirmation call/message.
+- The consultation itself may still be created successfully, but the notification/communication workflow is no longer being triggered or delivered.
+
+This is a REGRESSION.
+
+### IMPORTANT
+
+DO NOT simply add a new notification system.
+
+The notification/call/message functionality already existed and was working previously.
+
+I want you to find out:
+
+**WHAT EXISTING CHANGE BROKE THE PREVIOUSLY WORKING NOTIFICATION FLOW?**
+
+Then fix the root cause while preserving the existing architecture and behavior.
+
+---
+
+## DEEP ROOT-CAUSE INVESTIGATION REQUIRED
+
+Before changing code, trace the COMPLETE existing notification flow from beginning to end:
+
+Care Seeker books consultation
+→ consultation creation
+→ booking confirmation
+→ notification/call/message trigger
+→ recipient identification
+→ notification/call/message service
+→ scheduling/queue/background job if applicable
+→ provider communication
+→ Care Seeker communication
+→ delivery/result handling
+
+Identify exactly where the chain is currently breaking.
+
+Inspect:
+
+1. The consultation booking API/backend logic.
+
+2. The code that previously triggered the confirmation communication.
+
+3. Any notification/call/message service used by the application.
+
+4. Any background worker, scheduled job, queue, cron, task, or delayed job involved.
+
+5. Any database records/timestamps/status fields used to trigger the communication.
+
+6. The Care Seeker recipient/contact information resolution.
+
+7. The Provider recipient/contact information resolution.
+
+8. Any recent changes that may have altered:
+   - consultation creation,
+   - booking status,
+   - scheduled start time,
+   - recipient IDs,
+   - callback device information,
+   - notification status,
+   - reminder timestamps,
+   - event creation,
+   - background jobs,
+   - authentication/context,
+   - or API response handling.
+
+9. Check whether the communication trigger is still being created when a consultation is booked.
+
+10. Check whether the trigger is created correctly but the worker/job/service is failing later.
+
+11. Check whether the communication is being sent but is failing because the recipient/contact information is now resolved differently.
+
+12. Check server logs and actual API/job responses instead of relying only on frontend behavior.
+
+13. Check whether any recent database/schema/API changes broke compatibility with this feature.
+
+---
+
+## VERY IMPORTANT — DO NOT GUESS
+
+Do not assume the problem is with the calling/message provider.
+
+First determine exactly where the existing workflow stops.
+
+For example, determine whether the problem is:
+
+Booking succeeds
+→ notification event NOT created
+
+OR:
+
+Booking succeeds
+→ notification event created
+→ scheduled job NOT executed
+
+OR:
+
+Booking succeeds
+→ job executes
+→ recipient cannot be resolved
+
+OR:
+
+Booking succeeds
+→ communication request sent
+→ external communication service rejects it
+
+OR:
+
+Booking succeeds
+→ communication is actually sent
+→ frontend/testing is looking at the wrong recipient/device
+
+Find the actual root cause.
+
+---
+
+## CHECK THE RECENT REGRESSION
+
+Because this feature worked previously and stopped after other Web application changes, specifically inspect recent modifications that could have unintentionally affected shared logic.
+
+Look for:
+
+- shared API/service changes
+- consultation creation changes
+- callback-device changes
+- notification/event model changes
+- authentication/authorization changes
+- user/account role changes
+- provider/seeker relationship changes
+- database changes
+- background job changes
+- scheduling changes
+- environment/configuration changes
+- renamed fields/functions
+- changed API payloads
+- changed status values
+- changed timezone/date handling
+- changed recipient/contact resolution
+
+DO NOT revert unrelated recent work blindly.
+
+Identify the exact dependency or regression first.
+
+---
+
+# EXPECTED BEHAVIOR
+
+When a Care Seeker successfully books a consultation:
+
+1. The consultation should be created successfully.
+2. The existing booking confirmation workflow should be triggered.
+3. The Care Seeker should receive the expected confirmation communication.
+4. The Provider should receive the expected confirmation communication.
+5. Any existing scheduled reminder workflow associated with the consultation must continue to work.
+6. The communication should use the correct recipient/contact/device according to the EXISTING application rules.
+7. Existing callback-device behavior must remain unchanged.
+8. The consultation itself must remain unchanged.
+
+Do not create duplicate calls/messages.
+
+Do not trigger the same notification multiple times because of retries or page refreshes.
+
+---
+
+# VERY IMPORTANT — PRESERVE EXISTING REMINDER LOGIC
+
+There are already communication/reminder workflows associated with consultations.
+
+Do NOT replace them with a new implementation.
+
+Do NOT create a second parallel notification system.
+
+Do NOT duplicate existing scheduled calls/messages.
+
+Find the existing implementation and repair the broken trigger/dependency.
+
+If there are separate flows for:
+
+- booking confirmation
+- pre-consultation reminder
+- provider reminder
+- Care Seeker reminder
+- callback communication
+
+keep those flows separate and preserve their existing intended behavior.
+
+Only repair the part that has been broken.
+
+---
+
+# IDEMPOTENCY / DUPLICATE PROTECTION
+
+Because communication can have real-world consequences, make sure fixing this does not create duplicate calls/messages.
+
+A consultation booking should not result in multiple identical confirmation communications because:
+
+- the user refreshed the page,
+- the API was retried,
+- the frontend submitted twice,
+- a background job retried,
+- or the worker restarted.
+
+Use the existing event/notification identifiers/statuses if the application already has them.
+
+If the current implementation does not safely handle retries, improve it ONLY where necessary for this exact bug.
+
+Do not redesign the entire notification system.
+
+---
+
+# IMPORTANT: DO NOT BREAK OTHER FEATURES
+
+I have repeatedly encountered a problem where fixing one feature causes another previously working feature to stop working.
+
+I do NOT want that to happen here.
+
+Before making changes:
+
+1. Identify the exact root cause.
+2. Identify which existing code is shared with other features.
+3. Determine the smallest safe change.
+4. Make the change only at the correct layer.
+5. Verify dependent functionality after the change.
+
+Do NOT make broad changes to shared authentication, consultation creation, database logic, notification infrastructure, or API behavior unless absolutely required.
+
+If shared code must be changed, make the change backward-compatible and verify every existing caller/flow that depends on it.
+
+---
+
+# REGRESSION TESTING REQUIRED
+
+After implementing the fix, test the COMPLETE flow:
+
+### Test 1 — Care Seeker books consultation
+
+Care Seeker
+→ Select Provider
+→ Select Date
+→ Select Time
+→ Enter required information
+→ Book Consultation
+→ Booking succeeds
+→ Confirmation communication is triggered for Care Seeker
+→ Confirmation communication is triggered for Provider
+
+### Test 2 — Existing consultation reminder
+
+Verify that fixing the booking confirmation does NOT break the existing scheduled reminder workflow.
+
+### Test 3 — Provider side
+
+Verify that the Provider still receives the expected communication and that the correct provider contact/device is used.
+
+### Test 4 — Care Seeker side
+
+Verify that the correct Care Seeker contact/device is used.
+
+### Test 5 — Duplicate protection
+
+Submit/retry the same booking operation and verify that the communication system does not generate duplicate confirmation calls/messages.
+
+### Test 6 — Existing consultations
+
+Verify that consultations that were already booked before the fix are not corrupted or modified unexpectedly.
+
+### Test 7 — Other consultation functionality
+
+Verify that:
+
+- consultation creation still works,
+- provider availability still works,
+- callback devices still work,
+- consultation status transitions still work,
+- scheduled reminders still work,
+- video consultation functionality is unaffected,
+- and no unrelated notification flow is broken.
+
+---
+
+# STRICT SCOPE
+
+ONLY fix the regression affecting the existing consultation booking confirmation/notification communication flow.
+
+DO NOT:
+
+- redesign the notification system,
+- create a new notification provider,
+- replace existing call/message infrastructure,
+- change the UI,
+- change consultation booking rules,
+- change provider availability,
+- change callback-device behavior,
+- change report uploads,
+- change Staff & Devices,
+- change authentication globally,
+- change mobile functionality,
+- change unrelated APIs,
+- change database schema unless the root-cause investigation proves it is absolutely necessary,
+- or modify unrelated features.
+
+Do not use a workaround such as showing a fake "notification sent" message in the UI.
+
+The communication must ACTUALLY be triggered and delivered through the existing system.
+
+---
+
+# FINAL REQUIREMENT
+
+I do not want a superficial fix that only makes the current test pass.
+
+I want the ROOT CAUSE of this regression identified and corrected.
+
+Before finishing, explain:
+
+1. What originally triggered the confirmation communication.
+2. What is currently preventing it from triggering/delivering.
+3. Which recent change caused or exposed the regression.
+4. What exact code/configuration was changed.
+5. Why the fix does not affect unrelated features.
+6. What regression tests were performed.
+
+The final implementation must restore the previously working behavior while preserving all existing functionality.
+
+MOST IMPORTANT:
+
+**Do not fix this by changing unrelated shared logic.**
+**Do not introduce a second notification system.**
+**Do not create new errors while fixing this one.**
+**Make the smallest safe root-cause fix and verify the surrounding existing features before considering the task complete.**
