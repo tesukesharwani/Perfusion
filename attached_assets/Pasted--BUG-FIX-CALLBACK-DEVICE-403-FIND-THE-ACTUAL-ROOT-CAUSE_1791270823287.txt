@@ -1,0 +1,145 @@
+### BUG FIX — CALLBACK DEVICE 403 — FIND THE ACTUAL ROOT CAUSE FIRST
+
+I am still facing the exact same blocking issue in the WEB application.
+
+DO NOT MODIFY THE MOBILE APPLICATION.
+
+Affected flow:
+
+Seeker account
+→ Book Consultation
+→ Consultation Call-back Device
+→ Add and Select
+
+The current error is still:
+
+"Could not load callback devices. HTTP 403: Only seeker accounts can manage callback devices."
+
+The screenshot shows the exact failure.
+
+I previously asked for this bug to be fixed, but the issue remains completely unchanged. Therefore, do NOT make another speculative fix.
+
+I want you to FIRST trace and identify the exact reason why the backend believes this request is not coming from a Seeker.
+
+### CRITICAL DIAGNOSTIC REQUIREMENT
+
+Before changing ANY code, trace the actual authenticated request from the browser to the callback-device API.
+
+Specifically determine:
+
+1. What does the authenticated-user endpoint return for the affected browser session?
+   - Verify the actual `/api/auth/user` response.
+   - Determine the authenticated user's:
+     - id
+     - role
+     - account type / user type, if applicable
+
+2. Identify the EXACT callback-device API endpoint called when:
+   - loading the callback-device list
+   - clicking "Add and Select"
+
+3. Identify the EXACT backend authorization middleware/function/condition that produces:
+   `HTTP 403: Only seeker accounts can manage callback devices.`
+
+4. Trace the authenticated user from the incoming request into that authorization check.
+
+5. Determine whether the problem is caused by:
+   - the browser session being authenticated as the wrong role,
+   - frontend using the wrong authentication/session,
+   - stale authentication state,
+   - multiple user/account records being confused,
+   - incorrect role mapping,
+   - incorrect authorization middleware,
+   - incorrect account-context lookup,
+   - or an actual bug in the callback-device authorization condition.
+
+### IMPORTANT FINDING TO VERIFY
+
+In a previous diagnostic check of the affected browser, `/api/auth/user` returned a user whose role was:
+
+`admin`
+
+Do NOT assume this is correct or incorrect.
+
+VERIFY IT DIRECTLY against the current implementation and current browser request.
+
+If `/api/auth/user` still returns `admin`, determine WHY the browser that is being used for the Seeker consultation booking is authenticated as an admin.
+
+Do NOT simply change the role to `seeker`.
+
+Do NOT remove or weaken authorization.
+
+Do NOT bypass the authorization check.
+
+Instead, trace how the current session/user identity is established and why the booking page and callback-device API are using that identity.
+
+### ALSO CHECK THE FRONTEND
+
+Verify whether the `/user/consultation/.../book` page is actually using the same authenticated user/session that the callback-device API receives.
+
+The fact that the user can access the `/user/...` booking page must NOT be treated as proof that the backend sees the user as a Seeker.
+
+Check the actual network request/authentication context.
+
+### EXACT ERROR SOURCE
+
+Find the code that generates this exact message:
+
+"Only seeker accounts can manage callback devices."
+
+Do not search only for the frontend error text.
+
+Trace the backend source that generates the 403 and show:
+
+- endpoint
+- route
+- middleware
+- authorization function/condition
+- user/role value being evaluated
+- why that condition evaluates to false
+
+### NO CODE CHANGES YET
+
+For the first step, DO NOT change any files.
+
+Report your findings first in this format:
+
+1. Actual authenticated user:
+2. Actual role returned by `/api/auth/user`:
+3. Callback-device GET endpoint:
+4. Callback-device POST/register endpoint:
+5. Exact authorization check producing 403:
+6. Role/account value reaching that check:
+7. Root cause:
+8. Smallest required fix:
+
+STOP after reporting this diagnosis.
+
+I will review the diagnosis before you make the fix.
+
+### AFTER I APPROVE THE ROOT CAUSE
+
+Only then make the smallest possible code change required to fix this specific issue.
+
+Expected behavior for a genuinely authenticated Seeker:
+
+- Callback-device list loads successfully.
+- Existing devices are displayed.
+- New callback device can be registered.
+- "Add and Select" creates the device.
+- Newly created device becomes selected.
+- User can continue booking.
+
+Security requirements:
+
+- Non-Seeker/admin/provider accounts must NOT gain permission to manage Seeker callback devices.
+- Do NOT remove the existing authorization check.
+- Do NOT globally modify authentication.
+- Do NOT change database schema unless the confirmed root cause proves it is necessary.
+- Do NOT modify provider flow.
+- Do NOT modify mobile.
+- Do NOT modify unrelated consultation booking logic.
+- Do NOT redesign the UI.
+- Do NOT make speculative changes.
+
+The priority is to identify WHY the backend is seeing this request as non-Seeker before changing anything.
