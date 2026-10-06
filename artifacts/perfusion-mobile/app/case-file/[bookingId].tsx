@@ -549,6 +549,7 @@ export default function CaseFileScreen() {
         uploading={uploading}
         onSendAttachment={sendAttachment}
         seeker={seeker}
+        provider={user?.role === "provider"}
         aggregate={caseFile}
         vitals={vitals.data || []}
         advisories={advisories.data || caseFile.advisories || []}
@@ -909,6 +910,7 @@ function CaseFileSheet({
   uploading,
   onSendAttachment,
   seeker,
+  provider,
   aggregate,
   vitals,
   advisories,
@@ -927,6 +929,7 @@ function CaseFileSheet({
   uploading: boolean;
   onSendAttachment: () => void;
   seeker: boolean;
+  provider: boolean;
   aggregate: CaseFileAggregate;
   vitals: Vital[];
   advisories: Advisory[];
@@ -1056,12 +1059,15 @@ function CaseFileSheet({
                 <InfoSection label="ALLERGIES" value={aggregate.summary.allergies} warning />
                 <InfoSection label="COMORBIDITIES / PAST ILLNESS" value={aggregate.summary.comorbidities} />
                 <InfoSection label="PRESENTING COMPLAINT" value={aggregate.summary.presentingComplaint} />
-                <InfoSection label="PRESENT ILLNESS" value={aggregate.summary.presentIllness} />
-                <Text style={[styles.eyebrow, { color: palette.mutedForeground, marginTop: 6 }]}>CLINICAL DETAILS</Text>
+                {!provider && <InfoSection label="PRESENT ILLNESS" value={aggregate.summary.presentIllness} />}
+                <Text style={[
+                  provider ? styles.providerClinicalDetailsHeading : styles.eyebrow,
+                  { color: provider ? palette.foreground : palette.mutedForeground, marginTop: provider ? 12 : 6 },
+                ]}>CLINICAL DETAILS</Text>
                 <InfoSection label="EXAMINATION" value={aggregate.summary.examination} />
                 <InfoSection label="INVESTIGATIONS" value={aggregate.summary.investigations} />
                 <InfoSection label="PROVISIONAL DIAGNOSIS" value={aggregate.summary.workingDiagnosis} />
-                <InfoSection label="CLINICAL SUMMARY" value={aggregate.summary.clinicalSummary} />
+                {!provider && <InfoSection label="CLINICAL SUMMARY" value={aggregate.summary.clinicalSummary} />}
                 <Pressable onPress={onOpenProfile} style={[styles.primaryOutline, { borderColor: palette.border }]}>
                   <Text style={[styles.primaryOutlineText, { color: palette.foreground }]}>View Patient Profile</Text>
                   <Feather name="arrow-right" size={17} color={palette.foreground} />
@@ -1535,6 +1541,7 @@ const styles = StyleSheet.create({
   sheet: { maxHeight: "82%", borderTopLeftRadius: designTokens.radius.sheet, borderTopRightRadius: designTokens.radius.sheet, overflow: "hidden" },
   sheetHeader: { paddingHorizontal: 18, paddingVertical: 14, flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderBottomWidth: StyleSheet.hairlineWidth },
   sheetTitle: { fontSize: 18, fontFamily: "Sora_600SemiBold" },
+  providerClinicalDetailsHeading: { fontSize: 16, fontFamily: "Sora_600SemiBold" },
   sheetSubtitle: { fontSize: 11, marginTop: 2, fontFamily: "Inter_400Regular" },
   sheetContent: { padding: 18, gap: 18 },
   infoSection: { gap: 6 },
