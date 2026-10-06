@@ -8,3 +8,9 @@ Consultant photo references can legitimately be inline `data:image/...` images a
 **Why:** Production contains valid historical inline PNG photos alongside newer public-storage photos. Treating inline data as a server path makes only the historical photos disappear. These database-backed images are not the same as stale, ephemeral local-upload references.
 
 **How to apply:** Any mobile image URI normalization must retain inline image data unchanged. Consultant selection surfaces must also include the canonical `photoUrl` field, not just legacy photo aliases. Do not rewrite individual records or weaken storage permissions to resolve a client URI-format issue.
+
+Mobile doctor-list performance changes must preserve original photos and digital signatures in storage. Use response-only, content-versioned image references for embedded assets; do not migrate, drop or recompress the underlying records merely to reduce list size. Leave Web and detailed-profile representations intact.
+
+**Why:** Embedded legacy assets can dominate a list response and delay every doctor's appearance until the whole payload is downloaded and parsed. The approved scope is faster mobile list delivery with exactly the same assets, not a storage migration or a change to the separate Consultations/bookings flow.
+
+**How to apply:** Keep the mobile representation isolated, including HTTP cache variation by the mobile request header. Asset reads must preserve the list's eligibility/access boundary, serve current original bytes, and revalidate; content changes must change native image cache keys.

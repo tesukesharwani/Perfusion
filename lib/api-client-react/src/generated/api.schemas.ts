@@ -735,6 +735,13 @@ export type GetProviderRegistrationDocumentSignedUrl200 = {
   url: string;
 };
 
+export type GetConsultantListAssetParams = {
+/**
+ * Content fingerprint used to invalidate native image caches after updates.
+ */
+v?: string;
+};
+
 export type GetConsultantBookableSlotsParams = {
 start: string;
 end: string;

@@ -56,6 +56,7 @@ export * from './getCaseFileMessagesParams';
 export * from './getConsultantBookableSlots200';
 export * from './getConsultantBookableSlots200DatesItem';
 export * from './getConsultantBookableSlotsParams';
+export * from './getConsultantListAssetParams';
 export * from './getProviderRegistrationDocumentSignedUrl200';
 export * from './healthStatus';
 export * from './listMissedCallsParams';

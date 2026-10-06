@@ -50,6 +50,7 @@ import type {
   GetCaseFileMessagesParams,
   GetConsultantBookableSlots200,
   GetConsultantBookableSlotsParams,
+  GetConsultantListAssetParams,
   GetProviderRegistrationDocumentSignedUrl200,
   HealthStatus,
   ListMissedCallsParams,
@@ -1775,6 +1776,101 @@ export function useListConsultants<TData = Awaited<ReturnType<typeof listConsult
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListConsultantsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetConsultantListAssetUrl = (id: string,
+    kind: 'photo' | 'signature',
+    params?: GetConsultantListAssetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/consultants/${id}/list-assets/${kind}?${stringifiedParams}` : `/api/consultants/${id}/list-assets/${kind}`
+}
+
+/**
+ * Public like the consultant list, restricted to active approved consultants. Reads the current original without modifying storage. Content-versioned links revalidate instead of caching permanently.
+ * @summary Load an original embedded image referenced by the mobile consultant list
+ */
+export const getConsultantListAsset = async (id: string,
+    kind: 'photo' | 'signature',
+    params?: GetConsultantListAssetParams, options?: RequestInit): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetConsultantListAssetUrl(id,kind,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetConsultantListAssetQueryKey = (id: string,
+    kind: 'photo' | 'signature',
+    params?: GetConsultantListAssetParams,) => {
+    return [
+    `/api/consultants/${id}/list-assets/${kind}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetConsultantListAssetQueryOptions = <TData = Awaited<ReturnType<typeof getConsultantListAsset>>, TError = ErrorType<void>>(id: string,
+    kind: 'photo' | 'signature',
+    params?: GetConsultantListAssetParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getConsultantListAsset>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetConsultantListAssetQueryKey(id,kind,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getConsultantListAsset>>> = ({ signal }) => getConsultantListAsset(id,kind,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id && kind), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getConsultantListAsset>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetConsultantListAssetQueryResult = NonNullable<Awaited<ReturnType<typeof getConsultantListAsset>>>
+export type GetConsultantListAssetQueryError = ErrorType<void>
+
+
+/**
+ * @summary Load an original embedded image referenced by the mobile consultant list
+ */
+
+export function useGetConsultantListAsset<TData = Awaited<ReturnType<typeof getConsultantListAsset>>, TError = ErrorType<void>>(
+ id: string,
+    kind: 'photo' | 'signature',
+    params?: GetConsultantListAssetParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getConsultantListAsset>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetConsultantListAssetQueryOptions(id,kind,params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

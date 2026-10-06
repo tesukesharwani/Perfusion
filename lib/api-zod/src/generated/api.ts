@@ -527,6 +527,20 @@ export const ListConsultantsResponse = zod.array(ListConsultantsResponseItem)
 
 
 /**
+ * Public like the consultant list, restricted to active approved consultants. Reads the current original without modifying storage. Content-versioned links revalidate instead of caching permanently.
+ * @summary Load an original embedded image referenced by the mobile consultant list
+ */
+export const GetConsultantListAssetParams = zod.object({
+  "id": zod.coerce.string(),
+  "kind": zod.enum(['photo', 'signature'])
+})
+
+export const GetConsultantListAssetQueryParams = zod.object({
+  "v": zod.coerce.string().optional().describe('Content fingerprint used to invalidate native image caches after updates.')
+})
+
+
+/**
  * @summary Server-computed 30-minute bookable slots across up to 30 days in IST
  */
 export const GetConsultantBookableSlotsParams = zod.object({

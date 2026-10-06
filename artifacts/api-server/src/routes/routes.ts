@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "../storage";
+import { mobileConsultantAssetReference, registerConsultantListAssetRoutes } from "./consultant-list-assets";
 import { setupAuth, isAuthenticated, isLoggedIn, isAdmin, isProvider, updateUserRole } from "../auth";
 import { registerAuthRoutes } from "../auth/routes";
 import type { BookingStatus, UserRole, ProviderType, ProviderStatus, ServiceStatus } from "@workspace/db";
@@ -1192,6 +1193,8 @@ export async function registerRoutes(
 
   // Consultants (public - only active)
   app.get("/api/consultants", async (req, res) => {
+    // Keep HTTP caches from mixing Web and mobile representations of this URL.
+    res.vary("X-Mobile-Client");
     try {
       const allConsultants = await storage.getActiveConsultants();
       const defaultMarginSetting = await storage.getPlatformSetting("default_margin_percent");
@@ -1266,7 +1269,11 @@ export async function registerRoutes(
           computedCustomerPrice: pricing.customerPrice.toFixed(2),
           computedMarginPercent: pricing.marginPercent.toFixed(2),
           availabilityPreview,
-          ...(mobileClient ? { nextAvailableSlot } : {}),
+          ...(mobileClient ? {
+            nextAvailableSlot,
+            photoUrl: mobileConsultantAssetReference(c.id, "photo", photoUrl),
+            digitalSignatureUrl: mobileConsultantAssetReference(c.id, "signature", c.digitalSignatureUrl),
+          } : {}),
         };
       }));
       res.json(enriched);
@@ -1275,6 +1282,8 @@ export async function registerRoutes(
       res.status(500).json({ message: "Failed to fetch consultants" });
     }
   });
+
+  registerConsultantListAssetRoutes(app);
 
   app.get("/api/consultants/:id", async (req, res) => {
     try {

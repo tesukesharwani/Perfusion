@@ -464,6 +464,36 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/ConsultantAvailability" }
+  /consultants/{id}/list-assets/{kind}:
+    get:
+      operationId: getConsultantListAsset
+      tags: [consultants]
+      summary: Load an original embedded image referenced by the mobile consultant list
+      description: Public like the consultant list, restricted to active approved consultants. Reads the current original without modifying storage. Content-versioned links revalidate instead of caching permanently.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: kind
+          in: path
+          required: true
+          schema: { type: string, enum: [photo, signature] }
+        - name: v
+          in: query
+          description: Content fingerprint used to invalidate native image caches after updates.
+          schema: { type: string }
+      responses:
+        "200":
+          description: Original image bytes, with an image Content-Type, ETag and revalidation-only Cache-Control.
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+            image/jpeg:
+              schema: { type: string, format: binary }
+        "304": { description: The original image has not changed }
+        "404": { description: No eligible consultant or embedded image }
+        "500": { description: Image could not be loaded }
   /consultants/{id}/bookable-slots:
     get:
       operationId: getConsultantBookableSlots
