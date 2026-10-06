@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import type { AdminBookingCallbackDevice } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,6 +38,8 @@ export default function AdminBookingsPage() {
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [createType, setCreateType] = useState<"consultation" | "lab" | "teleradiology">("consultation");
+  const [createUserId, setCreateUserId] = useState("");
+  const [createCallbackDeviceId, setCreateCallbackDeviceId] = useState("");
   
   // WhatsApp message state
   const [waMessageBooking, setWaMessageBooking] = useState<any | null>(null);
@@ -196,6 +199,25 @@ export default function AdminBookingsPage() {
     queryKey: ["/api/admin/users"],
   });
 
+  const {
+    data: createCallbackDevices = [],
+    isFetching: callbackDevicesLoading,
+    isError: callbackDevicesError,
+    refetch: refetchCallbackDevices,
+  } = useQuery<AdminBookingCallbackDevice[]>({
+    queryKey: ["/api/admin/users", createUserId, "callback-devices"],
+    queryFn: async () => {
+      const response = await apiRequest("GET", `/api/admin/users/${encodeURIComponent(createUserId)}/callback-devices`);
+      return response.json();
+    },
+    enabled: showCreateDialog && createType === "consultation" && !!createUserId,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchInterval: showCreateDialog && createType === "consultation" && !!createUserId ? 30_000 : false,
+    retry: false,
+  });
+
   const updateBookingMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<Booking> }) => {
       const response = await apiRequest("PATCH", `/api/admin/bookings/${id}`, data);
@@ -259,6 +281,8 @@ export default function AdminBookingsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/bookings"] });
       setShowCreateDialog(false);
+      setCreateUserId("");
+      setCreateCallbackDeviceId("");
       toast({ title: "Booking Created", description: "Booking has been created successfully." });
     },
     onError: (error) => {
@@ -302,6 +326,17 @@ export default function AdminBookingsPage() {
 
   const handleCreateBooking = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (createType === "consultation" && (
+      callbackDevicesLoading || callbackDevicesError ||
+      !createCallbackDevices.some((device) => device.id === createCallbackDeviceId)
+    )) {
+      toast({
+        title: "Callback Device / Assigned User required",
+        description: "Select a current, named, linked device for this Care Seeker before creating the booking.",
+        variant: "destructive",
+      });
+      return;
+    }
     const formData = new FormData(e.currentTarget);
     const userId = formData.get("userId") as string;
     const serviceId = formData.get("serviceId") as string;
@@ -337,7 +372,7 @@ export default function AdminBookingsPage() {
       patientName,
       patientAge,
       patientContact,
-      ...(createType === "consultation" ? { clinicalSummary } : {}),
+      ...(createType === "consultation" ? { clinicalSummary, callbackDeviceId: createCallbackDeviceId } : {}),
       amount,
       status: "booked",
       paymentStatus: "pending",
@@ -441,14 +476,18 @@ export default function AdminBookingsPage() {
           <h1 className="text-2xl font-semibold tracking-tight">All Platform Activity</h1>
           <p className="text-muted-foreground">Monitor and manage all bookings across the platform</p>
         </div>
-        <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+        <Dialog open={showCreateDialog} onOpenChange={(open) => {
+          setShowCreateDialog(open);
+          setCreateUserId("");
+          setCreateCallbackDeviceId("");
+        }}>
           <DialogTrigger asChild>
             <Button data-testid="button-create-booking">
               <Plus className="mr-2 h-4 w-4" />
               Create Booking
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-md">
+          <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Create Booking for User</DialogTitle>
               <DialogDescription>Create a booking on behalf of a seeker</DialogDescription>
@@ -456,7 +495,10 @@ export default function AdminBookingsPage() {
             <form onSubmit={handleCreateBooking} className="space-y-4">
               <div className="space-y-2">
                 <Label>Booking Type</Label>
-                <Select value={createType} onValueChange={(v) => setCreateType(v as any)}>
+                <Select value={createType} onValueChange={(v) => {
+                  setCreateType(v as any);
+                  setCreateCallbackDeviceId("");
+                }}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
@@ -469,7 +511,10 @@ export default function AdminBookingsPage() {
               </div>
               <div className="space-y-2">
                 <Label>Select User</Label>
-                <Select name="userId" required>
+                <Select name="userId" required value={createUserId} onValueChange={(value) => {
+                  setCreateUserId(value);
+                  setCreateCallbackDeviceId("");
+                }}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select a user" />
                   </SelectTrigger>
@@ -482,6 +527,41 @@ export default function AdminBookingsPage() {
                   </SelectContent>
                 </Select>
               </div>
+              {createType === "consultation" && (
+                <div className="space-y-2">
+                  <Label htmlFor="admin-callback-device">Callback Device / Assigned User *</Label>
+                  <Select
+                    name="callbackDeviceId"
+                    required
+                    value={createCallbackDevices.some((device) => device.id === createCallbackDeviceId) ? createCallbackDeviceId : ""}
+                    onValueChange={setCreateCallbackDeviceId}
+                    disabled={!createUserId || callbackDevicesLoading || callbackDevicesError || !createCallbackDevices.length}
+                  >
+                    <SelectTrigger id="admin-callback-device" aria-describedby="admin-callback-device-help">
+                      <SelectValue placeholder={callbackDevicesLoading ? "Loading devices..." : "Select a user / device"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {createCallbackDevices.map((device) => (
+                        <SelectItem key={device.id} value={device.id}>
+                          {device.staffName} — {device.deviceName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p id="admin-callback-device-help" className="text-xs text-muted-foreground" aria-live="polite">
+                    {!createUserId ? "Select the Care Seeker first." :
+                      callbackDevicesLoading ? "Loading current callback assignments..." :
+                      callbackDevicesError ? "Could not load devices. Select a Care Seeker and retry before booking." :
+                      !createCallbackDevices.length ? "No valid linked callback device is available. The Care Seeker must register and link a named device before this consultation can be booked." :
+                      "Choose the user / device that should receive this consultation. No default is selected."}
+                  </p>
+                  {callbackDevicesError && (
+                    <Button type="button" variant="outline" size="sm" onClick={() => refetchCallbackDevices()}>
+                      Retry loading devices
+                    </Button>
+                  )}
+                </div>
+              )}
               <div className="space-y-2">
                 <Label>Select Service</Label>
                 <Select name="serviceId" required>
@@ -540,7 +620,9 @@ export default function AdminBookingsPage() {
                 </div>
               )}
               <DialogFooter>
-                <Button type="submit" disabled={createBookingMutation.isPending}>
+                <Button type="submit" disabled={createBookingMutation.isPending || (createType === "consultation" && (
+                  !createUserId || callbackDevicesLoading || callbackDevicesError || !createCallbackDevices.length
+                ))}>
                   {createBookingMutation.isPending ? "Creating..." : "Create Booking"}
                 </Button>
               </DialogFooter>

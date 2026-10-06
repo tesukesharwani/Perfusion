@@ -9,6 +9,22 @@ import * as zod from 'zod';
 
 
 /**
+ * Admin-only, uncached directory of named, linked, non-archived devices belonging to the selected Care Seeker. Personal numbers and installation identifiers are not returned.
+ * @summary List eligible callback assignments for Admin consultation creation
+ */
+export const ListAdminBookingCallbackDevicesParams = zod.object({
+  "userId": zod.coerce.string()
+})
+
+export const ListAdminBookingCallbackDevicesResponseItem = zod.object({
+  "id": zod.string(),
+  "staffName": zod.string(),
+  "deviceName": zod.string()
+})
+export const ListAdminBookingCallbackDevicesResponse = zod.array(ListAdminBookingCallbackDevicesResponseItem)
+
+
+/**
  * @summary Update editable details on the signed-in user's account
  */
 export const updateOwnProfileBodyFirstNameMax = 255;

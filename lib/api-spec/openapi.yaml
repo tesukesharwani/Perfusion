@@ -11,6 +11,30 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /admin/users/{userId}/callback-devices:
+    get:
+      operationId: listAdminBookingCallbackDevices
+      tags: [admin]
+      summary: List eligible callback assignments for Admin consultation creation
+      description: Admin-only, uncached directory of named, linked, non-archived devices belonging to the selected Care Seeker. Personal numbers and installation identifiers are not returned.
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Eligible assignments; no default is selected
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminBookingCallbackDevice"
+        "400": { description: Selected account is not a Care Seeker }
+        "401": { description: Not authenticated }
+        "403": { description: Admin access required }
+        "404": { description: Care Seeker not found }
   /profile:
     patch:
       operationId: updateOwnProfile
@@ -970,6 +994,13 @@ components:
       required: true
       schema: { type: string }
   schemas:
+    AdminBookingCallbackDevice:
+      type: object
+      required: [id, staffName, deviceName]
+      properties:
+        id: { type: string }
+        staffName: { type: string }
+        deviceName: { type: string }
     OwnProfileUpdate:
       type: object
       properties:

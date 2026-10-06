@@ -7,6 +7,7 @@ import { registerAuthRoutes } from "../auth/routes";
 import type { BookingStatus, UserRole, ProviderType, ProviderStatus, ServiceStatus } from "@workspace/db";
 import { consultants, bookings } from "@workspace/db";
 import { db, getPool } from "../db";
+import type { PoolClient } from "pg";
 import { eq, or, and, isNotNull, notInArray, inArray, sql } from "drizzle-orm";
 import { fireOneBooking } from "../services/consultation-scheduler";
 import multer from "multer";
@@ -5864,7 +5865,35 @@ export async function registerRoutes(
   // For consultation type: performs the same business logic as the user flow
   // (pricing calculation, booking number generation, video room creation, provider linking).
   // For other types: simple pass-through (existing behaviour preserved).
+  app.get("/api/admin/users/:userId/callback-devices", isAdmin, async (req: any, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const seeker = await storage.getUserById(req.params.userId);
+      if (!seeker) return res.status(404).json({ message: "Care Seeker not found" });
+      if (seeker.role !== "care_seeker") {
+        return res.status(400).json({ message: "Selected account is not a Care Seeker" });
+      }
+      // Return only selection labels, never personal numbers or installation IDs.
+      // is_active is a future-booking preference, not eligibility for explicit selection.
+      const { rows } = await getPool().query(
+        `SELECT id, staff_name AS "staffName", device_name AS "deviceName"
+         FROM consultation_callback_devices
+         WHERE user_id = $1 AND archived_at IS NULL
+           AND NULLIF(btrim(staff_name), '') IS NOT NULL
+           AND NULLIF(btrim(device_name), '') IS NOT NULL
+           AND NULLIF(btrim(phone_number), '') IS NOT NULL
+           AND NULLIF(btrim(installation_id), '') IS NOT NULL
+         ORDER BY created_at, id`,
+        [req.params.userId],
+      );
+      return res.json(rows);
+    } catch {
+      return res.status(500).json({ message: "Could not load callback devices. Please try again." });
+    }
+  });
+
   app.post("/api/admin/bookings", isAdmin, async (req: any, res) => {
+    let callbackDeviceGuardClient: PoolClient | null = null;
     try {
       const bookingData: any = { ...req.body };
 
@@ -5882,6 +5911,36 @@ export async function registerRoutes(
         if (seeker.role !== "care_seeker") {
           return res.status(400).json({ message: "Selected account is not a Care Seeker" });
         }
+
+        // Admin must explicitly choose this consultation's destination. Never
+        // inherit an account default, a prior booking, or the ward/cellular number.
+        if (typeof bookingData.callbackDeviceId !== "string" ||
+            !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(bookingData.callbackDeviceId)) {
+          return res.status(400).json({ message: "Select a Callback Device / Assigned User for this consultation before creating the booking." });
+        }
+        callbackDeviceGuardClient = await getPool().connect();
+        await callbackDeviceGuardClient.query("BEGIN");
+        // Mirror the existing Seeker guard without changing its default behavior.
+        await callbackDeviceGuardClient.query(
+          "SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE",
+          [bookingData.userId],
+        );
+        const device = await callbackDeviceGuardClient.query(
+          `SELECT id FROM consultation_callback_devices
+           WHERE id = $1 AND user_id = $2 AND archived_at IS NULL
+             AND NULLIF(btrim(staff_name), '') IS NOT NULL
+             AND NULLIF(btrim(device_name), '') IS NOT NULL
+             AND NULLIF(btrim(phone_number), '') IS NOT NULL
+             AND NULLIF(btrim(installation_id), '') IS NOT NULL
+           FOR SHARE`,
+          [bookingData.callbackDeviceId, bookingData.userId],
+        );
+        if (!device.rows.length) {
+          return res.status(400).json({ message: "The selected Callback Device / Assigned User is no longer valid for this Care Seeker. Select a current, named, linked device." });
+        }
+        bookingData.callbackDeviceId = device.rows[0].id;
+        bookingData.callbackDeviceConfirmedAt = new Date();
+        bookingData.callbackDeviceRemindedAt = null;
 
         // ── Resolve consultant → provider ────────────────────────────────────
         const consultant = await storage.getConsultantById(bookingData.serviceId);
@@ -5955,6 +6014,16 @@ export async function registerRoutes(
     } catch (error: any) {
       console.error("Error creating admin booking:", error);
       res.status(500).json({ message: error?.message || "Failed to create booking" });
+    } finally {
+      if (callbackDeviceGuardClient) {
+        // This transaction only guards directory rows; the existing booking
+        // insert remains unchanged. Release the guard on every exit path.
+        try {
+          await callbackDeviceGuardClient.query("ROLLBACK");
+        } finally {
+          callbackDeviceGuardClient.release();
+        }
+      }
     }
   });
 

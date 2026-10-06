@@ -20,6 +20,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdminBookingCallbackDevice,
   AdminConsultationCallbackDevice,
   BookingCallInfo,
   CallStatus,
@@ -82,6 +83,84 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+export const getListAdminBookingCallbackDevicesUrl = (userId: string,) => {
+
+
+
+
+  return `/api/admin/users/${userId}/callback-devices`
+}
+
+/**
+ * Admin-only, uncached directory of named, linked, non-archived devices belonging to the selected Care Seeker. Personal numbers and installation identifiers are not returned.
+ * @summary List eligible callback assignments for Admin consultation creation
+ */
+export const listAdminBookingCallbackDevices = async (userId: string, options?: RequestInit): Promise<AdminBookingCallbackDevice[]> => {
+
+  return customFetch<AdminBookingCallbackDevice[]>(getListAdminBookingCallbackDevicesUrl(userId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminBookingCallbackDevicesQueryKey = (userId: string,) => {
+    return [
+    `/api/admin/users/${userId}/callback-devices`
+    ] as const;
+    }
+
+
+export const getListAdminBookingCallbackDevicesQueryOptions = <TData = Awaited<ReturnType<typeof listAdminBookingCallbackDevices>>, TError = ErrorType<void>>(userId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminBookingCallbackDevices>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminBookingCallbackDevicesQueryKey(userId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminBookingCallbackDevices>>> = ({ signal }) => listAdminBookingCallbackDevices(userId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(userId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminBookingCallbackDevices>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAdminBookingCallbackDevicesQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminBookingCallbackDevices>>>
+export type ListAdminBookingCallbackDevicesQueryError = ErrorType<void>
+
+
+/**
+ * @summary List eligible callback assignments for Admin consultation creation
+ */
+
+export function useListAdminBookingCallbackDevices<TData = Awaited<ReturnType<typeof listAdminBookingCallbackDevices>>, TError = ErrorType<void>>(
+ userId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminBookingCallbackDevices>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAdminBookingCallbackDevicesQueryOptions(userId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
 
 
 

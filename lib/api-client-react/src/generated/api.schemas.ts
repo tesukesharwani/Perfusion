@@ -5,6 +5,12 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface AdminBookingCallbackDevice {
+  id: string;
+  staffName: string;
+  deviceName: string;
+}
+
 export interface OwnProfileUpdate {
   /**
      * @maxLength 255

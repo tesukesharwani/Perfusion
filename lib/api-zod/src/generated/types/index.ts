@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './adminBookingCallbackDevice';
 export * from './adminConsultationCallbackDevice';
 export * from './bookableSlot';
 export * from './bookingCallInfo';
