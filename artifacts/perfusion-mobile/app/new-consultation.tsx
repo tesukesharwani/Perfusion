@@ -113,6 +113,17 @@ function timeLabel(value: string) {
   return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${suffix}`;
 }
 
+// Consultant-card presentation only; never replace the slot's booking label.
+function nextAvailableSlotLabel(slot: BookableSlot) {
+  const today = istDate(new Date());
+  const dateLabel = slot.date === today
+    ? "Today"
+    : slot.date === shiftDate(today, 1)
+      ? "Tomorrow"
+      : prettyDate(slot.date, { weekday: "long", day: "2-digit", month: "short" });
+  return `${dateLabel}, ${timeLabel(slot.start)}`;
+}
+
 export default function NewConsultationScreen() {
   const palette = useColors();
   const insets = useSafeAreaInsets();
@@ -868,7 +879,7 @@ function ConsultantCard({
             <Text style={[styles.nextLabel, { color: palette.mutedForeground }]}>NEXT AVAILABLE</Text>
             <Pressable onPress={() => onChoose(next)} style={[styles.nextChip, { backgroundColor: palette.greenTint }]}>
               <Feather name="clock" size={13} color={palette.success} />
-              <Text style={[styles.nextChipText, { color: palette.success }]}>{next.appointmentSlot || `${prettyDate(next.date)} · ${timeLabel(next.start)}`}</Text>
+              <Text style={[styles.nextChipText, { color: palette.success }]}>{nextAvailableSlotLabel(next)}</Text>
             </Pressable>
           </View>
           <Pressable onPress={onOpenSlots} style={styles.allSlots} accessibilityRole="button">
