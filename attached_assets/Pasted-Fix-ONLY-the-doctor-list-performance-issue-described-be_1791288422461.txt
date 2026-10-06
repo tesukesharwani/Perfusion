@@ -1,0 +1,115 @@
+Fix ONLY the doctor-list performance issue described below.
+
+### Issue
+
+On the **Seeker** side, doctor/consultant lists are taking approximately **30–60 seconds** to appear.
+
+This happens in:
+
+1. **Seeker → Dashboard → Book New Consultation → Doctor list**
+2. **Seeker → Dashboard → Consultations → Doctor/consultation-related list**
+
+Do NOT assume the cause. It could be database queries, backend/API latency, repeated requests, frontend rendering, refetching, caching, query configuration, data processing, or another bottleneck.
+
+### Required approach
+
+First identify the **actual bottleneck** by tracing:
+
+**Seeker screen → API/request(s) → backend → database/query → response → mobile processing → rendering**
+
+Check specifically for:
+- Duplicate or repeated API calls
+- Unnecessary refetching/state-triggered requests
+- Slow database queries or missing useful indexes
+- N+1 queries
+- Sequential requests that unnecessarily delay the result
+- Excessive data fetching/processing
+- TanStack Query/cache configuration causing unnecessary reloads
+- Backend processing unrelated to the doctor list
+- Frontend processing/rendering delays
+
+Only fix what the investigation shows is actually responsible.
+
+If both entry points use the same API/query, optimize the shared source rather than creating separate fixes.
+
+### Critical: Mobile ↔ Web impact check
+
+**Before making any changes, determine whether the affected code, API, backend, database, shared component, query, service, or dependency is also used by the Perfusion mobile app.**
+
+The mobile app is nearly ready and must not be broken while fixing the web app.
+
+Before implementation, clearly tell me:
+
+1. What is causing the slow loading.
+2. What you intend to change.
+3. Whether that code/path is shared with mobile.
+4. If there is any possible mobile impact, exactly what could be affected and how you will isolate/protect the mobile behavior.
+
+**If there is any meaningful risk to the mobile app, stop and wait for my confirmation before making the change.**
+
+### Preserve existing behavior
+
+The optimization must maintain:
+- Same doctors and same information
+- Same availability logic
+- Same filtering/sorting
+- Same eligibility and booking rules
+- Same authentication and permissions
+- Same API behavior unless a change is genuinely required
+- Same UI and navigation
+- Same Provider functionality
+
+Do NOT:
+- Remove or reduce doctors/data just to make it faster
+- Add arbitrary timeouts
+- Use mock/placeholder data
+- Disable required requests
+- Add pagination that changes the current experience
+- Make unnecessary schema/API changes
+- Perform broad performance refactoring
+- Clean up unrelated code
+
+### Implementation
+
+Once the root cause is confirmed, make the **smallest clean, targeted change** that materially improves loading speed.
+
+If the database is responsible, optimize only the relevant query/index safely.
+
+If the backend is responsible, optimize only the relevant endpoint/service.
+
+If frontend requests/refetching are responsible, fix the existing request/cache flow.
+
+Reuse existing TanStack Query/cache architecture where appropriate rather than introducing a new state-management system.
+
+Do not change business logic merely for performance.
+
+### Before implementation
+
+Briefly tell me:
+- What you understood
+- What you found as the likely/actual bottleneck
+- What you intend to change
+- Whether mobile is affected
+
+**Then WAIT for my confirmation before building.**
+
+### Important
+
+Diagnose comprehensively but work quickly. Do not wander, over-engineer, or perform broad refactoring.
+
+**Do not spend time testing after implementation—I will test it myself.**
+
+Before finishing, do a focused regression check in your reasoning to ensure the change does not introduce issues for:
+- Seeker
+- Provider
+- Mobile
+- Web
+- Doctor availability
+- Consultation booking
+- Authentication/permissions
+- Shared APIs/services
+- Other screens using the same data
+
+The goal is:
+
+**Same data + same functionality + same business rules + significantly faster doctor-list loading + no mobile regression.**
