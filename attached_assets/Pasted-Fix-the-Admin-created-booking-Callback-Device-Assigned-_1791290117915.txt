@@ -1,0 +1,59 @@
+Fix the **Admin-created booking → Callback Device (Assigned User)** flow.
+
+### Issue
+
+When a consultation booking is created by **Admin**, there is currently no option to select a **Callback Device / Assigned User**.
+
+This can result in an old or incorrect ward/device number being associated with the booking. If the callback device is incorrect or missing, the consultation call may not reach anyone.
+
+### Expected behavior
+
+When Admin creates a booking:
+
+- Add a **Callback Device / Assigned User** selection field to the booking flow.
+- The field must be **mandatory**.
+- Admin must explicitly select the correct current callback device/assigned user before the booking can be created.
+- Do **not** silently use an old/stale callback device or ward number as the default.
+- If no callback device is selected, prevent booking creation and clearly indicate that selection is required.
+- The selected callback device/assigned user must be correctly associated with that consultation and used by the existing calling flow.
+
+### Important
+
+This is specifically for **Admin-created bookings**. Do not change the existing Seeker booking flow unless the investigation shows that the same shared logic must be updated.
+
+Before making changes, trace how callback device/assigned user is currently stored and associated with bookings, including how old/stale devices can be carried forward.
+
+### Mobile ↔ Web impact check
+
+Before implementation, determine whether the booking/callback-device logic, API, backend, database, or shared components are used by the **nearly-ready mobile app**.
+
+Clearly tell me:
+
+1. What currently causes the old/missing callback device.
+2. Where the callback device is stored and selected.
+3. What you intend to change.
+4. Whether the change is shared with mobile.
+5. If there is any mobile impact, exactly what could be affected and how you will protect the mobile behavior.
+
+**If there is meaningful mobile impact, stop and wait for my confirmation before making changes.**
+
+Before making changes, briefly tell me what you understood, the root cause/areas you will inspect, and the intended fix. **Wait for my confirmation before building.**
+
+Implement the **smallest clean fix**. Do not perform broad refactoring or change unrelated booking/calling logic.
+
+**Do not spend time testing after implementation—I will test it myself.**
+
+Also check for regression risks involving:
+- Admin-created bookings
+- Seeker-created bookings
+- Callback device selection
+- Existing assigned users
+- Calling/ringing
+- Notifications
+- Old/stale callback-device data
+- Provider and Seeker workflows
+- Mobile and Web behavior
+
+The key requirement is:
+
+**Every Admin-created booking must have an explicitly selected, current Callback Device / Assigned User before the booking can be created, so the call has a valid destination.**
