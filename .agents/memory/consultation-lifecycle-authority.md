@@ -23,6 +23,12 @@ New routine consultation slots remain bookable only while the server time is str
 
 **How to apply:** Enforce the cutoff in shared slot generation and immediately before booking persistence. Keep client availability displays aligned, but leave lifecycle status timing unchanged.
 
+The Web Seeker's same-day picker should offer remaining individual slots whose actual start is strictly after the current IST time. Do not expire a whole availability window because its opening time has passed. This visibility requirement does not authorize changing the API's existing booking grace period, slot duration/generation, or future-date choices.
+
+**Why:** The user explicitly requested remaining choices within an active window while restricting the fix to Web slot visibility and preserving those other behaviors.
+
+**How to apply:** Distinguish the provider's availability window from the actual appointment start, and distinguish visible future choices from server-side booking eligibility. Reuse existing server-generated choices rather than inventing a replacement scheduling policy.
+
 Relative schedule labels (“Today” and “Tomorrow”) refer to IST calendar days, independently of the phone's timezone. Use the saved appointment date; never assign the viewing date or current year to an undated legacy slot. Relative labels are presentation only and must not replace persisted appointment labels.
 
 **Why:** The user wants concise Dashboard date context without changing consultation scheduling or timezone handling. Phone-local date parsing can show a different day from the server-owned IST consultation schedule.

@@ -23,10 +23,13 @@ import { useCreateCaseFileAttachment } from "@workspace/api-client-react";
 import {
   getListCallbackDeviceRemindersQueryKey,
   getListConsultationDevicesQueryKey,
+  getGetConsultantBookableSlotsQueryKey,
   useCreateConsultationDevice,
+  useGetConsultantBookableSlots,
   useListConsultationDevices,
 } from "@workspace/api-client-react";
 import { getCallbackInstallationId } from "@/lib/callback-device";
+import { filterPastTimeWindows, getIstClock, IST_TIME_ZONE } from "@/lib/consultation-slot-visibility";
 import { useAuth } from "@/hooks/use-auth";
 import type { Consultant, ConsultantSlotOverride, SlotSeries } from "@shared/schema";
 
@@ -74,66 +77,14 @@ const followUpBookingSchema = z.object({
 type BookingFormData = z.infer<typeof bookingSchema>;
 
 // ── Slot helpers ──────────────────────────────────────────────────────────────
-const IST_TIME_ZONE = "Asia/Kolkata";
 const IST_DAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const LEGACY_SLOT_UNAVAILABLE_MESSAGE =
   "This saved weekly schedule has no appointment date, so it cannot be booked. Please contact the consultant for date-specific availability.";
-
-function getIstClock(now = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: IST_TIME_ZONE,
-    weekday: "short",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(now);
-  const value = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((part) => part.type === type)?.value ?? "";
-  const year = Number(value("year"));
-  const month = Number(value("month"));
-  const day = Number(value("day"));
-  return {
-    year,
-    month,
-    day,
-    weekday: value("weekday"),
-    minutes: Number(value("hour")) * 60 + Number(value("minute")),
-    date: `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
-  };
-}
 
 function getIstWeekday(dateString: string): string {
   const [year, month, day] = dateString.split("-").map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
   return IST_DAYS_SHORT[date.getUTCDay()];
-}
-
-function parseTimeToMinutes(timeStr: string): number {
-  const m = timeStr.match(/(\d+):(\d+)\s*(AM|PM)/i);
-  if (!m) return 0;
-  let h = parseInt(m[1]);
-  const min = parseInt(m[2]);
-  const ampm = m[3].toUpperCase();
-  if (ampm === "PM" && h !== 12) h += 12;
-  if (ampm === "AM" && h === 12) h = 0;
-  return h * 60 + min;
-}
-
-/** For today, hide windows whose actual start plus 15 minutes has passed. */
-function filterPastTimeWindows(
-  windows: { from: string; to: string }[],
-  dateStr: string,
-): { from: string; to: string }[] {
-  const now = getIstClock();
-  const filtered = dateStr < now.date
-    ? []
-    : dateStr === now.date
-    ? windows.filter((w) => parseTimeToMinutes(w.from) + 15 > now.minutes)
-    : windows;
-  return [...filtered].sort((a, b) => parseTimeToMinutes(a.from) - parseTimeToMinutes(b.from));
 }
 
 export default function ConsultationBookingPage() {
@@ -198,6 +149,28 @@ export default function ConsultationBookingPage() {
   const isCalendarMode = !isLoading && !!consultant && consultantAvailableSlots.length === 0 &&
     (consultantSlotSeries.length > 0 || (consultantAvailableDays.length > 0 && !!consultantFrom));
 
+  const isTodaySelected = selectedDate === getIstClock().date;
+  const todaySlotParams = {
+    start: selectedDate ?? getIstClock().date,
+    end: selectedDate ?? getIstClock().date,
+  };
+  const {
+    data: todaySlotData,
+    isLoading: todaySlotsLoading,
+    isError: todaySlotsError,
+    dataUpdatedAt: todaySlotsUpdatedAt,
+  } = useGetConsultantBookableSlots(id ?? "", todaySlotParams, {
+    query: {
+      queryKey: getGetConsultantBookableSlotsQueryKey(id ?? "", todaySlotParams),
+      enabled: !!id && isCalendarMode && isTodaySelected,
+      staleTime: 0,
+      refetchInterval: 15000,
+      refetchOnWindowFocus: true,
+      notifyOnChangeProps: "all",
+    },
+  });
+  const todayBookableSlots = todaySlotData?.dates.flatMap(date => date.slots) ?? [];
+
   const { data: slotOverrides = [], isLoading: slotOverridesLoading } = useQuery<ConsultantSlotOverride[]>({
     queryKey: ["/api/consultants", id, "public-slot-overrides"],
     queryFn: async () => {
@@ -258,6 +231,15 @@ export default function ConsultationBookingPage() {
       investigations: "",
     },
   });
+
+  useEffect(() => {
+    if (!isTodaySelected || todaySlotsLoading || todaySlotsError || !todaySlotData || !selectedDate) return;
+    const selectedSlot = form.getValues("appointmentSlot");
+    if (selectedSlot && !filterPastTimeWindows([], selectedDate, todayBookableSlots)
+      .some(slot => slot.appointmentSlot === selectedSlot)) {
+      form.setValue("appointmentSlot", "");
+    }
+  }, [selectedDate, isTodaySelected, todaySlotData, todaySlotsUpdatedAt, todaySlotsLoading, todaySlotsError, form]);
 
   useEffect(() => {
     if (callbackDevicesLoading) return;
@@ -902,7 +884,13 @@ export default function ConsultationBookingPage() {
                                   Available slots on <span className="font-medium text-foreground">{formatDateLabel(selectedDate)}</span>
                                 </p>
                                 {(() => {
-                                  const windows = filterPastTimeWindows(getTimeWindowsForDate(selectedDate), selectedDate);
+                                  if (isTodaySelected && todaySlotsLoading) {
+                                    return <p className="text-sm text-muted-foreground">Loading available slots…</p>;
+                                  }
+                                  if (isTodaySelected && todaySlotsError) {
+                                    return <p className="text-sm text-muted-foreground">Could not load available slots. Please try again.</p>;
+                                  }
+                                  const windows = filterPastTimeWindows(getTimeWindowsForDate(selectedDate), selectedDate, todayBookableSlots);
                                   if (windows.length === 0) {
                                     return <p className="text-sm text-muted-foreground">No slots available for today — all windows have passed.</p>;
                                   }
@@ -915,8 +903,8 @@ export default function ConsultationBookingPage() {
                                         <SelectValue placeholder="Select a time slot" />
                                       </SelectTrigger>
                                       <SelectContent>
-                                        {windows.map(({ from, to }, idx) => {
-                                          const slotLabel = `${formatDateLabel(selectedDate)}, ${from}${to ? ` – ${to}` : ""}`;
+                                        {windows.map(({ from, to, appointmentSlot }, idx) => {
+                                          const slotLabel = appointmentSlot ?? `${formatDateLabel(selectedDate)}, ${from}${to ? ` – ${to}` : ""}`;
                                           return (
                                             <SelectItem key={idx} value={slotLabel} data-testid={`option-time-slot-${idx}`}>
                                               {from}{to ? ` – ${to}` : ""}
@@ -1405,7 +1393,13 @@ export default function ConsultationBookingPage() {
                                   Available slots on <span className="font-medium text-foreground">{formatDateLabel(selectedDate)}</span>
                                 </p>
                                 {(() => {
-                                  const windows = filterPastTimeWindows(getTimeWindowsForDate(selectedDate), selectedDate);
+                                  if (isTodaySelected && todaySlotsLoading) {
+                                    return <p className="text-sm text-muted-foreground">Loading available slots…</p>;
+                                  }
+                                  if (isTodaySelected && todaySlotsError) {
+                                    return <p className="text-sm text-muted-foreground">Could not load available slots. Please try again.</p>;
+                                  }
+                                  const windows = filterPastTimeWindows(getTimeWindowsForDate(selectedDate), selectedDate, todayBookableSlots);
                                   if (windows.length === 0) {
                                     return <p className="text-sm text-muted-foreground">No slots available for today — all windows have passed.</p>;
                                   }
@@ -1418,8 +1412,8 @@ export default function ConsultationBookingPage() {
                                         <SelectValue placeholder="Select a time slot" />
                                       </SelectTrigger>
                                       <SelectContent>
-                                        {windows.map(({ from, to }, idx) => {
-                                          const slotLabel = `${formatDateLabel(selectedDate)}, ${from}${to ? ` – ${to}` : ""}`;
+                                        {windows.map(({ from, to, appointmentSlot }, idx) => {
+                                          const slotLabel = appointmentSlot ?? `${formatDateLabel(selectedDate)}, ${from}${to ? ` – ${to}` : ""}`;
                                           return (
                                             <SelectItem key={idx} value={slotLabel} data-testid={`option-time-slot-${idx}`}>
                                               {from}{to ? ` – ${to}` : ""}

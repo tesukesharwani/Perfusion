@@ -1,0 +1,75 @@
+### BUG FIX — Care Seeker Cannot See Available Consultation Slots
+
+There is an issue in the Web application:
+
+Care Seeker → Consultation → Slot Selection
+
+A consultation slot is available from the consultant/provider's end, but the Care Seeker is unable to see/book the slot when trying to book for the current day.
+
+### Example of the issue
+
+Suppose the consultant has configured an availability window:
+
+**9:00 AM – 5:00 PM**
+
+If a Care Seeker tries to book a consultation **today at 10:00 AM**, the system currently shows:
+
+**"No slots available for today — all windows have passed."**
+
+This appears to be happening because the system is treating the entire availability window as unavailable once its starting time (9:00 AM) has already passed.
+
+That is incorrect.
+
+### Expected behavior
+
+If the provider's availability is:
+
+**9:00 AM – 5:00 PM**
+
+and the current time is, for example, **10:00 AM**, the 9:00 AM portion has already passed, but the availability window itself has NOT passed.
+
+The Care Seeker should still be able to see and book the consultation slots that are available **after the current time and before 5:00 PM**.
+
+For example:
+
+- Current time: 8:00 AM → slots from 9:00 AM onward should be available.
+- Current time: 10:00 AM → slots after 10:00 AM should be available.
+- Current time: 3:00 PM → remaining slots before 5:00 PM should be available.
+- Current time: 5:00 PM or later → the availability window for today should correctly be considered passed.
+
+### Important
+
+Please investigate the slot-availability/time filtering logic and fix the root cause.
+
+The system should compare the **actual consultation slot time** against the current time, rather than treating the entire provider availability window as expired simply because the window's start time has passed.
+
+Also make sure the correct timezone is being used consistently when comparing the current time with the provider's availability and consultation slots.
+
+### Scope restriction
+
+ONLY fix this consultation slot availability issue.
+
+Do NOT change:
+- Provider availability configuration
+- Consultation booking flow unrelated to slot visibility
+- Slot duration or slot-generation rules
+- Provider/mobile functionality
+- Callback-device functionality
+- UI/design
+- Database structure
+- Any unrelated APIs or features
+
+Do not make speculative changes.
+
+If an existing shared slot-generation or time-filtering function is responsible for this bug, modify only the minimum necessary logic required to correct this behavior.
+
+### Regression protection
+
+After fixing the issue, verify both cases:
+
+1. A Care Seeker booking **today during an active availability window** can see the remaining valid slots.
+2. A Care Seeker booking **after the entire availability window has ended** correctly sees no slots.
+
+Also verify that future dates continue to work exactly as they currently do.
+
+Fix ONLY this issue and do not introduce changes or new errors anywhere else in the application.
