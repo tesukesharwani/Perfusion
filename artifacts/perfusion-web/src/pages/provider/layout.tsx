@@ -180,7 +180,7 @@ export default function ProviderLayout({ children }: { children: React.ReactNode
               </Button>
             </div>
           </header>
-          <main className="flex-1 overflow-auto p-6">{children}</main>
+          <main className="flex-1 overflow-auto p-3 sm:p-6">{children}</main>
         </div>
       </div>
     </SidebarProvider>

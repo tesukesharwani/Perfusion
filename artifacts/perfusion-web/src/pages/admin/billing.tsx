@@ -253,7 +253,7 @@ export default function AdminBillingPage() {
               <Card key={inv.id} className={isOverdue ? "border-red-300 dark:border-red-800" : ""} data-testid={`card-admin-invoice-${inv.id}`}>
                 <CardContent className="p-4">
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                    <div className="space-y-1 flex-1">
+                    <div className="space-y-1 flex-1 min-w-0 break-words">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-medium">{inv.serviceName}</span>
                         <Badge variant="outline" className="text-xs capitalize">{inv.bookingType}</Badge>
@@ -270,7 +270,7 @@ export default function AdminBillingPage() {
                         {inv.marginAmount && <span className="text-emerald-600">Profit: ₹{parseFloat(inv.marginAmount).toFixed(2)} ({inv.marginPercent}%)</span>}
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
                       <div className="text-right mr-3">
                         <div className="text-lg font-bold">₹{parseFloat(inv.amount || "0").toFixed(2)}</div>
                         {outstanding > 0 && inv.paymentStatus !== "paid" && (

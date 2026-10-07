@@ -63,7 +63,7 @@ function DocInlineViewer({ url, index, prefix }: { url: string; index: number; p
         <img
           src={url}
           alt={label}
-          className="w-full rounded border object-contain max-h-[500px] bg-muted"
+          className="mx-auto block h-auto w-auto max-w-full rounded border object-contain max-h-[min(50dvh,500px)] md:max-h-[500px] md:w-full bg-muted"
         />
       ) : isPdf && isMobile ? (
         <a
@@ -762,7 +762,7 @@ export default function ProviderBookingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Booking Requests</h1>
           <p className="text-muted-foreground">

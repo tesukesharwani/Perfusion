@@ -116,7 +116,7 @@ function InlineDocument({ url, label }: { url: string; label: string }) {
             <img
               src={url}
               alt={label}
-              className="w-full rounded border object-contain max-h-[600px] bg-muted cursor-pointer"
+              className="mx-auto block h-auto w-auto max-w-full rounded border object-contain max-h-[min(50dvh,600px)] md:max-h-[600px] md:w-full bg-muted cursor-pointer"
               onError={() => setImgError(true)}
               onClick={() => setMaximized(true)}
               data-testid={`img-clinical-doc-${label}`}
@@ -150,7 +150,7 @@ function InlineDocument({ url, label }: { url: string; label: string }) {
 
       {/* Fullscreen dialog — works on all mobile browsers */}
       <Dialog open={maximized} onOpenChange={setMaximized}>
-        <DialogContent className="max-w-none w-screen h-[100dvh] p-0 flex flex-col gap-0 rounded-none">
+        <DialogContent className="max-w-none max-h-none w-screen h-[100dvh] p-0 flex flex-col gap-0 rounded-none">
           <DialogHeader className="px-4 py-2 border-b flex-row items-center justify-between shrink-0">
             <DialogTitle className="text-sm font-medium truncate pr-8">{label}</DialogTitle>
             <a
@@ -266,7 +266,7 @@ export function ClinicalPanel({ booking, isProvider, inCallDocs, onDocUploaded }
 
   return (
     <div
-      className="w-[400px] shrink-0 flex flex-col border-l bg-background overflow-hidden"
+      className="w-full md:w-[400px] shrink-0 flex flex-col border-l bg-background overflow-hidden"
       data-testid="clinical-panel"
     >
       {/* Panel header */}

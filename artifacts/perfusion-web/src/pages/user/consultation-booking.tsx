@@ -1035,9 +1035,9 @@ export default function ConsultationBookingPage() {
                         <div className="mt-3 space-y-1">
                           {reportFiles.map((file, i) => (
                             <div key={i} className="flex items-center justify-between rounded border p-2 text-sm">
-                              <div className="flex items-center gap-2">
+                              <div className="flex min-w-0 flex-1 items-center gap-2">
                                 <FileText className="h-3 w-3" />
-                                <span className="truncate max-w-[200px]">{file.name}</span>
+                                <span className="min-w-0 truncate max-w-[200px]">{file.name}</span>
                               </div>
                               <Button type="button" variant="ghost" size="icon" onClick={() => removeReportFile(i)} data-testid={`button-remove-report-${i}`}>
                                 <X className="h-3 w-3" />
@@ -1063,9 +1063,9 @@ export default function ConsultationBookingPage() {
                         <div className="mt-3 space-y-1">
                           {chartFiles.map((file, i) => (
                             <div key={i} className="flex items-center justify-between rounded border p-2 text-sm">
-                              <div className="flex items-center gap-2">
+                              <div className="flex min-w-0 flex-1 items-center gap-2">
                                 <FileText className="h-3 w-3" />
-                                <span className="truncate max-w-[200px]">{file.name}</span>
+                                <span className="min-w-0 truncate max-w-[200px]">{file.name}</span>
                               </div>
                               <Button type="button" variant="ghost" size="icon" onClick={() => removeChartFile(i)} data-testid={`button-remove-chart-${i}`}>
                                 <X className="h-3 w-3" />
@@ -1753,9 +1753,9 @@ export default function ConsultationBookingPage() {
                         <div className="mt-3 space-y-1">
                           {reportFiles.map((file, i) => (
                             <div key={i} className="flex items-center justify-between rounded border p-2 text-sm">
-                              <div className="flex items-center gap-2">
+                              <div className="flex min-w-0 flex-1 items-center gap-2">
                                 <FileText className="h-3 w-3" />
-                                <span className="truncate max-w-[200px]">{file.name}</span>
+                                <span className="min-w-0 truncate max-w-[200px]">{file.name}</span>
                               </div>
                               <Button type="button" variant="ghost" size="icon" onClick={() => removeReportFile(i)} data-testid={`button-remove-report-${i}`}>
                                 <X className="h-3 w-3" />
@@ -1780,9 +1780,9 @@ export default function ConsultationBookingPage() {
                         <div className="mt-3 space-y-1">
                           {chartFiles.map((file, i) => (
                             <div key={i} className="flex items-center justify-between rounded border p-2 text-sm">
-                              <div className="flex items-center gap-2">
+                              <div className="flex min-w-0 flex-1 items-center gap-2">
                                 <FileText className="h-3 w-3" />
-                                <span className="truncate max-w-[200px]">{file.name}</span>
+                                <span className="min-w-0 truncate max-w-[200px]">{file.name}</span>
                               </div>
                               <Button type="button" variant="ghost" size="icon" onClick={() => removeChartFile(i)} data-testid={`button-remove-chart-${i}`}>
                                 <X className="h-3 w-3" />

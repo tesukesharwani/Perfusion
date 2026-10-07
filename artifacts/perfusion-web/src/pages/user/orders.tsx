@@ -161,7 +161,7 @@ function InlineDocument({ url, label }: { url: string; label: string }) {
 
       {/* Fullscreen dialog — works on all mobile browsers */}
       <Dialog open={maximized} onOpenChange={setMaximized}>
-        <DialogContent className="max-w-none w-screen h-[100dvh] p-0 flex flex-col gap-0 rounded-none">
+        <DialogContent className="max-w-none max-h-none w-screen h-[100dvh] p-0 flex flex-col gap-0 rounded-none">
           <DialogHeader className="px-4 py-2 border-b flex-row items-center justify-between shrink-0">
             <DialogTitle className="text-sm font-medium truncate pr-8">{label}</DialogTitle>
             <a

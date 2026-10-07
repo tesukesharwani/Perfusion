@@ -549,11 +549,11 @@ export default function CaseFilePage() {
       </div>
 
       {/* Main Workspace */}
-      <div className="flex-1 flex overflow-hidden flex-col md:flex-row">
+      <div className="flex-1 min-h-0 flex overflow-y-auto lg:overflow-hidden flex-col lg:flex-row">
 
         {/* Left Pane - Context */}
-        <aside className="w-full md:w-[400px] lg:w-[450px] border-r bg-sidebar flex-none flex flex-col overflow-hidden">
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col h-full">
+        <aside className="w-full lg:w-[450px] max-h-[50dvh] lg:max-h-none min-h-0 border-r bg-sidebar flex-none flex flex-col overflow-hidden">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-1 min-h-0 flex-col">
             <div className="px-4 pt-3 pb-0 border-b bg-card shrink-0">
               <TabsList className="w-full bg-muted/50 p-1">
                 <TabsTrigger value="overview" className="flex-1 text-xs data-[state=active]:bg-card">Overview</TabsTrigger>
@@ -564,7 +564,7 @@ export default function CaseFilePage() {
               </TabsList>
             </div>
 
-            <ScrollArea className="flex-1">
+            <ScrollArea className="flex-1 min-h-0">
               <div className="p-4">
                 <TabsContent value="overview" className="m-0 space-y-6">
                   {/* Clinical Summary */}
@@ -770,7 +770,7 @@ export default function CaseFilePage() {
         </aside>
 
         {/* Right Pane - Chat Stream */}
-        <main className="flex-1 flex flex-col min-w-0 bg-background relative">
+        <main className="flex-1 flex flex-col min-w-0 min-h-[20rem] lg:min-h-0 bg-background relative">
           <div className="flex-none p-3 border-b bg-card/50 backdrop-blur shrink-0 z-10 flex items-center justify-between">
             <h2 className="text-sm font-semibold">Secure Messaging</h2>
             {caps.readOnly && <Badge variant="secondary" className="text-[10px]">Read Only</Badge>}
@@ -866,15 +866,15 @@ export default function CaseFilePage() {
                 {msgs.map((msg) => {
                   const isMe = msg.senderRole === user?.role;
                   return (
-                    <div key={msg.id} className={`flex flex-col max-w-[85%] ${isMe ? 'ml-auto items-end' : 'mr-auto items-start'}`}>
+                    <div key={msg.id} className={`flex min-w-0 flex-col max-w-[85%] ${isMe ? 'ml-auto items-end' : 'mr-auto items-start'}`}>
                       {!isMe && <span className="text-[10px] text-muted-foreground mb-1 ml-1 capitalize">{msg.senderRole}</span>}
 
                       {msg.kind === 'attachment' && msg.attachment ? (
-                        <div className={`p-3 rounded-2xl border ${isMe ? 'bg-primary/5 border-primary/20 rounded-br-sm' : 'bg-card border-border rounded-bl-sm'} shadow-sm`}>
+                        <div className={`p-3 rounded-2xl border ${isMe ? 'bg-primary/5 border-primary/20 rounded-br-sm' : 'bg-card border-border rounded-bl-sm'} shadow-sm max-w-full min-w-0`}>
                           <AttachmentViewer attachment={msg.attachment} bookingId={bookingId} />
                         </div>
                       ) : msg.kind === 'clinical_advisory_reference' ? (
-                        <div className={`p-4 rounded-2xl border ${isMe ? 'bg-primary/10 border-primary/30 rounded-br-sm' : 'bg-card border-border rounded-bl-sm'} shadow-sm w-full min-w-[250px]`}>
+                        <div className={`p-4 rounded-2xl border ${isMe ? 'bg-primary/10 border-primary/30 rounded-br-sm' : 'bg-card border-border rounded-bl-sm'} shadow-sm w-full min-w-0 sm:min-w-[250px] break-words`}>
                           <div className="flex items-center gap-2 mb-2 text-primary">
                             <ShieldCheck className="h-4 w-4" />
                             <span className="font-semibold text-xs uppercase tracking-wide">Clinical Advisory</span>
@@ -1191,7 +1191,7 @@ function AttachmentViewer({ attachment, bookingId }: { attachment: any; bookingI
       <button type="button" onClick={() => void open("inline")} disabled={busy} aria-label={`Open ${mediaLabel}`} className="block w-full overflow-hidden rounded-xl border border-border/50 bg-muted/50 hover:bg-muted/70">
         {isImg ? (
           previewUrl
-            ? <img src={previewUrl} alt={mediaLabel} className="block w-full max-h-[380px] object-contain" loading="lazy" />
+            ? <img src={previewUrl} alt={mediaLabel} className="mx-auto block h-auto w-auto max-w-full max-h-[min(50dvh,380px)] md:w-full md:max-h-[380px] object-contain" loading="lazy" />
             : <div className="flex h-[230px] items-center justify-center"><ImageIcon className="h-7 w-7 text-muted-foreground" /></div>
         ) : isVideo ? (
           <div className="relative flex min-h-[210px] max-h-[380px] items-center justify-center bg-slate-900 text-white">

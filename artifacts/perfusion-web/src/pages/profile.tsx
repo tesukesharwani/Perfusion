@@ -934,7 +934,7 @@ export default function ProfilePage() {
                       </FormItem>
                     )}
                   />
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
                       control={providerForm.control}
                       name="location"
@@ -1004,7 +1004,7 @@ export default function ProfilePage() {
                 }))}
                 className="space-y-4"
               >
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField control={consultantDetailsForm.control} name="name" render={({ field }) => (
                       <FormItem>
                         <FormLabel>Full Name</FormLabel>
@@ -1020,7 +1020,7 @@ export default function ProfilePage() {
                       </FormItem>
                     )} />
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField control={consultantDetailsForm.control} name="specialization" render={({ field }) => (
                       <FormItem>
                         <FormLabel>Specialization</FormLabel>
@@ -1044,7 +1044,7 @@ export default function ProfilePage() {
                     </FormItem>
                   )} />
                   <Separator />
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField control={consultantDetailsForm.control} name="registrationNumber" render={({ field }) => (
                       <FormItem>
                         <FormLabel>Registration Number</FormLabel>
@@ -1229,7 +1229,7 @@ export default function ProfilePage() {
           <CardContent>
             <Form {...fullAccountForm}>
               <form onSubmit={fullAccountForm.handleSubmit((d) => updateProfileMutation.mutate({ ...d, profileImageUrl: currentPhotoUrl || user?.profileImageUrl }))} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField control={fullAccountForm.control} name="firstName" render={({ field }) => (
                     <FormItem><FormLabel>First Name</FormLabel><FormControl><Input placeholder="First name" {...field} data-testid="input-first-name" /></FormControl><FormMessage /></FormItem>
                   )} />
@@ -1250,7 +1250,7 @@ export default function ProfilePage() {
                 <FormField control={fullAccountForm.control} name="hospitalAddress" render={({ field }) => (
                   <FormItem><FormLabel>Address</FormLabel><FormControl><Textarea placeholder="Full address including city, state, and PIN code" {...field} data-testid="input-hospital-address" /></FormControl><FormMessage /></FormItem>
                 )} />
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField control={fullAccountForm.control} name="hospitalRegistrationNo" render={({ field }) => (
                     <FormItem><FormLabel>Registration Number</FormLabel><FormControl><Input placeholder="Reg. number" {...field} data-testid="input-reg-no" /></FormControl><FormMessage /></FormItem>
                   )} />
@@ -1305,7 +1305,7 @@ export default function ProfilePage() {
                   <FormField control={providerForm.control} name="name" render={({ field }) => (
                     <FormItem><FormLabel>Display Name</FormLabel><FormControl><Input placeholder="Name shown to seekers" {...field} data-testid="input-provider-name" /></FormControl><FormMessage /></FormItem>
                   )} />
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField control={providerForm.control} name="location" render={({ field }) => (
                       <FormItem><FormLabel>City / Location</FormLabel><FormControl><Input placeholder="e.g. Raipur" {...field} data-testid="input-provider-location" /></FormControl><FormMessage /></FormItem>
                     )} />
@@ -1354,7 +1354,7 @@ export default function ProfilePage() {
           <CardContent>
             <Form {...personalForm}>
               <form onSubmit={personalForm.handleSubmit((d) => updateProfileMutation.mutate({ ...d, profileImageUrl: currentPhotoUrl || user?.profileImageUrl }))} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField control={personalForm.control} name="firstName" render={({ field }) => (
                     <FormItem><FormLabel>First Name</FormLabel><FormControl><Input placeholder="First name" {...field} data-testid="input-first-name" /></FormControl><FormMessage /></FormItem>
                   )} />
@@ -1391,7 +1391,7 @@ export default function ProfilePage() {
                   <FormField control={providerForm.control} name="name" render={({ field }) => (
                     <FormItem><FormLabel>Display Name</FormLabel><FormControl><Input placeholder="Name shown to seekers" {...field} data-testid="input-provider-name" /></FormControl><FormMessage /></FormItem>
                   )} />
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField control={providerForm.control} name="location" render={({ field }) => (
                       <FormItem><FormLabel>City / Location</FormLabel><FormControl><Input placeholder="e.g. Raipur" {...field} data-testid="input-provider-location" /></FormControl><FormMessage /></FormItem>
                     )} />
@@ -1439,7 +1439,7 @@ export default function ProfilePage() {
         <CardContent>
           <Form {...fullAccountForm}>
             <form onSubmit={fullAccountForm.handleSubmit((d) => updateProfileMutation.mutate({ ...d, profileImageUrl: currentPhotoUrl || user?.profileImageUrl }))} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField control={fullAccountForm.control} name="firstName" render={({ field }) => (
                   <FormItem><FormLabel>First Name</FormLabel><FormControl><Input placeholder="First name" {...field} data-testid="input-first-name" /></FormControl><FormMessage /></FormItem>
                 )} />
@@ -1464,7 +1464,7 @@ export default function ProfilePage() {
               <FormField control={fullAccountForm.control} name="hospitalAddress" render={({ field }) => (
                 <FormItem><FormLabel>Address</FormLabel><FormControl><Textarea placeholder="Full address including city, state, and PIN code" {...field} data-testid="input-hospital-address" /></FormControl><FormMessage /></FormItem>
               )} />
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField control={fullAccountForm.control} name="hospitalRegistrationNo" render={({ field }) => (
                   <FormItem><FormLabel>Registration Number</FormLabel><FormControl><Input placeholder="Reg. number" {...field} data-testid="input-reg-no" /></FormControl><FormMessage /></FormItem>
                 )} />
@@ -1524,7 +1524,7 @@ export default function ProfilePage() {
                 <FormField control={providerForm.control} name="name" render={({ field }) => (
                   <FormItem><FormLabel>Display Name</FormLabel><FormControl><Input placeholder="Name shown to seekers" {...field} data-testid="input-provider-name" /></FormControl><FormMessage /></FormItem>
                 )} />
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField control={providerForm.control} name="location" render={({ field }) => (
                     <FormItem><FormLabel>City / Location</FormLabel><FormControl><Input placeholder="e.g. Raipur" {...field} data-testid="input-provider-location" /></FormControl><FormMessage /></FormItem>
                   )} />
