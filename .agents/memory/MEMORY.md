@@ -47,3 +47,4 @@
 - [Consultant photo compatibility](consultant-photo-compatibility.md) — historical inline image data remains valid alongside public-storage URLs; never turn it into an API-relative path.
 - [Mobile Light Mode policy](mobile-light-mode-policy.md) — both roles stay light regardless of saved preferences or system appearance; Dark Mode needs a complete, approved design.
 - [Browser verification runtime](browser-verification-runtime.md) — testing-helper support can differ from its skill; keep browser fixtures separate from app auth and real data.
+- [Hospital patient registry rules](patient-registry-business-rules.md) — finalized hospital ownership, five-digit IDs, scheduled-time follow-ups and billing rules; implementation awaits approval.

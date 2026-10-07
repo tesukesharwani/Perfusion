@@ -1,0 +1,217 @@
+We have reviewed your current-state audit and have now finalized the remaining business rules.
+
+We are building this feature for **BOTH the existing Mobile App and Web App**.
+
+However, this message is still **ARCHITECTURE/DESIGN ONLY**.
+
+**DO NOT MODIFY CODE, DATABASE, APIs, UI, or configuration yet.**
+**DO NOT IMPLEMENT ANYTHING.**
+**DO NOT RUN TESTS.**
+
+We will review your architecture proposal first and then approve implementation.
+
+## FINAL BUSINESS RULES
+
+### 1. SEEKER HOSPITAL STRUCTURE
+
+A Seeker Hospital is one entity.
+
+Multiple Seeker users/doctors may belong to the same Seeker Hospital and must access the **same hospital patient database**.
+
+Therefore:
+
+**Seeker Hospital → Patients → Consultations**
+
+Do NOT scope patients to individual Seeker user accounts.
+
+Provider structure is different:
+- Provider can be a hospital with multiple Provider doctors.
+- Provider can also be an individual provider.
+
+### 2. PATIENT DATABASE
+
+Patient database is **strictly hospital-specific**.
+
+Hospital A must never see Hospital B's patients.
+
+No global Perfusion patient database.
+
+Permanent patient profile:
+
+- Full name
+- Age
+- Sex
+- Perfusion Patient ID
+- Multiple mobile numbers
+
+Do NOT add:
+- Address
+- DOB
+- Blood group
+- Other unnecessary fields
+
+Patient identity/demographics cannot be edited by Seeker.
+
+No normal delete option.
+
+### 3. PATIENT ID
+
+Format:
+
+**First 3 letters of hospital + first 3 letters of city + 5-digit sequential number**
+
+Example:
+
+**VAGBIL00001**
+
+The ID must:
+
+- Be permanently assigned
+- Never be reused
+- Be unique within the system
+- Be generated server-side
+- Have safe sequence handling
+- Not depend on patient name/mobile
+- Remain stable even if hospital/city naming changes later
+
+Display Patient ID in brackets beside the patient name wherever patient identity is shown.
+
+Example:
+
+**Rahul Sharma (VAGBIL00001)**
+
+This will eventually apply to Case Files, Clinical Advisory PDFs, consultation screens, billing and relevant displays.
+
+### 4. PATIENT CREATION
+
+There is no separate Add Patient workflow.
+
+During normal consultation booking:
+
+- Seeker searches existing patients.
+- Search suggestions show:
+  - Full name
+  - Age/sex
+  - Perfusion Patient ID
+- If an existing patient is selected → consultation links to that patient.
+- If no existing patient is selected → booking automatically creates a new patient.
+
+Existing historical bookings will **NOT** be retrospectively merged into patients.
+
+Patient database starts from future bookings after this feature is introduced.
+
+### 5. MOBILE NUMBERS
+
+If a new mobile number is entered for an existing patient:
+
+**Add it; do not replace the previous number.**
+
+### 6. HOSPITAL ID / UHID
+
+Do NOT create a new hospital ID/UHID system.
+
+The existing UHID/hospital ID remains part of the individual case/booking details.
+
+It is NOT part of the permanent patient profile.
+
+### 7. FOLLOW-UP DEFINITION
+
+Perfusion automatically determines whether a consultation is First or Follow-up.
+
+A consultation is FOLLOW-UP only when:
+
+- Same Seeker Hospital
+- Same Patient
+- Same Consultant
+- Most recent consultation with that consultant was within **168 hours**
+
+Use the **scheduled consultation time** for the 168-hour calculation.
+
+Examples:
+
+Same patient + same consultant + 6 days 23 hours → FOLLOW-UP
+
+Same patient + same consultant + >168 hours → FIRST
+
+Same patient + different consultant → FIRST
+
+Same patient + different specialty but same consultant within 168 hours → FOLLOW-UP
+
+No manual seeker override.
+
+Follow-up classification must be **server-owned**, not trusted from mobile/web input.
+
+### 8. PRICING
+
+Default amount charged to Seeker Hospital:
+
+- First consultation: ₹1,500
+- Follow-up consultation: ₹1,250
+
+Default amount paid to Provider Consultant:
+
+- First consultation: ₹1,000
+- Follow-up consultation: ₹750
+
+Admin can change consultant-specific payout separately for First and Follow-up.
+
+Pricing applicable to a consultation must be preserved with that consultation/invoice so future pricing changes do not silently change historical billing.
+
+### 9. DISCOUNTS
+
+Admin will eventually have:
+
+#### Global/default discount
+Separate for:
+- First consultation
+- Follow-up consultation
+
+Discount can be either:
+- Percentage
+OR
+- Fixed amount
+
+Only one method is active at a time.
+
+#### Hospital-specific discount
+Separate First/Follow-up discount for each Seeker Hospital.
+
+The latest applicable configuration determines pricing for **future consultations**.
+
+Historical consultations do not automatically change.
+
+#### Invoice-level adjustment
+Admin will also eventually have a separate ability to adjust/regenerate a specific invoice.
+
+This must be separate from future pricing configuration.
+
+### 10. INVOICES
+
+One invoice per consultation.
+
+Individual invoices remain available.
+
+Admin should eventually be able to select invoices and generate a combined date-to-date statement.
+
+Payment status:
+
+- Unpaid
+- Partially Paid
+- Paid
+
+Payment records should eventually support:
+- Amount
+- Date
+- Method
+- Transaction/reference
+- Remarks
+
+Paid status should be reversible with audit trail.
+
+Admin may also adjust consultant payout with a recorded remark.
+
+### 11. PATIENT HISTORY
+
+All future consultations belonging to the patient must be accessible from that patient's profile.
+
+The Seeker Hospital should be able to see the complete previous consultation history, including relevant clinical records, advice, prescriptions, reports, attachments and Clinical
