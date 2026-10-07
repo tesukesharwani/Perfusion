@@ -1,0 +1,18 @@
+/* Only the normal Booking Details step opts in; follow-ups and other steps do not.
+   Anchor its existing shell to the viewport so main owns all form scrolling. */
+[data-slot="sidebar-wrapper"]:has(main > [data-booking-details-scroll="true"]) {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  min-height: 0;
+}
+
+[data-slot="sidebar-wrapper"]:has(main > [data-booking-details-scroll="true"]) > div {
+  height: 100%;
+  min-height: 0;
+}
+
+[data-slot="sidebar-wrapper"]:has(main > [data-booking-details-scroll="true"]) > div > div:last-child,
+[data-slot="sidebar-wrapper"]:has(main > [data-booking-details-scroll="true"]) > div > div:last-child > main {
+  min-height: 0;
+}

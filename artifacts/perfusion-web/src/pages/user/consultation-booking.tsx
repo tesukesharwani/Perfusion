@@ -32,6 +32,7 @@ import { getCallbackInstallationId } from "@/lib/callback-device";
 import { filterPastTimeWindows, getIstClock, IST_TIME_ZONE } from "@/lib/consultation-slot-visibility";
 import { useAuth } from "@/hooks/use-auth";
 import type { Consultant, ConsultantSlotOverride, SlotSeries } from "@shared/schema";
+import "./booking-details-scroll.css";
 
 const bookingSchema = z.object({
   appointmentSlot: z.string().optional(),
@@ -1129,7 +1130,10 @@ export default function ConsultationBookingPage() {
   const currentStepIndex = step === "details" ? 0 : step === "clinical" ? 1 : 2;
 
   return (
-    <div className="space-y-6">
+    <div
+      className="space-y-6"
+      data-booking-details-scroll={step === "details" ? "true" : undefined}
+    >
       <div className="flex items-center gap-4">
         <Link href="/user/consultation">
           <Button variant="ghost" size="icon">
