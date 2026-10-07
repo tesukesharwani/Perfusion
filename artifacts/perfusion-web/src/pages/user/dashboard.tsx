@@ -529,7 +529,7 @@ export default function UserDashboard() {
                                   <TooltipTrigger asChild>
                                     <Button
                                       size="sm"
-                                      className="w-full gap-2"
+                                      className="w-full gap-2 seeker-time-gate"
                                       variant="outline"
                                       disabled
                                       data-testid={`button-join-call-${booking.id}`}

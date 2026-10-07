@@ -403,7 +403,7 @@ export default function OrdersPage() {
                   );
                 } else if (!prescriptionApprovedAt && !win.open && booking.videoRoomId) {
                   return (
-                    <Button size="sm" variant="outline" disabled className="h-8 gap-1.5">
+                    <Button size="sm" variant="outline" disabled className="h-8 gap-1.5 seeker-time-gate">
                       <Clock className="h-3.5 w-3.5" />
                       {callWindowLabel(win)}
                     </Button>
@@ -558,7 +558,7 @@ export default function OrdersPage() {
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         <Button
-          className="mt-3 gap-2"
+          className="mt-3 gap-2 seeker-action-call"
           variant="outline"
           onClick={() => callMutation.mutate()}
           disabled={callMutation.isPending || !canCall}
@@ -868,7 +868,7 @@ export default function OrdersPage() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="seeker-page-banner">
         <h1 className="text-2xl font-semibold tracking-tight">Your Orders</h1>
         <p className="text-muted-foreground">
           Track all your bookings and appointments

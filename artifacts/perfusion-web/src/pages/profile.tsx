@@ -861,7 +861,7 @@ export default function ProfilePage() {
 
     return (
       <div className="max-w-2xl mx-auto space-y-6">
-        <div>
+        <div className="seeker-page-banner">
           <h1 className="text-2xl font-semibold tracking-tight">My Profile</h1>
           <p className="text-muted-foreground">Manage your personal and professional details</p>
         </div>
@@ -1211,7 +1211,7 @@ export default function ProfilePage() {
   if (providerType === "lab") {
     return (
       <div className="max-w-2xl mx-auto space-y-6">
-        <div>
+        <div className="seeker-page-banner">
           <h1 className="text-2xl font-semibold tracking-tight">My Profile</h1>
           <p className="text-muted-foreground">Manage your lab's profile and registration details</p>
         </div>
@@ -1336,7 +1336,7 @@ export default function ProfilePage() {
   if (providerType === "teleradiology") {
     return (
       <div className="max-w-2xl mx-auto space-y-6">
-        <div>
+        <div className="seeker-page-banner">
           <h1 className="text-2xl font-semibold tracking-tight">My Profile</h1>
           <p className="text-muted-foreground">Manage your teleradiology centre profile</p>
         </div>
@@ -1421,7 +1421,7 @@ export default function ProfilePage() {
   // ── Hospital / default profile (unchanged) ─────────────────────────────────
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <div>
+      <div className="seeker-page-banner">
         <h1 className="text-2xl font-semibold tracking-tight">My Profile</h1>
         <p className="text-muted-foreground">Manage your personal and organization details</p>
       </div>

@@ -692,7 +692,7 @@ export default function ConsultationBookingPage() {
           <Button variant="ghost" size="icon" onClick={() => navigate("/user/orders")}>
             <ArrowLeft className="h-5 w-5" />
           </Button>
-          <div>
+          <div className="seeker-page-banner">
             <h1 className="text-2xl font-semibold tracking-tight">Book Follow-Up</h1>
             <p className="text-muted-foreground">{service.name}</p>
           </div>
@@ -1140,7 +1140,7 @@ export default function ConsultationBookingPage() {
             <ArrowLeft className="h-5 w-5" />
           </Button>
         </Link>
-        <div>
+        <div className="seeker-page-banner">
           <h1 className="text-2xl font-semibold tracking-tight">Book Consultation</h1>
           <p className="text-muted-foreground">{service.name}</p>
         </div>

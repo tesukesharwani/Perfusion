@@ -201,7 +201,7 @@ export default function ConsultationPage() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="seeker-page-banner">
         <h1 className="text-2xl font-semibold tracking-tight">Consultation</h1>
         <p className="text-muted-foreground">
           Connect with specialists for expert opinions and consultations

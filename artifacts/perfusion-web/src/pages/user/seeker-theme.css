@@ -1,0 +1,689 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap");
+
+/* Role-local tokens. Shared component markers are inert everywhere else. */
+.seeker-theme {
+  --seek-coral: #f0654a;
+  --seek-plum: #7a2e4d;
+  --seek-canvas: #fdf6f1;
+  --seek-white: #fff;
+  --seek-ink: #2e2220;
+  --seek-soft: #8c7a75;
+  --seek-coral-tint: #fde6e0;
+  --seek-plum-tint: #f1dee7;
+  --seek-blue: #2f6fed;
+  --seek-green: #1fa971;
+  --seek-grey: #9aa0ac;
+  --seek-red: #d93f3f;
+  --seek-hair: #f0e4dc;
+  --seek-gradient: linear-gradient(135deg, #f0654a, #7a2e4d);
+  --seek-shadow: 0 1px 2px rgba(46, 34, 32, .04), 0 6px 20px rgba(122, 46, 77, .07);
+  --seek-shadow-raised: 0 2px 4px rgba(46, 34, 32, .05), 0 12px 28px rgba(122, 46, 77, .12);
+  --background: 24 72% 97%;
+  --foreground: 12 16% 16%;
+  --border: 24 36% 90%;
+  --card: 0 0% 100%;
+  --card-foreground: 12 16% 16%;
+  --card-border: 24 36% 90%;
+  --sidebar: 0 0% 100%;
+  --sidebar-foreground: 12 16% 16%;
+  --sidebar-border: 24 36% 90%;
+  --sidebar-primary: 8 84% 62%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 16 91% 93%;
+  --sidebar-accent-foreground: 330 45% 33%;
+  --sidebar-ring: 8 84% 62%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 12 16% 16%;
+  --popover-border: 24 36% 90%;
+  --primary: 8 84% 62%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 16 91% 93%;
+  --secondary-foreground: 330 45% 33%;
+  --muted: 24 55% 95%;
+  --muted-foreground: 14 8% 51%;
+  --accent: 16 91% 93%;
+  --accent-foreground: 330 45% 33%;
+  --destructive: 0 66% 55%;
+  --destructive-foreground: 0 0% 100%;
+  --input: 24 36% 90%;
+  --ring: 8 84% 62%;
+  color: var(--seek-ink);
+  background: var(--seek-canvas);
+  font-family: "Inter", system-ui, sans-serif;
+  min-height: 0;
+}
+
+/* Radix portals are scoped only while this seeker layout is mounted. */
+body:has(.seeker-theme) {
+  --seek-coral: #f0654a;
+  --seek-plum: #7a2e4d;
+  --seek-canvas: #fdf6f1;
+  --seek-white: #fff;
+  --seek-ink: #2e2220;
+  --seek-soft: #8c7a75;
+  --seek-coral-tint: #fde6e0;
+  --seek-plum-tint: #f1dee7;
+  --seek-blue: #2f6fed;
+  --seek-green: #1fa971;
+  --seek-grey: #9aa0ac;
+  --seek-red: #d93f3f;
+  --seek-hair: #f0e4dc;
+  --seek-gradient: linear-gradient(135deg, #f0654a, #7a2e4d);
+  --seek-shadow: 0 1px 2px rgba(46, 34, 32, .04), 0 6px 20px rgba(122, 46, 77, .07);
+  --seek-shadow-raised: 0 2px 4px rgba(46, 34, 32, .05), 0 12px 28px rgba(122, 46, 77, .12);
+  --background: 24 72% 97%;
+  --foreground: 12 16% 16%;
+  --border: 24 36% 90%;
+  --card: 0 0% 100%;
+  --card-foreground: 12 16% 16%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 12 16% 16%;
+  --primary: 8 84% 62%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 16 91% 93%;
+  --secondary-foreground: 330 45% 33%;
+  --muted: 24 55% 95%;
+  --muted-foreground: 14 8% 51%;
+  --accent: 16 91% 93%;
+  --accent-foreground: 330 45% 33%;
+  --destructive: 0 66% 55%;
+  --destructive-foreground: 0 0% 100%;
+  --input: 24 36% 90%;
+  --ring: 8 84% 62%;
+  background: var(--seek-canvas);
+  color: var(--seek-ink);
+  font-family: "Inter", system-ui, sans-serif;
+}
+
+.dark .seeker-theme,
+.dark body:has(.seeker-theme) {
+  --seek-coral: #ff8067;
+  --seek-plum: #d68ca8;
+  --seek-canvas: #211a1b;
+  --seek-white: #302628;
+  --seek-ink: #f5e9e5;
+  --seek-soft: #c1aaa3;
+  --seek-coral-tint: #50302f;
+  --seek-plum-tint: #402a37;
+  --seek-hair: #4b3938;
+  --seek-gradient: linear-gradient(135deg, #f0654a, #7a2e4d);
+  --seek-shadow: 0 1px 3px rgba(0, 0, 0, .2), 0 7px 22px rgba(0, 0, 0, .2);
+  --seek-shadow-raised: 0 4px 24px rgba(0, 0, 0, .35);
+  --background: 345 10% 11%;
+  --foreground: 20 39% 94%;
+  --border: 8 14% 26%;
+  --card: 342 13% 16%;
+  --card-foreground: 20 39% 94%;
+  --card-border: 8 14% 26%;
+  --sidebar: 342 13% 16%;
+  --sidebar-foreground: 20 39% 94%;
+  --sidebar-border: 8 14% 26%;
+  --sidebar-primary: 8 84% 67%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 342 18% 23%;
+  --sidebar-accent-foreground: 20 39% 94%;
+  --sidebar-ring: 8 84% 67%;
+  --popover: 342 13% 18%;
+  --popover-foreground: 20 39% 94%;
+  --popover-border: 8 14% 26%;
+  --primary: 8 84% 67%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 342 18% 23%;
+  --secondary-foreground: 20 39% 94%;
+  --muted: 342 12% 21%;
+  --muted-foreground: 16 18% 69%;
+  --accent: 342 18% 23%;
+  --accent-foreground: 20 39% 94%;
+  --destructive: 0 61% 58%;
+  --destructive-foreground: 0 0% 100%;
+  --input: 8 14% 29%;
+  --ring: 8 84% 67%;
+  background: var(--seek-canvas);
+  color: var(--seek-ink);
+}
+
+.seeker-theme,
+.seeker-theme main,
+.seeker-theme [data-slot="sidebar-inner"],
+body:has(.seeker-theme) [role="dialog"],
+body:has(.seeker-theme) [data-radix-popper-content-wrapper] {
+  color: var(--seek-ink);
+  font-family: "Inter", system-ui, sans-serif;
+}
+
+.seeker-theme :is(h1, h2, h3, .seeker-ui-card-title),
+body:has(.seeker-theme) [role="dialog"] :is(h1, h2, h3, .seeker-ui-card-title) {
+  color: var(--seek-ink);
+  font-family: "Sora", sans-serif;
+  letter-spacing: -.025em;
+}
+
+.seeker-theme main,
+.seeker-theme [data-slot="sidebar-wrapper"] {
+  background: var(--seek-canvas);
+}
+
+.seeker-theme [data-slot="sidebar"] {
+  border-color: var(--seek-hair);
+  background: var(--seek-white);
+}
+
+.seeker-theme [data-slot="sidebar-inner"],
+body:has(.seeker-theme) [data-mobile="true"] {
+  border-color: var(--seek-hair);
+  background: var(--seek-white);
+}
+
+.seeker-theme [data-slot="sidebar-header"] {
+  border-color: var(--seek-hair);
+}
+
+.seeker-theme [data-slot="sidebar-header"] a,
+body:has(.seeker-theme) [data-mobile="true"] [data-slot="sidebar-header"] a {
+  padding: .35rem .5rem;
+  border-radius: .85rem;
+  background: var(--seek-gradient);
+}
+
+.seeker-theme [data-slot="sidebar-header"] img {
+  max-height: 2.45rem;
+}
+
+.seeker-theme [data-slot="sidebar-group-label"] {
+  color: var(--seek-soft);
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.seeker-theme [data-slot="sidebar-menu-button"],
+body:has(.seeker-theme) [data-mobile="true"] [data-slot="sidebar-menu-button"] {
+  min-height: 2.7rem;
+  border-radius: 999px;
+  color: var(--seek-ink);
+  font-weight: 500;
+}
+
+.seeker-theme [data-slot="sidebar-menu-button"]:hover,
+body:has(.seeker-theme) [data-mobile="true"] [data-slot="sidebar-menu-button"]:hover {
+  background: color-mix(in srgb, var(--seek-coral) 9%, transparent);
+}
+
+.seeker-theme [data-slot="sidebar-menu-button"][data-active="true"],
+body:has(.seeker-theme) [data-mobile="true"] [data-slot="sidebar-menu-button"][data-active="true"] {
+  background: var(--seek-coral-tint);
+  color: var(--seek-plum);
+  font-weight: 600;
+}
+
+.seeker-theme [data-slot="sidebar-menu-button"][data-active="true"] svg,
+body:has(.seeker-theme) [data-mobile="true"] [data-slot="sidebar-menu-button"][data-active="true"] svg {
+  color: var(--seek-coral);
+}
+
+.seeker-theme [data-slot="sidebar-footer"] {
+  border-color: var(--seek-hair);
+}
+
+.seeker-theme header.flex {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: color-mix(in srgb, var(--seek-canvas) 88%, transparent);
+  border-color: var(--seek-hair);
+  backdrop-filter: blur(12px);
+}
+
+.seeker-theme .seeker-page-banner {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  min-height: 6rem;
+  padding: 1.1rem 1.5rem;
+  border-radius: 1.35rem;
+  background: var(--seek-gradient);
+  box-shadow: 0 8px 22px rgba(122, 46, 77, .13);
+  color: #fff;
+}
+
+.seeker-theme .seeker-page-banner::after {
+  position: absolute;
+  z-index: -1;
+  top: -3.8rem;
+  right: -2rem;
+  width: 12rem;
+  height: 12rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .09);
+  content: "";
+  pointer-events: none;
+}
+
+.seeker-theme .seeker-page-banner h1,
+.seeker-theme .seeker-page-banner p {
+  position: relative;
+  z-index: 1;
+  color: #fff !important;
+}
+
+.seeker-theme .seeker-page-banner h1 {
+  font: 700 clamp(1.15rem, 2vw, 1.55rem)/1.25 "Sora", sans-serif;
+}
+
+.seeker-theme .seeker-page-banner p {
+  margin-top: .2rem;
+  opacity: .9;
+}
+
+.seeker-theme .seeker-ui-card,
+.seeker-theme .shadcn-card,
+.seeker-theme main [class*="bg-card"] {
+  border-color: transparent;
+  border-radius: 1.25rem;
+  background-color: var(--seek-white);
+  color: var(--seek-ink);
+  box-shadow: var(--seek-shadow);
+}
+
+.seeker-theme .seeker-ui-card:hover,
+.seeker-theme main [data-testid^="card-consultation-"]:hover {
+  box-shadow: var(--seek-shadow-raised);
+}
+
+.seeker-theme main [data-testid="button-consultation-module"],
+.seeker-theme main [data-testid="button-labs-module"] {
+  border-color: transparent;
+  border-radius: 1.5rem;
+  box-shadow: var(--seek-shadow);
+}
+
+.seeker-theme main [data-testid^="card-consultation-"],
+.seeker-theme main [data-testid^="card-booking-"] {
+  border: 1px solid transparent;
+  border-radius: 1.25rem;
+  background: var(--seek-white);
+  color: var(--seek-ink);
+  box-shadow: var(--seek-shadow);
+}
+
+.seeker-theme main [data-testid^="card-consultation-"][class*="bg-destructive"] {
+  border-color: color-mix(in srgb, var(--seek-red) 34%, transparent);
+  background: color-mix(in srgb, var(--seek-red) 6%, var(--seek-white));
+}
+
+.seeker-theme main [id^="booking-expansion-"] {
+  border-color: var(--seek-hair);
+  background: color-mix(in srgb, var(--seek-canvas) 70%, var(--seek-white));
+}
+
+.seeker-theme main [class*="border-t"],
+.seeker-theme main [class*="border-b"] {
+  border-color: var(--seek-hair);
+}
+
+.seeker-theme main [class*="text-muted-foreground"] {
+  color: var(--seek-soft);
+}
+
+.seeker-theme main [class*="text-primary"] {
+  color: var(--seek-coral);
+}
+
+.seeker-theme main [class*="bg-primary/"] {
+  background-color: var(--seek-coral-tint);
+}
+
+.seeker-theme main [class*="bg-muted"] {
+  background-color: color-mix(in srgb, var(--seek-canvas) 76%, var(--seek-white));
+}
+
+.seeker-theme .seeker-ui-button,
+body:has(.seeker-theme) .seeker-ui-button {
+  min-height: 2.5rem;
+  border-radius: 999px;
+  font-family: "Inter", system-ui, sans-serif;
+  font-weight: 600;
+}
+
+.seeker-theme .seeker-ui-button[class*="bg-primary"]:not(:disabled),
+body:has(.seeker-theme) .seeker-ui-button[class*="bg-primary"]:not(:disabled) {
+  border-color: transparent;
+  background: var(--seek-gradient);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(240, 101, 74, .22);
+}
+
+.seeker-theme .seeker-ui-button.shadow-xs:not(:disabled),
+body:has(.seeker-theme) .seeker-ui-button.shadow-xs:not(:disabled),
+.seeker-theme .seeker-ui-button[class*="bg-secondary"]:not(:disabled),
+body:has(.seeker-theme) .seeker-ui-button[class*="bg-secondary"]:not(:disabled) {
+  border-color: transparent;
+  background: var(--seek-coral-tint);
+  color: var(--seek-plum);
+}
+
+.seeker-theme .seeker-ui-button[class*="bg-destructive"]:not(:disabled),
+body:has(.seeker-theme) .seeker-ui-button[class*="bg-destructive"]:not(:disabled),
+.seeker-theme .seeker-ui-button[class*="bg-red-600"]:not(:disabled),
+body:has(.seeker-theme) .seeker-ui-button[class*="bg-red-600"]:not(:disabled),
+.seeker-theme .seeker-ui-button[class*="border-red"]:not(:disabled),
+body:has(.seeker-theme) .seeker-ui-button[class*="border-red"]:not(:disabled) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--seek-red) 12%, transparent);
+  color: var(--seek-red);
+  box-shadow: none;
+}
+
+.seeker-theme .seeker-ui-button.seeker-action-call,
+body:has(.seeker-theme) .seeker-ui-button.seeker-action-call,
+.seeker-theme .seeker-ui-button[class*="border-green"],
+body:has(.seeker-theme) .seeker-ui-button[class*="border-green"] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--seek-green) 12%, transparent);
+  color: var(--seek-green);
+  box-shadow: none;
+}
+
+.seeker-theme .seeker-ui-button[class*="border-blue"],
+body:has(.seeker-theme) .seeker-ui-button[class*="border-blue"],
+.seeker-theme .seeker-ui-button.seeker-action-followup,
+body:has(.seeker-theme) .seeker-ui-button.seeker-action-followup {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--seek-blue) 12%, transparent);
+  color: var(--seek-blue);
+  box-shadow: none;
+}
+
+.seeker-theme .seeker-ui-button:disabled,
+body:has(.seeker-theme) .seeker-ui-button:disabled {
+  border-color: transparent;
+  background: var(--seek-coral-tint);
+  color: var(--seek-soft);
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: .82;
+  pointer-events: auto;
+}
+
+.seeker-theme .seeker-time-gate:disabled,
+body:has(.seeker-theme) .seeker-time-gate:disabled {
+  min-height: 2.25rem;
+  background: color-mix(in srgb, var(--seek-soft) 10%, var(--seek-canvas));
+  color: var(--seek-soft);
+  cursor: default;
+}
+
+.seeker-theme .seeker-ui-button:focus-visible,
+.seeker-theme a:focus-visible,
+.seeker-theme input:focus-visible,
+.seeker-theme textarea:focus-visible,
+.seeker-theme [role="combobox"]:focus-visible,
+body:has(.seeker-theme) .seeker-ui-button:focus-visible,
+body:has(.seeker-theme) input:focus-visible,
+body:has(.seeker-theme) textarea:focus-visible,
+body:has(.seeker-theme) [role="combobox"]:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--seek-coral) 36%, transparent);
+  outline-offset: 2px;
+}
+
+.seeker-theme input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.seeker-theme textarea,
+.seeker-theme select,
+.seeker-theme [role="combobox"],
+body:has(.seeker-theme) input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+body:has(.seeker-theme) textarea,
+body:has(.seeker-theme) [role="combobox"] {
+  border: 1px solid var(--seek-hair);
+  border-radius: .875rem;
+  background: var(--seek-white);
+  color: var(--seek-ink);
+}
+
+.seeker-theme input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+.seeker-theme textarea:focus,
+.seeker-theme select:focus,
+.seeker-theme [role="combobox"]:focus,
+body:has(.seeker-theme) input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+body:has(.seeker-theme) textarea:focus,
+body:has(.seeker-theme) [role="combobox"]:focus {
+  border-color: var(--seek-coral);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--seek-coral) 18%, transparent);
+  outline: 0;
+}
+
+.seeker-theme input::placeholder,
+.seeker-theme textarea::placeholder,
+body:has(.seeker-theme) input::placeholder,
+body:has(.seeker-theme) textarea::placeholder {
+  color: var(--seek-soft);
+  opacity: .72;
+}
+
+.seeker-theme input[type="checkbox"],
+.seeker-theme input[type="radio"],
+.seeker-theme [data-slot="checkbox"],
+body:has(.seeker-theme) input[type="checkbox"],
+body:has(.seeker-theme) input[type="radio"] {
+  accent-color: var(--seek-coral);
+}
+
+.seeker-theme .seeker-ui-badge,
+body:has(.seeker-theme) .seeker-ui-badge {
+  border: 0;
+  border-radius: 999px;
+  background: var(--seek-plum-tint);
+  color: var(--seek-plum);
+  font-family: "Inter", system-ui, sans-serif;
+}
+
+.seeker-theme .seeker-ui-badge[class*="bg-blue"],
+body:has(.seeker-theme) .seeker-ui-badge[class*="bg-blue"] {
+  background: color-mix(in srgb, var(--seek-blue) 12%, transparent);
+  color: var(--seek-blue);
+}
+
+.seeker-theme .seeker-ui-badge[class*="bg-green"],
+body:has(.seeker-theme) .seeker-ui-badge[class*="bg-green"] {
+  background: color-mix(in srgb, var(--seek-green) 12%, transparent);
+  color: var(--seek-green);
+}
+
+.seeker-theme .seeker-ui-badge[class*="bg-red"],
+.seeker-theme .seeker-ui-badge[class*="bg-destructive"],
+body:has(.seeker-theme) .seeker-ui-badge[class*="bg-red"],
+body:has(.seeker-theme) .seeker-ui-badge[class*="bg-destructive"] {
+  background: color-mix(in srgb, var(--seek-red) 12%, transparent);
+  color: var(--seek-red);
+}
+
+.seeker-theme .seeker-ui-badge[class*="bg-yellow"],
+.seeker-theme .seeker-ui-badge[class*="bg-amber"],
+body:has(.seeker-theme) .seeker-ui-badge[class*="bg-yellow"],
+body:has(.seeker-theme) .seeker-ui-badge[class*="bg-amber"] {
+  background: rgba(224, 128, 31, .13);
+  color: #a95d1c;
+}
+
+.seeker-theme .seeker-status-booked,
+.seeker-theme .seeker-status-report_ready,
+.seeker-theme .seeker-status-arrived,
+.seeker-theme .seeker-status-sample_collected,
+.seeker-theme .seeker-status-processing,
+.seeker-theme .seeker-status-in_transit,
+body:has(.seeker-theme) .seeker-status-booked,
+body:has(.seeker-theme) .seeker-status-report_ready,
+body:has(.seeker-theme) .seeker-status-arrived,
+body:has(.seeker-theme) .seeker-status-sample_collected,
+body:has(.seeker-theme) .seeker-status-processing,
+body:has(.seeker-theme) .seeker-status-in_transit,
+.seeker-theme .seeker-status-completed,
+body:has(.seeker-theme) .seeker-status-completed {
+  background: color-mix(in srgb, var(--seek-green) 12%, transparent);
+  color: #1fa971;
+}
+
+.seeker-theme .seeker-status-scheduled,
+body:has(.seeker-theme) .seeker-status-scheduled {
+  background: color-mix(in srgb, var(--seek-blue) 12%, transparent);
+  color: #2f6fed;
+}
+
+.seeker-theme .seeker-status-ongoing,
+body:has(.seeker-theme) .seeker-status-ongoing {
+  background: color-mix(in srgb, var(--seek-coral) 13%, transparent);
+  color: #f0654a;
+}
+
+.seeker-theme .seeker-status-cancelled,
+body:has(.seeker-theme) .seeker-status-cancelled {
+  background: color-mix(in srgb, var(--seek-grey) 18%, transparent);
+  color: #9aa0ac;
+}
+
+.seeker-theme .seeker-status-paused,
+body:has(.seeker-theme) .seeker-status-paused {
+  background: color-mix(in srgb, var(--seek-soft) 13%, transparent);
+  color: var(--seek-soft);
+}
+
+.seeker-theme .seeker-ui-tabs-list {
+  width: fit-content;
+  max-width: 100%;
+  gap: .15rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--seek-coral-tint) 72%, var(--seek-white));
+  padding: .25rem;
+  overflow-x: auto;
+}
+
+.seeker-theme .seeker-ui-tabs-trigger {
+  border-radius: 999px;
+  color: var(--seek-soft);
+}
+
+.seeker-theme .seeker-ui-tabs-trigger[data-state="active"] {
+  background: var(--seek-white);
+  color: var(--seek-plum);
+  box-shadow: var(--seek-shadow);
+}
+
+.seeker-theme .seeker-ui-skeleton {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--seek-hair) 70%, transparent), var(--seek-canvas), color-mix(in srgb, var(--seek-hair) 70%, transparent));
+}
+
+.seeker-theme main [class*="text-lg"][class*="font-semibold"],
+.seeker-theme main :is(.text-lg, .text-xl, .text-2xl, .text-3xl, .text-4xl):is(.font-bold, .font-semibold),
+.seeker-theme main span:has(> svg.lucide-indian-rupee),
+.seeker-theme main dd.font-semibold,
+.seeker-theme main [data-testid*="text-price"],
+.seeker-theme main [data-testid*="text-amount"],
+.seeker-theme main [data-testid*="text-total"],
+.seeker-theme main [data-testid^="card-total-"] [class*="text-xl"],
+.seeker-theme main [data-testid="card-outstanding"] [class*="text-xl"],
+.seeker-theme main [data-testid="card-overdue"] [class*="text-xl"] {
+  font-family: "Sora", sans-serif;
+  font-weight: 700;
+}
+
+.seeker-theme main [data-testid^="card-total-"] [class*="text-xl"],
+.seeker-theme main [data-testid="card-outstanding"] [class*="text-xl"],
+.seeker-theme main [data-testid="card-overdue"] [class*="text-xl"] {
+  font-size: 1.25rem;
+}
+
+.seeker-theme main .seeker-time-gate {
+  border-radius: 999px;
+}
+
+.seeker-theme main [class*="text-lg"][class*="font-semibold"] {
+  font-size: 1.125rem;
+}
+
+.seeker-theme main span:has(> svg.lucide-indian-rupee),
+.seeker-theme main dd.font-semibold {
+  font-size: 1.125rem;
+}
+
+body:has(.seeker-theme) [role="dialog"] {
+  border-color: var(--seek-hair);
+  border-radius: 1.25rem;
+  background: var(--seek-white);
+  color: var(--seek-ink);
+  font-family: "Inter", system-ui, sans-serif;
+  box-shadow: var(--seek-shadow-raised);
+}
+
+body:has(.seeker-theme) [role="dialog"].rounded-none {
+  border-radius: 0;
+  background: #171313;
+}
+
+body:has(.seeker-theme) [role="dialog"].rounded-none > div.flex-1.overflow-auto {
+  background: #171313;
+}
+
+body:has(.seeker-theme) [data-radix-popper-content-wrapper] > *,
+body:has(.seeker-theme) [data-radix-popper-content-wrapper] [role="menu"],
+body:has(.seeker-theme) [data-radix-popper-content-wrapper] [role="listbox"] {
+  border-color: var(--seek-hair);
+  border-radius: .9rem;
+  background-color: var(--seek-white);
+  color: var(--seek-ink);
+  box-shadow: var(--seek-shadow-raised);
+  font-family: "Inter", system-ui, sans-serif;
+}
+
+body:has(.seeker-theme) [data-radix-popper-content-wrapper] [data-highlighted],
+body:has(.seeker-theme) [data-radix-popper-content-wrapper] [data-state="checked"] {
+  background: var(--seek-coral-tint);
+  color: var(--seek-plum);
+}
+
+body:has(.seeker-theme) [data-radix-popper-content-wrapper] .seeker-ui-button {
+  font-family: "Inter", system-ui, sans-serif;
+}
+
+@media (max-width: 767px) {
+  .seeker-theme main .grid:not(.seeker-ui-tabs-list):is([class*="grid-cols-2"], [class*="grid-cols-3"], [class*="grid-cols-4"]),
+  body:has(.seeker-theme) [role="dialog"] .grid:not(.seeker-ui-tabs-list):is([class*="grid-cols-2"], [class*="grid-cols-3"], [class*="grid-cols-4"]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .seeker-theme .seeker-page-banner {
+    min-height: 5.25rem;
+    padding: 1rem 1.1rem;
+    border-radius: 1.5rem;
+  }
+
+  .seeker-theme .seeker-page-banner h1 {
+    font-size: 1.2rem;
+  }
+
+  .seeker-theme .seeker-ui-tabs-list {
+    width: 100%;
+  }
+
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .seeker-theme main .grid:is([class*="md:grid-cols-3"], [class*="md:grid-cols-4"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seeker-theme *,
+  .seeker-theme *::before,
+  .seeker-theme *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

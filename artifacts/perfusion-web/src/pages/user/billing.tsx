@@ -102,7 +102,7 @@ export default function UserBillingPage() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="seeker-page-banner">
         <h1 className="text-2xl font-bold" data-testid="text-billing-title">Billing</h1>
         <p className="text-muted-foreground">View your invoices and payment status</p>
       </div>

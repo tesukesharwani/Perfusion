@@ -158,7 +158,7 @@ export default function TeleradiologyPage() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="seeker-page-banner">
         <h1 className="text-2xl font-semibold tracking-tight">Teleradiology Reporting</h1>
         <p className="text-muted-foreground">
           Upload imaging studies for expert radiologist reporting

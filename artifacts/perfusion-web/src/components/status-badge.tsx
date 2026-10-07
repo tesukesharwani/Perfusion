@@ -23,7 +23,7 @@ export function StatusBadge({ status }: StatusBadgeProps) {
   const config = statusConfig[status] || { label: status, variant: "outline" as const };
 
   return (
-    <Badge variant={config.variant} className="capitalize">
+    <Badge variant={config.variant} className={`capitalize seeker-status-${status}`}>
       {config.label}
     </Badge>
   );

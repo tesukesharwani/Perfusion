@@ -238,7 +238,7 @@ export default function LabBookingPage() {
             <ArrowLeft className="h-5 w-5" />
           </Button>
         </Link>
-        <div>
+        <div className="seeker-page-banner">
           <h1 className="text-2xl font-semibold tracking-tight">Book Lab Test</h1>
           <p className="text-muted-foreground">{lab.name}</p>
         </div>

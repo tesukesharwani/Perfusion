@@ -172,8 +172,8 @@ export default function LabsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
+      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div className="seeker-page-banner">
           <h1 className="text-2xl font-semibold tracking-tight">Lab Tests</h1>
           <p className="text-muted-foreground">
             Browse and book diagnostic tests

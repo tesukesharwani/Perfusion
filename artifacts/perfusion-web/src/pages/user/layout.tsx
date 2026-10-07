@@ -42,6 +42,7 @@ import {
   Bell,
 } from "lucide-react";
 import logoImage from "@assets/Perfusion_website_logo_1766464970393.png";
+import "./seeker-theme.css";
 
 const menuItems = [
   { title: "Dashboard", url: "/user", icon: Home },
@@ -98,7 +99,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
 
   return (
     <SidebarProvider style={sidebarStyle as React.CSSProperties}>
-      <div className="flex h-screen w-full">
+      <div className="seeker-theme flex h-screen w-full">
         <Sidebar>
           <SidebarHeader className="border-b px-3 py-3">
             <Link href="/" className="flex items-center">
