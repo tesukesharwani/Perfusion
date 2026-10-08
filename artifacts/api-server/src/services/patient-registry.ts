@@ -1,7 +1,7 @@
 import { getPool } from "../db";
 import { PatientFoundationError, authorizePatientScope, type PatientHospitalScope, type PatientSql } from "./patient-access";
 
-export type RegistryContext = { enabled: boolean; ready: boolean; protocolVersion: 1; hospitalCity: string | null };
+export type RegistryContext = { enabled: boolean; ready: boolean; protocolVersion: 2; hospitalCity: string | null };
 type Hospital = {
   id: string; role: string | null; isActive: boolean | null; approvalStatus: string | null;
   hospitalName: string | null; hospitalCity: string | null; prefix: string | null; enabled: boolean;
@@ -12,7 +12,7 @@ const hospitalColumns = `id, role, is_active AS "isActive", approval_status AS "
 const prefixable = (value: string | null) => (value || "").normalize("NFKD").replace(/[^a-zA-Z]/g, "").length >= 3;
 function context(h: Hospital): RegistryContext {
   return {
-    enabled: h.enabled, protocolVersion: 1, hospitalCity: h.hospitalCity,
+    enabled: h.enabled, protocolVersion: 2, hospitalCity: h.hospitalCity,
     ready: h.isActive === true && h.approvalStatus === "approved" &&
       (!!h.prefix || (prefixable(h.hospitalName) && prefixable(h.hospitalCity))),
   };
@@ -29,7 +29,7 @@ export async function registryContextForActor(actorUserId: string, requestedHosp
     throw new PatientFoundationError(403, "PATIENT_ACCESS_DENIED", "An authorized hospital context is required.");
   }
   if (actor.role !== "admin" && actor.role !== "care_seeker") {
-    return { enabled: false, ready: false, protocolVersion: 1, hospitalCity: null };
+    return { enabled: false, ready: false, protocolVersion: 2, hospitalCity: null };
   }
   const hospital = (await sql.query<Hospital>(`SELECT ${hospitalColumns} FROM users WHERE id = $1`, [hospitalId])).rows[0];
   if (!hospital || hospital.role !== "care_seeker") {

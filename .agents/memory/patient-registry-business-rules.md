@@ -76,3 +76,21 @@ Patient-aware First/Follow-up classification is a server-owned booking-time snap
 **Why:** The agreed rule requires a completed earlier consultation at booking time, while booked charges must remain locked. Reusing the legacy flag would unintentionally activate its old pricing behavior before the new financial milestone.
 
 **How to apply:** Save the decision and qualifying previous consultation atomically with the booking; retries return that same decision. Include exactly 168 hours, exclude equal/future scheduled times, and fail explicitly on ambiguous patient-linked schedules rather than guess.
+
+Booking retry identity follows the hospital/patient/consultant/slot and clinical intent, not background-refreshed server quote fields. A lost successful response must replay the already saved booking and its locked charge even if configuration changes before retry.
+
+**Why:** Automatically rotating a request key when a quote refreshes can create another permanent patient after an unseen successful save.
+
+**How to apply:** Keep server/client intent fingerprints aligned, excluding derived financial quotation fields but retaining user choices such as Admin pay-now/pay-later. Capture the returned booking total for success screens rather than continuing to show live quote prices.
+
+Original pricing snapshots are immutable history, not the current invoice total after an authorized revision. Billing views use the current revised invoice charge or role-appropriate payout; original values must be explicitly labeled as original.
+
+**Why:** Admin may revise charges and payouts, while configuration changes must never silently reprice an existing invoice. Showing the original snapshot as the current total hides legitimate revisions.
+
+**How to apply:** Keep revisions and payment/reversal events append-only against the existing consultation invoice, update its authoritative current totals atomically, and never create a second independent billing authority.
+
+Consultant-specific category payouts are independent overrides of the applicable global/hospital default payout; newer charge/discount policies do not silently remove a consultant override.
+
+**Why:** Global/hospital latest-action precedence governs the pricing policy, while the approved consultant-specific payout exceptions are a separate configuration.
+
+**How to apply:** Resolve both from immutable actions, retain their provenance in the booked snapshot, and leave previously booked payouts unchanged except for an explicit audited Admin adjustment.

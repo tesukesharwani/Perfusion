@@ -11,7 +11,19 @@ import { apiFetch } from "@/hooks/useApi";
 import { useColors } from "@/hooks/useColors";
 import { isSeekerRole } from "@/lib/mobile-models";
 
-type Invoice = { id: string; invoiceNumber?: string; status?: string; totalAmount?: string | number; amount?: string | number; createdAt?: string; patientName?: string };
+type Invoice = {
+  id: string;
+  invoiceNumber?: string;
+  status?: string;
+  paymentStatus?: string;
+  totalAmount?: string | number;
+  amount?: string | number;
+  amountPaid?: string | number;
+  outstanding?: string | number;
+  createdAt?: string;
+  patientName?: string;
+  patientPricingSnapshot?: { category: "first" | "follow_up"; customerCharge: string } | null;
+};
 
 export default function BillingScreen() {
   const palette = useColors();
@@ -58,11 +70,12 @@ export default function BillingScreen() {
             <View style={[styles.icon, { backgroundColor: palette.accent }]}><Feather name="file-text" size={17} color={palette.foreground} /></View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.rowTitle, { color: palette.foreground }]}>{item.patientName || item.invoiceNumber || "Consultation invoice"}</Text>
-              <Text style={[styles.rowMeta, { color: palette.mutedForeground }]}>{item.createdAt ? new Date(item.createdAt).toLocaleDateString("en-IN") : "—"}</Text>
+              <Text style={[styles.rowMeta, { color: palette.mutedForeground }]}>{item.createdAt ? new Date(item.createdAt).toLocaleDateString("en-IN") : "—"}{item.patientPricingSnapshot ? ` · ${item.patientPricingSnapshot.category === "first" ? "First" : "Follow-up"} · locked` : ""}</Text>
             </View>
             <View style={{ alignItems: "flex-end", gap: 4 }}>
-              <Text style={[styles.amount, { color: palette.foreground }]}>₹{Number(item.totalAmount || item.amount || 0).toLocaleString("en-IN")}</Text>
-              <Text style={[styles.status, { color: (item.status || "").toLowerCase() === "paid" ? palette.success : palette.warning }]}>{(item.status || "PENDING").toUpperCase()}</Text>
+              <Text style={[styles.amount, { color: palette.foreground }]}>₹{Number(item.totalAmount ?? item.amount ?? 0).toLocaleString("en-IN")}</Text>
+              <Text style={[styles.status, { color: ((item.patientPricingSnapshot ? item.paymentStatus || item.status : item.status) || "").toLowerCase() === "paid" ? palette.success : palette.warning }]}>{((item.patientPricingSnapshot ? item.paymentStatus || item.status : item.status) || "PENDING").toUpperCase()}</Text>
+              {seeker && item.patientPricingSnapshot ? <Text style={[styles.rowMeta, { color: palette.mutedForeground }]}>Read-only invoice</Text> : null}
             </View>
           </View>
         ))}

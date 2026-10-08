@@ -54,7 +54,7 @@ export default function UserBillingPage() {
   const totalOutstanding = totalAmount - totalPaid;
   const overdueCount = invoices?.filter(b => b.paymentStatus === "overdue" || (b.dueDate && new Date(b.dueDate) < new Date() && b.paymentStatus !== "paid")).length || 0;
 
-  const unpaidInvoices = invoices?.filter(b => b.paymentStatus !== "paid") || [];
+  const unpaidInvoices = invoices?.filter(b => b.paymentStatus !== "paid" && !(b as Booking & { patientPricingSnapshot?: unknown }).patientPricingSnapshot) || [];
   const selectedTotal = unpaidInvoices
     .filter(b => selectedIds.has(b.id))
     .reduce((sum, b) => sum + getDueAmount(b), 0);
@@ -79,7 +79,8 @@ export default function UserBillingPage() {
   };
 
   const handlePaySelected = () => {
-    const ids = Array.from(selectedIds);
+    const legacyIds = new Set(unpaidInvoices.map((invoice) => invoice.id));
+    const ids = Array.from(selectedIds).filter((id) => legacyIds.has(id));
     if (ids.length === 0 || selectedTotal <= 0) return;
 
     setPaying(true);
@@ -232,7 +233,8 @@ export default function UserBillingPage() {
         <div className="space-y-3">
           {invoices.map((invoice) => {
             const dueAmount = getDueAmount(invoice);
-            const isUnpaid = invoice.paymentStatus !== "paid";
+            const patientSnapshot = (invoice as Booking & { patientPricingSnapshot?: { category: "first" | "follow_up" } | null }).patientPricingSnapshot;
+            const isUnpaid = invoice.paymentStatus !== "paid" && !patientSnapshot;
             return (
               <Card key={invoice.id} data-testid={`card-invoice-${invoice.id}`}>
                 <CardContent className="p-4">
@@ -251,6 +253,7 @@ export default function UserBillingPage() {
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-medium" data-testid={`text-service-${invoice.id}`}>{invoice.serviceName}</span>
                           <Badge variant="outline" className="text-xs">{invoice.bookingType}</Badge>
+                          {patientSnapshot && <Badge variant="secondary">{patientSnapshot.category === "first" ? "First" : "Follow-up"} · locked</Badge>}
                           {getPaymentBadge(invoice.paymentStatus)}
                         </div>
                         <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap">
@@ -264,6 +267,7 @@ export default function UserBillingPage() {
                       </div>
                       <div className="text-right space-y-1">
                         <div className="text-lg font-bold" data-testid={`text-amount-${invoice.id}`}>₹{parseFloat(invoice.amount || "0").toFixed(2)}</div>
+                        {patientSnapshot && <div className="text-xs text-muted-foreground">Charge set at booking · read-only</div>}
                         {invoice.amountPaid && parseFloat(invoice.amountPaid) > 0 && (
                           <div className="text-sm text-green-600">Paid: ₹{parseFloat(invoice.amountPaid).toFixed(2)}</div>
                         )}

@@ -12,6 +12,11 @@ import type { PatientRegistryBookingSelectionPatientRegistryVersion } from './pa
  */
 export interface PatientRegistryBookingSelection {
   patientRegistryVersion: PatientRegistryBookingSelectionPatientRegistryVersion;
+  /**
+     * @minLength 64
+     * @maxLength 64
+     */
+  patientPricingQuoteKey: string;
   patientRegistryRequestId: string;
   /** @nullable */
   selectedPatientId: string | null;

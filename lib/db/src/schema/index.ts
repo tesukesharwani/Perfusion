@@ -22,3 +22,4 @@ export * from "./models/auth";
 export * from "./case-file";
 export * from "./seeker-appointment-reminders";
 export * from "./patients";
+export * from "./patient-pricing";

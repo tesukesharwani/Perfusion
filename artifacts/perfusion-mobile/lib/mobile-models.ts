@@ -14,6 +14,7 @@ export type Booking = {
   patientName?: string | null;
   perfusionPatientId?: string | null;
   consultationCategory?: BookingCallInfo["consultationCategory"];
+   patientPricingSnapshot?: BookingCallInfo["patientPricingSnapshot"];
   patientAge?: number | null;
   patientGender?: string | null;
   providerName?: string | null;

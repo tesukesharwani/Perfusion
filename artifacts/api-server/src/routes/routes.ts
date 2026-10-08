@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "../storage";
 import patientsRouter from "./patients";
+import patientFinanceRouter from "./patient-finance";
 import { PatientFoundationError } from "../services/patient-access";
 import {
   preparePatientBooking, stripRegistryBookingFields, applyPatientBookingSnapshot,
@@ -516,6 +517,7 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
   registerAuthRoutes(app);
+  app.use("/api", patientFinanceRouter);
   app.use("/api", patientsRouter);
 
   // User Role Management
@@ -6834,6 +6836,7 @@ export async function registerRoutes(
       });
       res.json(booking);
     } catch (error) {
+      if (error instanceof PatientFoundationError) return res.status(error.status).json({ code: error.code, message: error.message });
       res.status(500).json({ message: "Failed to record payment" });
     }
   });
@@ -6857,6 +6860,7 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Booking not found" });
       }
 
+      if (booking.patientPricingSnapshot) return res.status(403).json({ code: "PATIENT_FINANCE_ADMIN_ONLY", message: "Patient-aware invoices are read-only for Seekers. Admin records payments." });
       const dueAmount = parseFloat(booking.amount || "0") - parseFloat(booking.amountPaid || "0");
       if (dueAmount <= 0) {
         return res.status(400).json({ message: "No outstanding amount" });
@@ -6898,6 +6902,7 @@ export async function registerRoutes(
       for (const id of bookingIds) {
         const booking = await storage.getBookingById(id);
         if (!booking || booking.userId !== req.user.id) continue;
+        if (booking.patientPricingSnapshot) return res.status(403).json({ code: "PATIENT_FINANCE_ADMIN_ONLY", message: "Patient-aware invoices cannot be included in a Seeker payment. Admin records payments." });
         const due = parseFloat(booking.amount || "0") - parseFloat(booking.amountPaid || "0");
         if (due > 0) totalAmount += due;
       }
@@ -6926,6 +6931,14 @@ export async function registerRoutes(
     try {
       const crypto = await import("crypto");
       const { razorpay_order_id, razorpay_payment_id, razorpay_signature, bookingId, bookingIds } = req.body;
+      // Reject the whole request before settling any legacy invoice in a mixed selection.
+      for (const id of new Set([...(bookingId ? [bookingId] : []), ...(Array.isArray(bookingIds) ? bookingIds : [])])) {
+        const target = await storage.getBookingById(id);
+        if (target?.patientPricingSnapshot) {
+          if (target.userId !== req.user.id) return res.status(404).json({ message: "Booking not found" });
+          return res.status(403).json({ code: "PATIENT_FINANCE_ADMIN_ONLY", message: "Patient-aware payments require the audited Admin invoice controls." });
+        }
+      }
 
       const expectedSignature = crypto
         .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET!)

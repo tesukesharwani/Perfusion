@@ -31,6 +31,7 @@ interface BookingDetail {
   patientName?: string;
   perfusionPatientId?: string;
   consultationCategory?: BookingCallInfo["consultationCategory"];
+  patientPricingSnapshot?: BookingCallInfo["patientPricingSnapshot"];
   patientAge?: number;
   patientGender?: string;
   patientPhone?: string;
@@ -258,7 +259,9 @@ export default function BookingDetailScreen() {
           <DetailRow
             icon="cash-outline"
             label="Amount"
-            value={booking.amount ? `₹${booking.amount}` : undefined}
+            value={booking.amount != null
+              ? `₹${booking.amount}${booking.patientPricingSnapshot ? ` · ${booking.patientPricingSnapshot.category === "first" ? "First" : "Follow-up"}` : ""}`
+              : undefined}
             colors={colors}
           />
         </View>

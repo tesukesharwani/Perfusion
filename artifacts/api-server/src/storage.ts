@@ -1,6 +1,7 @@
-import { eq, and, desc, gte, lte, or, ne, inArray, notInArray, getTableColumns } from "drizzle-orm";
+import { eq, and, desc, gte, lte, or, ne, inArray, notInArray, getTableColumns, sql } from "drizzle-orm";
 import { patients } from "@workspace/db";
 import { stripPatientClassificationFields } from "./services/patient-consultation-classification";
+import { PatientFoundationError } from "./services/patient-access";
 import { incomingCallInstallationCondition } from "./services/call-installation-routing";
 import { randomUUID } from "crypto";
 import { db, getPool } from "./db";
@@ -722,6 +723,22 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateBooking(id: string, data: Partial<InsertBooking>): Promise<Booking | undefined> {
+    const financialKeys = ["amount", "basePrice", "marginAmount", "marginPercent", "amountPaid", "paidAt", "paymentStatus", "paymentMethod"];
+    if (financialKeys.some(key => Object.hasOwn(data, key))) {
+      const current = await this.getBookingById(id);
+      // The existing overdue scheduler may flag a genuinely outstanding invoice, but cannot settle it.
+      const overdueOnly = Object.keys(data).length === 1 && data.paymentStatus === "overdue" &&
+        current && Number(current.amountPaid) < Number(current.amount);
+      if (current?.patientPricingSnapshot && !overdueOnly) {
+        throw new PatientFoundationError(403, "PATIENT_FINANCE_ADMIN_ONLY", "Use the audited Admin patient-invoice controls to change financial records.");
+      }
+      if (current?.patientPricingSnapshot && overdueOnly) {
+        const [overdue] = await db.update(bookings).set({ paymentStatus: "overdue", updatedAt: new Date() })
+          .where(and(eq(bookings.id, id), sql`${bookings.amountPaid} < ${bookings.amount}`)).returning();
+        // A concurrent Admin payment may have settled it after the scheduler's read.
+        return overdue ?? this.getBookingById(id);
+      }
+    }
     const { patientId: _serverOwnedPatientId, patientRegistryRequestId: _requestId, patientRegistryRequestFingerprint: _fingerprint, ...legacyData } =
       data as Partial<InsertBooking> & { patientId?: unknown; patientRegistryRequestId?: unknown; patientRegistryRequestFingerprint?: unknown };
     stripPatientClassificationFields(legacyData);
@@ -974,6 +991,7 @@ export class DatabaseStorage implements IStorage {
   async recordPayment(bookingId: string, amount: number, method: string): Promise<Booking | undefined> {
     const booking = await this.getBookingById(bookingId);
     if (!booking) return undefined;
+    if (booking.patientPricingSnapshot) throw new PatientFoundationError(403, "PATIENT_FINANCE_ADMIN_ONLY", "Patient-aware payments must be recorded through the audited Admin controls.");
 
     const existingPaid = parseFloat(booking.amountPaid || "0");
     const newAmountPaid = existingPaid + amount;

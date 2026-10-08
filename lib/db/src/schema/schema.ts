@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { pgTable, text, varchar, integer, decimal, timestamp, boolean, jsonb, uniqueIndex, uuid, index, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { patients } from "./patients";
+import type { PatientPricingSnapshot } from "./patient-pricing";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -282,6 +283,7 @@ export const bookings = pgTable("bookings", {
   consultationClassifiedAt: timestamp("consultation_classified_at", { withTimezone: true }),
   classificationScheduledStart: timestamp("classification_scheduled_start", { withTimezone: true }),
   classificationPreviousStart: timestamp("classification_previous_start", { withTimezone: true }),
+  patientPricingSnapshot: jsonb("patient_pricing_snapshot").$type<PatientPricingSnapshot>(),
   bookingNumber: varchar("booking_number", { length: 30 }),
   userId: varchar("user_id").notNull(),
   bookingType: varchar("booking_type", { length: 20 }).notNull().$type<BookingType>(),
@@ -315,7 +317,7 @@ export const bookings = pgTable("bookings", {
   status: varchar("status", { length: 30 }).notNull().default("booked").$type<BookingStatus>(),
   paymentStatus: varchar("payment_status", { length: 20 }).default("paid").$type<PaymentStatus>(),
   basePrice: decimal("base_price", { precision: 10, scale: 2 }),
-  marginPercent: decimal("margin_percent", { precision: 5, scale: 2 }).default("15.00"),
+  marginPercent: decimal("margin_percent", { precision: 14, scale: 2 }).default("15.00"),
   marginAmount: decimal("margin_amount", { precision: 10, scale: 2 }),
   paymentMethod: varchar("payment_method", { length: 30 }),
   amountPaid: decimal("amount_paid", { precision: 10, scale: 2 }).default("0"),
@@ -436,6 +438,7 @@ export const insertBookingSchema = createInsertSchema(bookings).omit({
   patientRegistryRequestId: true, patientRegistryRequestFingerprint: true,
   consultationCategory: true, followUpPreviousBookingId: true, consultationClassifiedAt: true,
   classificationScheduledStart: true, classificationPreviousStart: true,
+  patientPricingSnapshot: true,
 });
 export const insertPlatformSettingSchema = createInsertSchema(platformSettings).omit({ id: true, updatedAt: true });
 export const insertAuditLogSchema = createInsertSchema(auditLog).omit({ id: true, createdAt: true });

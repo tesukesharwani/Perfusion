@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { PatientPricingPanel } from "@/components/admin/patient-pricing-panel";
+import { PatientInvoiceControls } from "@/components/admin/patient-invoice-controls";
 import {
   IndianRupee, Calendar, AlertTriangle, CheckCircle, Clock, Settings,
   CreditCard, CalendarPlus, Percent, FileText, TrendingUp
@@ -38,6 +40,7 @@ export default function AdminBillingPage() {
   const [paymentMethodInput, setPaymentMethodInput] = useState("bank_transfer");
   const [newDueDate, setNewDueDate] = useState("");
   const [newMargin, setNewMargin] = useState("");
+  const [patientInvoiceId, setPatientInvoiceId] = useState<string | null>(null);
 
   const queryParams = new URLSearchParams();
   if (startDate) queryParams.set("startDate", new Date(startDate).toISOString());
@@ -124,6 +127,8 @@ export default function AdminBillingPage() {
           Margin: {marginSetting?.marginPercent || "15"}%
         </Button>
       </div>
+
+      <PatientPricingPanel />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card data-testid="card-admin-revenue">
@@ -249,6 +254,7 @@ export default function AdminBillingPage() {
           {invoices.map((inv) => {
             const outstanding = parseFloat(inv.amount || "0") - parseFloat(inv.amountPaid || "0");
             const isOverdue = inv.dueDate && new Date(inv.dueDate) < new Date() && inv.paymentStatus !== "paid";
+            const patientSnapshot = (inv as Booking & { patientPricingSnapshot?: { category: "first" | "follow_up" } | null }).patientPricingSnapshot;
             return (
               <Card key={inv.id} className={isOverdue ? "border-red-300 dark:border-red-800" : ""} data-testid={`card-admin-invoice-${inv.id}`}>
                 <CardContent className="p-4">
@@ -262,6 +268,7 @@ export default function AdminBillingPage() {
                       <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap">
                         <span>Patient: {inv.patientName}</span>
                         {inv.providerName && <span>Provider: {inv.providerName}</span>}
+                        {patientSnapshot && <Badge variant="secondary">{patientSnapshot.category === "first" ? "First" : "Follow-up"} · locked charge</Badge>}
                       </div>
                       <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
                         <span><Calendar className="mr-1 inline h-3 w-3" />{inv.createdAt ? new Date(inv.createdAt).toLocaleDateString() : "N/A"}</span>
@@ -278,7 +285,8 @@ export default function AdminBillingPage() {
                         )}
                       </div>
                       <div className="flex gap-2">
-                        {inv.paymentStatus !== "paid" && (
+                        {patientSnapshot && <Button size="sm" variant="outline" onClick={() => setPatientInvoiceId(inv.id)} data-testid={`button-patient-invoice-${inv.id}`}>Invoice controls</Button>}
+                        {!patientSnapshot && inv.paymentStatus !== "paid" && (
                           <Button size="sm" variant="outline" onClick={() => { setPaymentAmount(""); setPaymentDialog({ open: true, booking: inv }); }} data-testid={`button-record-payment-${inv.id}`}>
                             <CreditCard className="mr-1 h-3 w-3" />Pay
                           </Button>
@@ -347,6 +355,8 @@ export default function AdminBillingPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {patientInvoiceId && <PatientInvoiceControls bookingId={patientInvoiceId} open onOpenChange={(open) => { if (!open) setPatientInvoiceId(null); }} />}
 
       <Dialog open={dueDateDialog.open} onOpenChange={(open) => setDueDateDialog({ open, booking: open ? dueDateDialog.booking : null })}>
         <DialogContent>

@@ -11,6 +11,50 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /admin/patient-pricing/targets:
+    get:
+      operationId: listPatientPricingTargets
+      responses:
+        "200": { description: Lightweight hospital accounts and individual consultants, content: { application/json: { schema: { $ref: "#/components/schemas/PatientPricingTargets" } } } }
+  /patients/pricing-quote:
+    get:
+      operationId: getPatientPricingQuote
+      parameters:
+        - { name: hospitalAccountId, in: query, schema: { type: string } }
+        - { name: patientId, in: query, schema: { type: string, format: uuid } }
+        - { name: consultantId, in: query, required: true, schema: { type: string } }
+        - { name: appointmentSlot, in: query, required: true, schema: { type: string, maxLength: 100 } }
+      responses:
+        "200": { description: Server-owned patient booking quote, content: { application/json: { schema: { $ref: "#/components/schemas/PatientPricingQuote" } } } }
+  /admin/patient-pricing/actions:
+    get:
+      operationId: listPatientPricingActions
+      responses:
+        "200": { description: Immutable pricing actions, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/PatientPricingAction" } } } } }
+    post:
+      operationId: createPatientPricingAction
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PatientPricingActionInput" } } }
+      responses:
+        "201": { description: Saved pricing action, content: { application/json: { schema: { $ref: "#/components/schemas/PatientPricingAction" } } } }
+  /admin/patient-invoices/{bookingId}:
+    get:
+      operationId: getPatientInvoice
+      parameters:
+        - { name: bookingId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Existing booking invoice and immutable revisions, content: { application/json: { schema: { $ref: "#/components/schemas/PatientInvoice" } } } }
+  /admin/patient-invoices/{bookingId}/events:
+    post:
+      operationId: createPatientInvoiceEvent
+      parameters:
+        - { name: bookingId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PatientInvoiceEventInput" } } }
+      responses:
+        "201": { description: Audited invoice revision, content: { application/json: { schema: { $ref: "#/components/schemas/PatientInvoice" } } } }
   /patients/context:
     get:
       operationId: getPatientRegistryContext
@@ -1085,13 +1129,102 @@ components:
       required: true
       schema: { type: string }
   schemas:
+    PatientPricingTarget:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    PatientPricingTargets:
+      type: object
+      required: [hospitals, consultants]
+      properties:
+        hospitals: { type: array, items: { $ref: "#/components/schemas/PatientPricingTarget" } }
+        consultants: { type: array, items: { $ref: "#/components/schemas/PatientPricingTarget" } }
+    PatientPricingSnapshot:
+      type: object
+      required: [category, customerCharge, consultantPayout, undiscountedCharge, discountType, discountValue, pricingActionId, consultantActionId]
+      properties:
+        category: { type: string, enum: [first, follow_up] }
+        customerCharge: { type: string }
+        consultantPayout: { type: string }
+        undiscountedCharge: { type: string }
+        discountType: { type: string, enum: [none, fixed, percentage] }
+        discountValue: { type: string }
+        pricingActionId: { type: ["string", "null"] }
+        consultantActionId: { type: ["string", "null"] }
+    PatientPricingQuote:
+      type: object
+      required: [category, customerCharge, quoteKey]
+      properties:
+        category: { type: string, enum: [first, follow_up] }
+        customerCharge: { type: string }
+        quoteKey: { type: string }
+    PatientPricingActionInput:
+      type: object
+      required: [scope, category, consultantPayout, discountType, discountValue, remarks, requestId]
+      properties:
+        scope: { type: string, enum: [global, hospital, consultant] }
+        scopeId: { type: ["string", "null"] }
+        category: { type: string, enum: [first, follow_up] }
+        customerCharge: { type: ["string", "null"] }
+        consultantPayout: { type: string, pattern: '^\d{1,7}(\.\d{1,2})?$' }
+        discountType: { type: string, enum: [none, fixed, percentage] }
+        discountValue: { type: string, pattern: '^\d{1,7}(\.\d{1,2})?$' }
+        remarks: { type: string, minLength: 3, maxLength: 1000 }
+        requestId: { type: string, format: uuid }
+    PatientPricingAction:
+      allOf:
+        - { $ref: "#/components/schemas/PatientPricingActionInput" }
+        - type: object
+          required: [id, version, createdAt]
+          properties:
+            id: { type: string }
+            version: { type: integer }
+            createdAt: { type: string, format: date-time }
+    PatientInvoiceEventInput:
+      type: object
+      required: [kind, remarks, requestId]
+      properties:
+        kind: { type: string, enum: [invoice_adjustment, payout_adjustment, payment, payment_reversal] }
+        amount: { type: string, pattern: '^\d{1,7}(\.\d{1,2})?$' }
+        method: { type: string, enum: [manual, cash, bank_transfer] }
+        paymentEventId: { type: string, format: uuid }
+        remarks: { type: string, minLength: 3, maxLength: 1000 }
+        requestId: { type: string, format: uuid }
+    PatientInvoiceEvent:
+      type: object
+      required: [id, kind, amount, remarks, createdAt, reversesEventId, method, details]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [invoice_adjustment, payout_adjustment, payment, payment_reversal] }
+        amount: { type: string }
+        method: { type: ["string", "null"] }
+        reversesEventId: { type: ["string", "null"] }
+        details: { type: object, additionalProperties: true }
+        remarks: { type: string }
+        createdAt: { type: string, format: date-time }
+    PatientInvoice:
+      type: object
+      required: [bookingId, patientName, category, amount, consultantPayout, amountPaid, outstanding, paymentStatus, snapshot, events]
+      properties:
+        bookingId: { type: string }
+        patientName: { type: string }
+        category: { type: string, enum: [first, follow_up] }
+        amount: { type: string }
+        consultantPayout: { type: string }
+        amountPaid: { type: string }
+        outstanding: { type: string }
+        paymentStatus: { type: string }
+        snapshot: { $ref: "#/components/schemas/PatientPricingSnapshot" }
+        events: { type: array, items: { $ref: "#/components/schemas/PatientInvoiceEvent" } }
     PatientRegistryContext:
       type: object
       required: [enabled, ready, protocolVersion, hospitalCity]
       properties:
         enabled: { type: boolean }
         ready: { type: boolean }
-        protocolVersion: { type: integer, enum: [1] }
+        protocolVersion: { type: integer, enum: [2] }
         hospitalCity: { type: [string, "null"] }
     RegistryPatient:
       type: object
@@ -1109,9 +1242,10 @@ components:
     PatientRegistryBookingSelection:
       type: object
       description: Required only for activated normal consultation bookings. Patient creation is part of booking, never a standalone endpoint.
-      required: [patientRegistryVersion, patientRegistryRequestId, selectedPatientId]
+      required: [patientRegistryVersion, patientRegistryRequestId, selectedPatientId, patientPricingQuoteKey]
       properties:
-        patientRegistryVersion: { type: integer, enum: [1] }
+        patientRegistryVersion: { type: integer, enum: [2] }
+        patientPricingQuoteKey: { type: string, minLength: 64, maxLength: 64 }
         patientRegistryRequestId: { type: string, format: uuid }
         selectedPatientId: { type: [string, "null"], format: uuid }
         patientMobileNumbers:
@@ -1271,6 +1405,10 @@ components:
         consultationCategory:
           type: ["string", "null"]
           enum: [first, follow_up, null]
+        patientPricingSnapshot:
+          anyOf:
+            - { $ref: "#/components/schemas/PatientPricingSnapshot" }
+            - { type: "null" }
         followUpPreviousBookingId:
           type: ["string", "null"]
         consultationClassifiedAt:

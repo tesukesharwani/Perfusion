@@ -53,6 +53,7 @@ import type {
   GetConsultantBookableSlotsParams,
   GetConsultantListAssetParams,
   GetHospitalPatientParams,
+  GetPatientPricingQuoteParams,
   GetPatientRegistryContextParams,
   GetProviderRegistrationDocumentSignedUrl200,
   HealthStatus,
@@ -68,6 +69,12 @@ import type {
   PasswordResetRequest,
   PasswordResetSessionUser,
   PasswordResetVerification,
+  PatientInvoice,
+  PatientInvoiceEventInput,
+  PatientPricingAction,
+  PatientPricingActionInput,
+  PatientPricingQuote,
+  PatientPricingTargets,
   PatientRegistryContext,
   RegistryPatient,
   SearchHospitalPatientsParams,
@@ -91,6 +98,428 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+
+export const getListPatientPricingTargetsUrl = () => {
+
+
+
+
+  return `/api/admin/patient-pricing/targets`
+}
+
+export const listPatientPricingTargets = async ( options?: RequestInit): Promise<PatientPricingTargets> => {
+
+  return customFetch<PatientPricingTargets>(getListPatientPricingTargetsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPatientPricingTargetsQueryKey = () => {
+    return [
+    `/api/admin/patient-pricing/targets`
+    ] as const;
+    }
+
+
+export const getListPatientPricingTargetsQueryOptions = <TData = Awaited<ReturnType<typeof listPatientPricingTargets>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPatientPricingTargets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPatientPricingTargetsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPatientPricingTargets>>> = ({ signal }) => listPatientPricingTargets({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPatientPricingTargets>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPatientPricingTargetsQueryResult = NonNullable<Awaited<ReturnType<typeof listPatientPricingTargets>>>
+export type ListPatientPricingTargetsQueryError = ErrorType<unknown>
+
+
+
+export function useListPatientPricingTargets<TData = Awaited<ReturnType<typeof listPatientPricingTargets>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPatientPricingTargets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPatientPricingTargetsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetPatientPricingQuoteUrl = (params: GetPatientPricingQuoteParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/patients/pricing-quote?${stringifiedParams}` : `/api/patients/pricing-quote`
+}
+
+export const getPatientPricingQuote = async (params: GetPatientPricingQuoteParams, options?: RequestInit): Promise<PatientPricingQuote> => {
+
+  return customFetch<PatientPricingQuote>(getGetPatientPricingQuoteUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPatientPricingQuoteQueryKey = (params?: GetPatientPricingQuoteParams,) => {
+    return [
+    `/api/patients/pricing-quote`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetPatientPricingQuoteQueryOptions = <TData = Awaited<ReturnType<typeof getPatientPricingQuote>>, TError = ErrorType<unknown>>(params: GetPatientPricingQuoteParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPatientPricingQuote>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPatientPricingQuoteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPatientPricingQuote>>> = ({ signal }) => getPatientPricingQuote(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPatientPricingQuote>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPatientPricingQuoteQueryResult = NonNullable<Awaited<ReturnType<typeof getPatientPricingQuote>>>
+export type GetPatientPricingQuoteQueryError = ErrorType<unknown>
+
+
+
+export function useGetPatientPricingQuote<TData = Awaited<ReturnType<typeof getPatientPricingQuote>>, TError = ErrorType<unknown>>(
+ params: GetPatientPricingQuoteParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPatientPricingQuote>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPatientPricingQuoteQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListPatientPricingActionsUrl = () => {
+
+
+
+
+  return `/api/admin/patient-pricing/actions`
+}
+
+export const listPatientPricingActions = async ( options?: RequestInit): Promise<PatientPricingAction[]> => {
+
+  return customFetch<PatientPricingAction[]>(getListPatientPricingActionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPatientPricingActionsQueryKey = () => {
+    return [
+    `/api/admin/patient-pricing/actions`
+    ] as const;
+    }
+
+
+export const getListPatientPricingActionsQueryOptions = <TData = Awaited<ReturnType<typeof listPatientPricingActions>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPatientPricingActions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPatientPricingActionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPatientPricingActions>>> = ({ signal }) => listPatientPricingActions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPatientPricingActions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPatientPricingActionsQueryResult = NonNullable<Awaited<ReturnType<typeof listPatientPricingActions>>>
+export type ListPatientPricingActionsQueryError = ErrorType<unknown>
+
+
+
+export function useListPatientPricingActions<TData = Awaited<ReturnType<typeof listPatientPricingActions>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPatientPricingActions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPatientPricingActionsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreatePatientPricingActionUrl = () => {
+
+
+
+
+  return `/api/admin/patient-pricing/actions`
+}
+
+export const createPatientPricingAction = async (patientPricingActionInput: PatientPricingActionInput, options?: RequestInit): Promise<PatientPricingAction> => {
+
+  return customFetch<PatientPricingAction>(getCreatePatientPricingActionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      patientPricingActionInput,)
+  }
+);}
+
+
+
+
+export const getCreatePatientPricingActionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPatientPricingAction>>, TError,{data: BodyType<PatientPricingActionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPatientPricingAction>>, TError,{data: BodyType<PatientPricingActionInput>}, TContext> => {
+
+const mutationKey = ['createPatientPricingAction'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPatientPricingAction>>, {data: BodyType<PatientPricingActionInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPatientPricingAction(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePatientPricingActionMutationResult = NonNullable<Awaited<ReturnType<typeof createPatientPricingAction>>>
+    export type CreatePatientPricingActionMutationBody = BodyType<PatientPricingActionInput>
+    export type CreatePatientPricingActionMutationError = ErrorType<unknown>
+
+    export const useCreatePatientPricingAction = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPatientPricingAction>>, TError,{data: BodyType<PatientPricingActionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPatientPricingAction>>,
+        TError,
+        {data: BodyType<PatientPricingActionInput>},
+        TContext
+      > => {
+      return useMutation(getCreatePatientPricingActionMutationOptions(options));
+    }
+
+export const getGetPatientInvoiceUrl = (bookingId: string,) => {
+
+
+
+
+  return `/api/admin/patient-invoices/${bookingId}`
+}
+
+export const getPatientInvoice = async (bookingId: string, options?: RequestInit): Promise<PatientInvoice> => {
+
+  return customFetch<PatientInvoice>(getGetPatientInvoiceUrl(bookingId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPatientInvoiceQueryKey = (bookingId: string,) => {
+    return [
+    `/api/admin/patient-invoices/${bookingId}`
+    ] as const;
+    }
+
+
+export const getGetPatientInvoiceQueryOptions = <TData = Awaited<ReturnType<typeof getPatientInvoice>>, TError = ErrorType<unknown>>(bookingId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPatientInvoice>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPatientInvoiceQueryKey(bookingId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPatientInvoice>>> = ({ signal }) => getPatientInvoice(bookingId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(bookingId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPatientInvoice>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPatientInvoiceQueryResult = NonNullable<Awaited<ReturnType<typeof getPatientInvoice>>>
+export type GetPatientInvoiceQueryError = ErrorType<unknown>
+
+
+
+export function useGetPatientInvoice<TData = Awaited<ReturnType<typeof getPatientInvoice>>, TError = ErrorType<unknown>>(
+ bookingId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPatientInvoice>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPatientInvoiceQueryOptions(bookingId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreatePatientInvoiceEventUrl = (bookingId: string,) => {
+
+
+
+
+  return `/api/admin/patient-invoices/${bookingId}/events`
+}
+
+export const createPatientInvoiceEvent = async (bookingId: string,
+    patientInvoiceEventInput: PatientInvoiceEventInput, options?: RequestInit): Promise<PatientInvoice> => {
+
+  return customFetch<PatientInvoice>(getCreatePatientInvoiceEventUrl(bookingId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      patientInvoiceEventInput,)
+  }
+);}
+
+
+
+
+export const getCreatePatientInvoiceEventMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPatientInvoiceEvent>>, TError,{bookingId: string;data: BodyType<PatientInvoiceEventInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPatientInvoiceEvent>>, TError,{bookingId: string;data: BodyType<PatientInvoiceEventInput>}, TContext> => {
+
+const mutationKey = ['createPatientInvoiceEvent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPatientInvoiceEvent>>, {bookingId: string;data: BodyType<PatientInvoiceEventInput>}> = (props) => {
+          const {bookingId,data} = props ?? {};
+
+          return  createPatientInvoiceEvent(bookingId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePatientInvoiceEventMutationResult = NonNullable<Awaited<ReturnType<typeof createPatientInvoiceEvent>>>
+    export type CreatePatientInvoiceEventMutationBody = BodyType<PatientInvoiceEventInput>
+    export type CreatePatientInvoiceEventMutationError = ErrorType<unknown>
+
+    export const useCreatePatientInvoiceEvent = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPatientInvoiceEvent>>, TError,{bookingId: string;data: BodyType<PatientInvoiceEventInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPatientInvoiceEvent>>,
+        TError,
+        {bookingId: string;data: BodyType<PatientInvoiceEventInput>},
+        TContext
+      > => {
+      return useMutation(getCreatePatientInvoiceEventMutationOptions(options));
+    }
 
 export const getGetPatientRegistryContextUrl = (params?: GetPatientRegistryContextParams,) => {
   const normalizedParams = new URLSearchParams();

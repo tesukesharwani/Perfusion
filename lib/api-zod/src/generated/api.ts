@@ -8,6 +8,137 @@
 import * as zod from 'zod';
 
 
+export const ListPatientPricingTargetsResponse = zod.object({
+  "hospitals": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string()
+})),
+  "consultants": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string()
+}))
+})
+
+
+export const getPatientPricingQuoteQueryAppointmentSlotMax = 100;
+
+
+
+export const GetPatientPricingQuoteQueryParams = zod.object({
+  "hospitalAccountId": zod.coerce.string().optional(),
+  "patientId": zod.coerce.string().uuid().optional(),
+  "consultantId": zod.coerce.string(),
+  "appointmentSlot": zod.coerce.string().max(getPatientPricingQuoteQueryAppointmentSlotMax)
+})
+
+export const GetPatientPricingQuoteResponse = zod.object({
+  "category": zod.enum(['first', 'follow_up']),
+  "customerCharge": zod.string(),
+  "quoteKey": zod.string()
+})
+
+
+export const listPatientPricingActionsResponseOneConsultantPayoutRegExp = new RegExp('^\\d{1,7}(\\.\\d{1,2})?$');
+export const listPatientPricingActionsResponseOneDiscountValueRegExp = new RegExp('^\\d{1,7}(\\.\\d{1,2})?$');
+export const listPatientPricingActionsResponseOneRemarksMin = 3;
+export const listPatientPricingActionsResponseOneRemarksMax = 1000;
+
+
+
+export const ListPatientPricingActionsResponseItem = zod.object({
+  "scope": zod.enum(['global', 'hospital', 'consultant']),
+  "scopeId": zod.string().nullish(),
+  "category": zod.enum(['first', 'follow_up']),
+  "customerCharge": zod.string().nullish(),
+  "consultantPayout": zod.string().regex(listPatientPricingActionsResponseOneConsultantPayoutRegExp),
+  "discountType": zod.enum(['none', 'fixed', 'percentage']),
+  "discountValue": zod.string().regex(listPatientPricingActionsResponseOneDiscountValueRegExp),
+  "remarks": zod.string().min(listPatientPricingActionsResponseOneRemarksMin).max(listPatientPricingActionsResponseOneRemarksMax),
+  "requestId": zod.string().uuid()
+}).and(zod.object({
+  "id": zod.string(),
+  "version": zod.number(),
+  "createdAt": zod.coerce.date()
+}))
+export const ListPatientPricingActionsResponse = zod.array(ListPatientPricingActionsResponseItem)
+
+
+export const createPatientPricingActionBodyConsultantPayoutRegExp = new RegExp('^\\d{1,7}(\\.\\d{1,2})?$');
+export const createPatientPricingActionBodyDiscountValueRegExp = new RegExp('^\\d{1,7}(\\.\\d{1,2})?$');
+export const createPatientPricingActionBodyRemarksMin = 3;
+export const createPatientPricingActionBodyRemarksMax = 1000;
+
+
+
+export const CreatePatientPricingActionBody = zod.object({
+  "scope": zod.enum(['global', 'hospital', 'consultant']),
+  "scopeId": zod.string().nullish(),
+  "category": zod.enum(['first', 'follow_up']),
+  "customerCharge": zod.string().nullish(),
+  "consultantPayout": zod.string().regex(createPatientPricingActionBodyConsultantPayoutRegExp),
+  "discountType": zod.enum(['none', 'fixed', 'percentage']),
+  "discountValue": zod.string().regex(createPatientPricingActionBodyDiscountValueRegExp),
+  "remarks": zod.string().min(createPatientPricingActionBodyRemarksMin).max(createPatientPricingActionBodyRemarksMax),
+  "requestId": zod.string().uuid()
+})
+
+
+export const GetPatientInvoiceParams = zod.object({
+  "bookingId": zod.coerce.string()
+})
+
+export const GetPatientInvoiceResponse = zod.object({
+  "bookingId": zod.string(),
+  "patientName": zod.string(),
+  "category": zod.enum(['first', 'follow_up']),
+  "amount": zod.string(),
+  "consultantPayout": zod.string(),
+  "amountPaid": zod.string(),
+  "outstanding": zod.string(),
+  "paymentStatus": zod.string(),
+  "snapshot": zod.object({
+  "category": zod.enum(['first', 'follow_up']),
+  "customerCharge": zod.string(),
+  "consultantPayout": zod.string(),
+  "undiscountedCharge": zod.string(),
+  "discountType": zod.enum(['none', 'fixed', 'percentage']),
+  "discountValue": zod.string(),
+  "pricingActionId": zod.string().nullable(),
+  "consultantActionId": zod.string().nullable()
+}),
+  "events": zod.array(zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['invoice_adjustment', 'payout_adjustment', 'payment', 'payment_reversal']),
+  "amount": zod.string(),
+  "method": zod.string().nullable(),
+  "reversesEventId": zod.string().nullable(),
+  "details": zod.record(zod.string(), zod.unknown()),
+  "remarks": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+export const CreatePatientInvoiceEventParams = zod.object({
+  "bookingId": zod.coerce.string()
+})
+
+export const createPatientInvoiceEventBodyAmountRegExp = new RegExp('^\\d{1,7}(\\.\\d{1,2})?$');
+export const createPatientInvoiceEventBodyRemarksMin = 3;
+export const createPatientInvoiceEventBodyRemarksMax = 1000;
+
+
+
+export const CreatePatientInvoiceEventBody = zod.object({
+  "kind": zod.enum(['invoice_adjustment', 'payout_adjustment', 'payment', 'payment_reversal']),
+  "amount": zod.string().regex(createPatientInvoiceEventBodyAmountRegExp).optional(),
+  "method": zod.enum(['manual', 'cash', 'bank_transfer']).optional(),
+  "paymentEventId": zod.string().uuid().optional(),
+  "remarks": zod.string().min(createPatientInvoiceEventBodyRemarksMin).max(createPatientInvoiceEventBodyRemarksMax),
+  "requestId": zod.string().uuid()
+})
+
+
 /**
  * @summary Get hospital patient-workflow status without activating it
  */
@@ -18,7 +149,7 @@ export const GetPatientRegistryContextQueryParams = zod.object({
 export const GetPatientRegistryContextResponse = zod.object({
   "enabled": zod.boolean(),
   "ready": zod.boolean(),
-  "protocolVersion": zod.literal(1),
+  "protocolVersion": zod.literal(2),
   "hospitalCity": zod.string().nullable()
 })
 
@@ -95,7 +226,7 @@ export const SetHospitalPatientCityBody = zod.object({
 export const SetHospitalPatientCityResponse = zod.object({
   "enabled": zod.boolean(),
   "ready": zod.boolean(),
-  "protocolVersion": zod.literal(1),
+  "protocolVersion": zod.literal(2),
   "hospitalCity": zod.string().nullable()
 })
 
@@ -738,6 +869,16 @@ export const GetBookingByIdResponse = zod.object({
   "patientId": zod.string().uuid().nullish(),
   "perfusionPatientId": zod.string().nullish(),
   "consultationCategory": zod.union([zod.literal('first'),zod.literal('follow_up'),zod.literal(null)]).nullish(),
+  "patientPricingSnapshot": zod.union([zod.object({
+  "category": zod.enum(['first', 'follow_up']),
+  "customerCharge": zod.string(),
+  "consultantPayout": zod.string(),
+  "undiscountedCharge": zod.string(),
+  "discountType": zod.enum(['none', 'fixed', 'percentage']),
+  "discountValue": zod.string(),
+  "pricingActionId": zod.string().nullable(),
+  "consultantActionId": zod.string().nullable()
+}),zod.null()]).optional(),
   "followUpPreviousBookingId": zod.string().nullish(),
   "consultationClassifiedAt": zod.coerce.date().nullish(),
   "classificationScheduledStart": zod.coerce.date().nullish(),
@@ -765,6 +906,16 @@ export const UpdateBookingStatusResponse = zod.object({
   "patientId": zod.string().uuid().nullish(),
   "perfusionPatientId": zod.string().nullish(),
   "consultationCategory": zod.union([zod.literal('first'),zod.literal('follow_up'),zod.literal(null)]).nullish(),
+  "patientPricingSnapshot": zod.union([zod.object({
+  "category": zod.enum(['first', 'follow_up']),
+  "customerCharge": zod.string(),
+  "consultantPayout": zod.string(),
+  "undiscountedCharge": zod.string(),
+  "discountType": zod.enum(['none', 'fixed', 'percentage']),
+  "discountValue": zod.string(),
+  "pricingActionId": zod.string().nullable(),
+  "consultantActionId": zod.string().nullable()
+}),zod.null()]).optional(),
   "followUpPreviousBookingId": zod.string().nullish(),
   "consultationClassifiedAt": zod.coerce.date().nullish(),
   "classificationScheduledStart": zod.coerce.date().nullish(),

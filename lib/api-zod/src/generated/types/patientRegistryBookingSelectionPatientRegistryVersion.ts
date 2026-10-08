@@ -10,5 +10,5 @@ export type PatientRegistryBookingSelectionPatientRegistryVersion = typeof Patie
 
 
 export const PatientRegistryBookingSelectionPatientRegistryVersion = {
-  NUMBER_1: 1,
+  NUMBER_2: 2,
 } as const;

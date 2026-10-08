@@ -6,6 +6,7 @@ const FOLLOW_UP_WINDOW_MS = 168 * 60 * 60 * 1000;
 const CLASSIFICATION_FIELDS = [
   "consultationCategory", "followUpPreviousBookingId", "consultationClassifiedAt",
   "classificationScheduledStart", "classificationPreviousStart",
+  "patientPricingSnapshot",
 ] as const;
 
 export function stripPatientClassificationFields(data: Record<string, unknown>): void {
@@ -15,7 +16,7 @@ export function stripPatientClassificationFields(data: Record<string, unknown>):
 /** A booking-time decision, not a legacy isFollowUp/pricing override. */
 export async function classifyPatientConsultation(
   scope: PatientHospitalScope,
-  patientId: string,
+  patientId: string | null,
   consultantId: string | null | undefined,
   appointmentSlot: string | null | undefined,
   client: PoolClient,
@@ -29,13 +30,13 @@ export async function classifyPatientConsultation(
   // service_id is the individual consultant profile, never a provider/hospital/specialty ID.
   const consultant = (await client.query("SELECT id FROM consultants WHERE id = $1", [consultantId])).rows[0];
   if (!consultant) throw new PatientFoundationError(400, "PATIENT_CLASSIFICATION_CONSULTANT_REQUIRED", "Select an individual consultant.");
-  const completed = (await client.query<{ id: string; appointmentSlot: string | null }>(
+  const completed = patientId ? (await client.query<{ id: string; appointmentSlot: string | null }>(
     `SELECT id, appointment_slot AS "appointmentSlot" FROM bookings
      WHERE user_id = $1 AND patient_id = $2 AND service_id = $3
        AND booking_type = 'consultation' AND status = 'completed'
      ORDER BY id FOR SHARE`,
     [scope.hospitalAccountId, patientId, consultantId],
-  )).rows;
+  )).rows : [];
   let previous: { id: string; startsAt: Date } | null = null;
   for (const booking of completed) {
     // Read the actual saved schedule, including later legitimate rescheduling.

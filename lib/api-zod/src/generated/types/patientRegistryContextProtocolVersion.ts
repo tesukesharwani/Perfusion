@@ -10,5 +10,5 @@ export type PatientRegistryContextProtocolVersion = typeof PatientRegistryContex
 
 
 export const PatientRegistryContextProtocolVersion = {
-  NUMBER_1: 1,
+  NUMBER_2: 2,
 } as const;

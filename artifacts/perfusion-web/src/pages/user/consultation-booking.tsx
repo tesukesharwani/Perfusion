@@ -19,7 +19,7 @@ import { useRazorpay } from "@/hooks/use-razorpay";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ArrowLeft, Check, CreditCard, Briefcase, Video, Upload, FileText, X, ChevronLeft, ChevronRight, CalendarDays, Clock, Phone } from "lucide-react";
-import { useCreateCaseFileAttachment, type BookingCallInfo } from "@workspace/api-client-react";
+import { getGetPatientPricingQuoteQueryKey, useCreateCaseFileAttachment, useGetPatientPricingQuote, type BookingCallInfo } from "@workspace/api-client-react";
 import {
   getListCallbackDeviceRemindersQueryKey,
   getListConsultationDevicesQueryKey,
@@ -101,6 +101,7 @@ export default function ConsultationBookingPage() {
   const [bookingId, setBookingId] = useState<string | null>(null);
   const [perfusionPatientId, setPerfusionPatientId] = useState<string | null>(null);
   const [consultationCategory, setConsultationCategory] = useState<BookingCallInfo["consultationCategory"]>(null);
+  const [bookedPatientCharge, setBookedPatientCharge] = useState<string | null>(null);
   const [videoRoomId, setVideoRoomId] = useState<string | null>(null);
   const [reportFiles, setReportFiles] = useState<File[]>([]);
   const [chartFiles, setChartFiles] = useState<File[]>([]);
@@ -249,6 +250,27 @@ export default function ConsultationBookingPage() {
       orderingPhysician: "",
       examination: "",
       investigations: "",
+    },
+  });
+
+  const patientAwareBooking = !isFollowUpMode && !!patientRegistryContext.data?.enabled && !!patientRegistryContext.data?.ready;
+  const watchedAppointmentSlot = form.watch("appointmentSlot") || "";
+  const pricingAppointmentSlot = /\d{4}-\d{2}-\d{2}/.test(watchedAppointmentSlot)
+    ? watchedAppointmentSlot
+    : selectedDate && watchedAppointmentSlot ? `${selectedDate}, ${watchedAppointmentSlot}` : "";
+  const pricingQuoteParams = {
+    hospitalAccountId: registryHospitalAccountId,
+    ...(selectedRegistryPatient?.id ? { patientId: selectedRegistryPatient.id } : {}),
+    consultantId: service?.id || "",
+    appointmentSlot: pricingAppointmentSlot,
+  };
+  const patientPricingQuote = useGetPatientPricingQuote(pricingQuoteParams, {
+    query: {
+      queryKey: getGetPatientPricingQuoteQueryKey(pricingQuoteParams),
+      enabled: step !== "confirmation" && patientAwareBooking && !!registryHospitalAccountId && !!service?.id && !isEmergencyTeam && !!pricingAppointmentSlot,
+      staleTime: 15_000,
+      refetchOnWindowFocus: step !== "confirmation",
+      retry: false,
     },
   });
 
@@ -407,6 +429,7 @@ export default function ConsultationBookingPage() {
     setBookingId(data.bookingNumber || data.id);
     setPerfusionPatientId(data.perfusionPatientId || selectedRegistryPatient?.perfusionPatientId || null);
     setConsultationCategory(data.consultationCategory ?? null);
+    if (patientAwareBooking) setBookedPatientCharge(data.amount == null ? "" : String(data.amount));
     queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
     if (patientRegistryContext.data?.enabled) {
       queryClient.invalidateQueries({ queryKey: getSearchHospitalPatientsQueryKey() });
@@ -416,7 +439,7 @@ export default function ConsultationBookingPage() {
       setVideoRoomId(data.videoRoomId);
     }
 
-    if (paymentMethod === "pay_now") {
+    if (!patientAwareBooking && paymentMethod === "pay_now") {
       const fee = parseFloat(data.amount || (service as any)?.computedCustomerPrice || service?.consultationFee || "0");
       openCheckout({
         amount: fee,
@@ -494,11 +517,12 @@ export default function ConsultationBookingPage() {
           patientAge: data.patientAge,
           patientGender: data.patientGender,
           patientContact: data.contactNumber,
-          ...(patientRegistryContext.data?.enabled && patientRegistryContext.data.ready ? {
-            patientRegistryVersion: 1,
+          ...(patientAwareBooking ? {
+            patientRegistryVersion: 2,
             patientRegistryRequestId: registryRequestId!,
             selectedPatientId: selectedRegistryPatient?.id ?? null,
             patientMobileNumbers: additionalPatientPhones.map((phone) => phone.trim()).filter(Boolean),
+            patientPricingQuoteKey: patientPricingQuote.data!.quoteKey,
           } : {}),
           patientWeight: data.patientWeight || null,
           patientAllergies: data.allergyNotSpecified ? null : (data.patientAllergies || null),
@@ -511,12 +535,12 @@ export default function ConsultationBookingPage() {
         referringPhysician: data.orderingPhysician || null,
         examination: data.examination || null,
         investigations: data.investigations || null,
-        appointmentSlot: isEmergencyTeam ? "Emergency - Immediate" : data.appointmentSlot,
-        amount: (service as any).computedCustomerPrice || service.consultationFee,
+        appointmentSlot: isEmergencyTeam ? "Emergency - Immediate" : patientAwareBooking ? pricingAppointmentSlot : data.appointmentSlot,
+        amount: patientAwareBooking ? patientPricingQuote.data!.customerCharge : (service as any).computedCustomerPrice || service.consultationFee,
         urgency: isEmergencyTeam ? "emergency" : "routine",
         status: "booked",
         paymentStatus: "pending",
-        paymentMethod: paymentMethod,
+        paymentMethod: patientAwareBooking ? "pay_later" : paymentMethod,
         callbackDeviceId: data.callbackDeviceId,
       });
       return response.json();
@@ -536,6 +560,11 @@ export default function ConsultationBookingPage() {
     },
     onError: (error: any) => {
       const message = error?.message || "Something went wrong. Please try again.";
+      if (String(message).includes("PATIENT_PRICE_QUOTE_CHANGED")) {
+        void patientPricingQuote.refetch();
+        toast({ title: "Price updated", description: "The quote changed before submission. Review the refreshed charge and submit again; your details are unchanged.", variant: "destructive" });
+        return;
+      }
       toast({
         title: "Booking Failed",
         description: message,
@@ -550,6 +579,12 @@ export default function ConsultationBookingPage() {
     } else if (step === "clinical") {
       setStep("payment");
     } else if (step === "payment") {
+      if (patientAwareBooking && (patientPricingQuote.isLoading || patientPricingQuote.isFetching || patientPricingQuote.isError || !patientPricingQuote.data)) {
+        toast({ title: "Current price required", description: patientPricingQuote.isError ? "The current consultation price could not be loaded. Retry before booking." : "Wait for the current consultation price before booking.", variant: "destructive" });
+        if (patientPricingQuote.isError) void patientPricingQuote.refetch();
+        return;
+      }
+      if (patientAwareBooking && paymentMethod !== "pay_later") setPaymentMethod("pay_later");
       if (!isFollowUpMode && (!registryHospitalAccountId || patientRegistryContext.isLoading || patientRegistryContext.isError || !patientRegistryContext.data ||
         (patientRegistryContext.data.enabled && !patientRegistryContext.data.ready))) {
         toast({
@@ -564,14 +599,14 @@ export default function ConsultationBookingPage() {
       if (pendingBooking) void attachBookingDocuments(pendingBooking);
       else {
         let registryRequestId: string | undefined;
-        if (!isFollowUpMode && registryHospitalAccountId && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready) {
+        if (patientAwareBooking && registryHospitalAccountId) {
           const fingerprint = JSON.stringify({
             data,
             selectedPatientId: selectedRegistryPatient?.id ?? null,
             patientMobileNumbers: additionalPatientPhones.map((phone) => phone.trim()).filter(Boolean),
             serviceId: service?.id,
-            appointmentSlot: data.appointmentSlot,
-            paymentMethod,
+            appointmentSlot: pricingAppointmentSlot,
+            paymentMethod: patientAwareBooking ? "pay_later" : paymentMethod,
           });
           if (!registryRequestRef.current || registryRequestRef.current.fingerprint !== fingerprint) {
             registryRequestRef.current = { fingerprint, id: crypto.randomUUID() };
@@ -713,6 +748,12 @@ export default function ConsultationBookingPage() {
                   <div className="flex justify-between">
                     <dt className="text-muted-foreground">Consultation type</dt>
                     <dd>{consultationCategory === "follow_up" ? "Follow-up consultation" : "First consultation"}</dd>
+                  </div>
+                )}
+                {patientAwareBooking && bookedPatientCharge !== null && (
+                  <div className="flex justify-between border-t pt-2 font-medium">
+                    <dt className="text-muted-foreground">Locked patient charge{consultationCategory ? ` · ${consultationCategory === "follow_up" ? "Follow-up" : "First"}` : ""}</dt>
+                    <dd>₹{Number(bookedPatientCharge).toFixed(2)}</dd>
                   </div>
                 )}
                 <div className="flex justify-between">
@@ -2010,8 +2051,9 @@ export default function ConsultationBookingPage() {
                       </div>
                       <div className="flex justify-between">
                         <dt className="text-muted-foreground">Time Slot</dt>
-                        <dd>{form.getValues("appointmentSlot")}</dd>
+                        <dd>{patientAwareBooking ? pricingAppointmentSlot : form.getValues("appointmentSlot")}</dd>
                       </div>
+                      {patientAwareBooking && <div className="flex justify-between border-t pt-2 font-medium"><dt className="text-muted-foreground">Locked charge · {patientPricingQuote.data?.category === "follow_up" ? "Follow-up" : "First"}</dt><dd>{patientPricingQuote.isLoading || patientPricingQuote.isFetching ? "Refreshing…" : patientPricingQuote.data ? `₹${Number(patientPricingQuote.data.customerCharge).toFixed(2)}` : "Unavailable"}</dd></div>}
                     </dl>
                   </div>
 
@@ -2045,6 +2087,7 @@ export default function ConsultationBookingPage() {
                       <span className="font-medium">Payment Option</span>
                     </div>
                     <div className="space-y-3">
+                      {patientAwareBooking && <div className="rounded-md bg-muted/50 p-3 text-sm text-muted-foreground">Patient-aware bookings are pay-later. The confirmed charge is locked to the server quote and can only be managed by the hospital.</div>}
                       <label className="flex items-center gap-3 rounded-lg border p-3 cursor-pointer hover:bg-muted/50" data-testid="radio-pay-later">
                         <input type="radio" name="paymentMethod" value="pay_later" checked={paymentMethod === "pay_later"} onChange={() => setPaymentMethod("pay_later")} className="h-4 w-4" />
                         <div>
@@ -2052,15 +2095,16 @@ export default function ConsultationBookingPage() {
                           <div className="text-sm text-muted-foreground">Pay within 30 days. Invoice will be generated.</div>
                         </div>
                       </label>
-                      <label className="flex items-center gap-3 rounded-lg border p-3 cursor-pointer hover:bg-muted/50" data-testid="radio-pay-now">
+                      {!patientAwareBooking && <label className="flex items-center gap-3 rounded-lg border p-3 cursor-pointer hover:bg-muted/50" data-testid="radio-pay-now">
                         <input type="radio" name="paymentMethod" value="pay_now" checked={paymentMethod === "pay_now"} onChange={() => setPaymentMethod("pay_now")} className="h-4 w-4" />
                         <div>
                           <div className="font-medium">Pay Now</div>
                           <div className="text-sm text-muted-foreground">Mark as paid immediately.</div>
                         </div>
-                      </label>
+                      </label>}
                     </div>
                   </div>
+                  {patientAwareBooking && patientPricingQuote.isError && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/40 p-3 text-sm text-destructive"><span>Current price could not be loaded. Booking is paused.</span><Button type="button" size="sm" variant="outline" onClick={() => void patientPricingQuote.refetch()}>Retry quote</Button></div>}
 
                   <div className="flex gap-3">
                     <Button
@@ -2075,7 +2119,7 @@ export default function ConsultationBookingPage() {
                     <Button
                       type="submit"
                       className="flex-1"
-                      disabled={bookingMutation.isPending || uploading}
+                      disabled={bookingMutation.isPending || uploading || (patientAwareBooking && (patientPricingQuote.isLoading || patientPricingQuote.isFetching || patientPricingQuote.isError || !patientPricingQuote.data))}
                       data-testid="button-confirm-booking"
                     >
                       {uploading ? "Uploading patient documents..." : pendingBooking && attachmentUploadError ? "Retry file uploads" : bookingMutation.isPending ? "Processing..." : paymentMethod === "pay_now" ? "Confirm & Pay" : "Confirm Booking"}

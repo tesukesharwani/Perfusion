@@ -5,11 +5,196 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface PatientPricingTarget {
+  id: string;
+  name: string;
+}
+
+export interface PatientPricingTargets {
+  hospitals: PatientPricingTarget[];
+  consultants: PatientPricingTarget[];
+}
+
+export type PatientPricingSnapshotCategory = typeof PatientPricingSnapshotCategory[keyof typeof PatientPricingSnapshotCategory];
+
+
+export const PatientPricingSnapshotCategory = {
+  first: 'first',
+  follow_up: 'follow_up',
+} as const;
+
+export type PatientPricingSnapshotDiscountType = typeof PatientPricingSnapshotDiscountType[keyof typeof PatientPricingSnapshotDiscountType];
+
+
+export const PatientPricingSnapshotDiscountType = {
+  none: 'none',
+  fixed: 'fixed',
+  percentage: 'percentage',
+} as const;
+
+export interface PatientPricingSnapshot {
+  category: PatientPricingSnapshotCategory;
+  customerCharge: string;
+  consultantPayout: string;
+  undiscountedCharge: string;
+  discountType: PatientPricingSnapshotDiscountType;
+  discountValue: string;
+  /** @nullable */
+  pricingActionId: string | null;
+  /** @nullable */
+  consultantActionId: string | null;
+}
+
+export type PatientPricingQuoteCategory = typeof PatientPricingQuoteCategory[keyof typeof PatientPricingQuoteCategory];
+
+
+export const PatientPricingQuoteCategory = {
+  first: 'first',
+  follow_up: 'follow_up',
+} as const;
+
+export interface PatientPricingQuote {
+  category: PatientPricingQuoteCategory;
+  customerCharge: string;
+  quoteKey: string;
+}
+
+export type PatientPricingActionInputScope = typeof PatientPricingActionInputScope[keyof typeof PatientPricingActionInputScope];
+
+
+export const PatientPricingActionInputScope = {
+  global: 'global',
+  hospital: 'hospital',
+  consultant: 'consultant',
+} as const;
+
+export type PatientPricingActionInputCategory = typeof PatientPricingActionInputCategory[keyof typeof PatientPricingActionInputCategory];
+
+
+export const PatientPricingActionInputCategory = {
+  first: 'first',
+  follow_up: 'follow_up',
+} as const;
+
+export type PatientPricingActionInputDiscountType = typeof PatientPricingActionInputDiscountType[keyof typeof PatientPricingActionInputDiscountType];
+
+
+export const PatientPricingActionInputDiscountType = {
+  none: 'none',
+  fixed: 'fixed',
+  percentage: 'percentage',
+} as const;
+
+export interface PatientPricingActionInput {
+  scope: PatientPricingActionInputScope;
+  /** @nullable */
+  scopeId?: string | null;
+  category: PatientPricingActionInputCategory;
+  /** @nullable */
+  customerCharge?: string | null;
+  /** @pattern ^\d{1,7}(\.\d{1,2})?$ */
+  consultantPayout: string;
+  discountType: PatientPricingActionInputDiscountType;
+  /** @pattern ^\d{1,7}(\.\d{1,2})?$ */
+  discountValue: string;
+  /**
+     * @minLength 3
+     * @maxLength 1000
+     */
+  remarks: string;
+  requestId: string;
+}
+
+export type PatientPricingAction = PatientPricingActionInput & {
+  id: string;
+  version: number;
+  createdAt: string;
+};
+
+export type PatientInvoiceEventInputKind = typeof PatientInvoiceEventInputKind[keyof typeof PatientInvoiceEventInputKind];
+
+
+export const PatientInvoiceEventInputKind = {
+  invoice_adjustment: 'invoice_adjustment',
+  payout_adjustment: 'payout_adjustment',
+  payment: 'payment',
+  payment_reversal: 'payment_reversal',
+} as const;
+
+export type PatientInvoiceEventInputMethod = typeof PatientInvoiceEventInputMethod[keyof typeof PatientInvoiceEventInputMethod];
+
+
+export const PatientInvoiceEventInputMethod = {
+  manual: 'manual',
+  cash: 'cash',
+  bank_transfer: 'bank_transfer',
+} as const;
+
+export interface PatientInvoiceEventInput {
+  kind: PatientInvoiceEventInputKind;
+  /** @pattern ^\d{1,7}(\.\d{1,2})?$ */
+  amount?: string;
+  method?: PatientInvoiceEventInputMethod;
+  paymentEventId?: string;
+  /**
+     * @minLength 3
+     * @maxLength 1000
+     */
+  remarks: string;
+  requestId: string;
+}
+
+export type PatientInvoiceEventKind = typeof PatientInvoiceEventKind[keyof typeof PatientInvoiceEventKind];
+
+
+export const PatientInvoiceEventKind = {
+  invoice_adjustment: 'invoice_adjustment',
+  payout_adjustment: 'payout_adjustment',
+  payment: 'payment',
+  payment_reversal: 'payment_reversal',
+} as const;
+
+export type PatientInvoiceEventDetails = { [key: string]: unknown };
+
+export interface PatientInvoiceEvent {
+  id: string;
+  kind: PatientInvoiceEventKind;
+  amount: string;
+  /** @nullable */
+  method: string | null;
+  /** @nullable */
+  reversesEventId: string | null;
+  details: PatientInvoiceEventDetails;
+  remarks: string;
+  createdAt: string;
+}
+
+export type PatientInvoiceCategory = typeof PatientInvoiceCategory[keyof typeof PatientInvoiceCategory];
+
+
+export const PatientInvoiceCategory = {
+  first: 'first',
+  follow_up: 'follow_up',
+} as const;
+
+export interface PatientInvoice {
+  bookingId: string;
+  patientName: string;
+  category: PatientInvoiceCategory;
+  amount: string;
+  consultantPayout: string;
+  amountPaid: string;
+  outstanding: string;
+  paymentStatus: string;
+  snapshot: PatientPricingSnapshot;
+  events: PatientInvoiceEvent[];
+}
+
 export type PatientRegistryContextProtocolVersion = typeof PatientRegistryContextProtocolVersion[keyof typeof PatientRegistryContextProtocolVersion];
 
 
 export const PatientRegistryContextProtocolVersion = {
-  NUMBER_1: 1,
+  NUMBER_2: 2,
 } as const;
 
 export interface PatientRegistryContext {
@@ -45,7 +230,7 @@ export type PatientRegistryBookingSelectionPatientRegistryVersion = typeof Patie
 
 
 export const PatientRegistryBookingSelectionPatientRegistryVersion = {
-  NUMBER_1: 1,
+  NUMBER_2: 2,
 } as const;
 
 /**
@@ -53,6 +238,11 @@ export const PatientRegistryBookingSelectionPatientRegistryVersion = {
  */
 export interface PatientRegistryBookingSelection {
   patientRegistryVersion: PatientRegistryBookingSelectionPatientRegistryVersion;
+  /**
+     * @minLength 64
+     * @maxLength 64
+     */
+  patientPricingQuoteKey: string;
   patientRegistryRequestId: string;
   /** @nullable */
   selectedPatientId: string | null;
@@ -298,6 +488,7 @@ export interface BookingCallInfo {
   perfusionPatientId?: string | null;
   /** @nullable */
   consultationCategory?: BookingCallInfoConsultationCategory;
+  patientPricingSnapshot?: PatientPricingSnapshot | null;
   /** @nullable */
   followUpPreviousBookingId?: string | null;
   /** @nullable */
@@ -787,6 +978,16 @@ export interface ConsultantAvailabilityUpdate {
   status?: ConsultantAvailabilityUpdateStatus;
   [key: string]: unknown;
  }
+
+export type GetPatientPricingQuoteParams = {
+hospitalAccountId?: string;
+patientId?: string;
+consultantId: string;
+/**
+ * @maxLength 100
+ */
+appointmentSlot: string;
+};
 
 export type GetPatientRegistryContextParams = {
 /**
