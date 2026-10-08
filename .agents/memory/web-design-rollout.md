@@ -20,3 +20,9 @@ The current portal-screen rebuild targets the existing Perfusion website only. U
 **Why:** The user explicitly reiterated that everything in this portal-screen request is for the website, not Mobile.
 
 **How to apply:** Complete the requested audit and wait for approval before implementation. Then report between Web batches A–F. Keep Mobile, Admin and paused Twilio untouched; report shared-backend gaps before any separately approved additive work.
+
+For the approved portal rebuild, specification-defined Web behavior may be implemented; the earlier visual-only rollout restriction is not a blanket restriction on this rebuild. Project File Part C overrides the reconciled spec, which overrides visual references.
+
+**Why:** The user approved the audited functional Web build in batches A–F, while reserving shared-backend changes and unresolved product decisions for separate approval.
+
+**How to apply:** Do not preserve obsolete clinical-portal controls merely because they existed in the visual-only rollout. Conversely, do not introduce HTML demo features, modify unrelated service screens, or silently resolve open policy questions.

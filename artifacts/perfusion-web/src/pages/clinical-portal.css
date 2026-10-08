@@ -1,0 +1,194 @@
+@font-face {
+  font-family: "Perfusion Inter";
+  src: url("/fonts/Inter-400.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Perfusion Inter";
+  src: url("/fonts/Inter-500.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Perfusion Inter";
+  src: url("/fonts/Inter-600.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Perfusion Inter";
+  src: url("/fonts/Inter-700.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Perfusion Sora";
+  src: url("/fonts/Sora-600.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Perfusion Sora";
+  src: url("/fonts/Sora-700.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Perfusion Sora";
+  src: url("/fonts/Sora-800.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+}
+
+html.perf-clinical-light {
+  color-scheme: light;
+  --pf-font-body: "Perfusion Inter", Inter, sans-serif !important;
+  --pf-font-display: "Perfusion Sora", Sora, sans-serif !important;
+  --font-sans: "Perfusion Inter", Inter, sans-serif;
+  --background: var(--pf-shadcn-background);
+  --foreground: var(--pf-shadcn-foreground);
+  --card: var(--pf-shadcn-background);
+  --card-foreground: var(--pf-shadcn-foreground);
+  --popover: var(--pf-shadcn-background);
+  --popover-foreground: var(--pf-shadcn-foreground);
+  --muted: var(--pf-shadcn-muted);
+  --muted-foreground: var(--pf-shadcn-muted-foreground);
+  --accent: var(--pf-coral-tint);
+  --accent-foreground: var(--pf-shadcn-accent-foreground);
+  --border: var(--pf-shadcn-border);
+  --input: var(--pf-shadcn-border);
+  --primary: var(--pf-shadcn-primary);
+  --primary-foreground: var(--pf-shadcn-primary-foreground);
+  --secondary: var(--pf-shadcn-secondary);
+  --secondary-foreground: var(--pf-shadcn-secondary-foreground);
+  --destructive: var(--pf-shadcn-destructive);
+}
+
+html.perf-clinical-light body {
+  color-scheme: light;
+  background: var(--pf-canvas);
+  color: var(--pf-ink);
+  font-family: var(--pf-font-body);
+}
+
+.perf-shell.perf-clinical,
+.perf-shell.perf-clinical.seeker-theme,
+.perf-shell.perf-clinical.seeker-theme main {
+  color-scheme: light !important;
+  --pf-font-body: "Perfusion Inter", Inter, sans-serif !important;
+  --pf-font-display: "Perfusion Sora", Sora, sans-serif !important;
+  --font-sans: "Perfusion Inter", Inter, sans-serif;
+  background: var(--pf-canvas);
+  color: var(--pf-ink);
+  font-family: var(--pf-font-body);
+}
+
+.perf-shell.perf-clinical :is(button, input, select, textarea) {
+  font-family: var(--pf-font-body);
+}
+
+.perf-shell.perf-clinical :is(h1, h2, h3, h4, .perf-page-title, .perf-profile-name, .text-3xl, .text-4xl, .tabular-nums, .perf-key-number) {
+  font-family: var(--pf-font-display);
+}
+
+.perf-shell.perf-clinical :is(a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--pf-coral) !important;
+  outline-offset: 2px;
+}
+
+.perf-shell.perf-clinical .perf-layout {
+  grid-template-columns: 248px minmax(0, 1fr);
+}
+
+.perf-shell.perf-clinical .perf-content {
+  width: 100%;
+  max-width: 1184px;
+  box-sizing: border-box;
+  margin-inline: auto;
+}
+
+.perf-shell.perf-clinical .perf-sidebar {
+  width: 248px;
+}
+
+.perf-shell.perf-clinical .perf-topbar {
+  min-height: 72px;
+}
+
+.perf-shell.perf-clinical .perf-mobile-nav a {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.perf-shell.perf-clinical.seeker-theme,
+.dark .perf-shell.perf-clinical.seeker-theme,
+.dark body:has(.perf-shell.perf-clinical.seeker-theme) {
+  --seek-coral: var(--pf-coral);
+  --seek-plum: var(--pf-plum);
+  --seek-canvas: var(--pf-canvas);
+  --seek-white: var(--pf-card);
+  --seek-ink: var(--pf-ink);
+  --seek-soft: var(--pf-muted);
+  --seek-coral-tint: var(--pf-coral-tint);
+  --seek-plum-tint: var(--pf-plum-tint);
+  --seek-hair: var(--pf-line);
+  --background: var(--pf-shadcn-background);
+  --foreground: var(--pf-shadcn-foreground);
+  --card: var(--pf-shadcn-background);
+  --card-foreground: var(--pf-shadcn-foreground);
+  --popover: var(--pf-shadcn-background);
+  --popover-foreground: var(--pf-shadcn-foreground);
+  --primary: var(--pf-shadcn-primary);
+  --primary-foreground: var(--pf-shadcn-primary-foreground);
+  --secondary: var(--pf-shadcn-secondary);
+  --secondary-foreground: var(--pf-shadcn-secondary-foreground);
+  --muted: var(--pf-shadcn-muted);
+  --muted-foreground: var(--pf-shadcn-muted-foreground);
+  --accent: var(--pf-coral-tint);
+  --accent-foreground: var(--pf-shadcn-accent-foreground);
+  --destructive: var(--pf-shadcn-destructive);
+  background: var(--pf-canvas);
+  color: var(--pf-ink);
+}
+
+@media (max-width: 1179px) {
+  .perf-shell.perf-clinical .perf-layout {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+
+  .perf-shell.perf-clinical .perf-sidebar {
+    width: 76px;
+  }
+}
+
+@media (max-width: 859px) {
+  html.perf-clinical-light [data-perfusion-call-alerts] {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+
+  .perf-shell.perf-clinical .perf-layout {
+    display: block;
+  }
+
+  .perf-shell.perf-clinical .perf-sidebar {
+    display: none;
+  }
+
+  .perf-shell.perf-clinical .perf-topbar {
+    min-height: 72px;
+  }
+}

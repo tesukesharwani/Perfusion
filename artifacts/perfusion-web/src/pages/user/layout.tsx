@@ -18,12 +18,20 @@ import {
 } from "lucide-react";
 import "./seeker-theme.css";
 import "../perfusion-web.css";
+import "../clinical-portal.css";
 
 const assetUrl = (file: string) => `${import.meta.env.BASE_URL}brand/${file}`;
 
 export default function UserLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading, isAuthenticated, logout } = useAuth();
   const [location] = useLocation();
+  const clinicalRoute = location === "/user" ||
+    location === "/user/orders" ||
+    location === "/user/consultation" ||
+    location.startsWith("/user/consultation/") ||
+    location === "/user/billing" ||
+    location === "/user/profile";
+  const clinicalPortal = user?.role === "care_seeker" && clinicalRoute;
   const { data: callbackReminders = [], isError: callbackRemindersError } = useListCallbackDeviceReminders({
     query: {
       queryKey: [...getListCallbackDeviceRemindersQueryKey(), user?.id],
@@ -42,7 +50,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
       refetchOnWindowFocus: true,
     },
   });
-  const menuItems = [
+  const legacyMenuItems = [
     { title: "Dashboard", url: "/user", icon: Home },
     { title: "Consultation", url: "/user/consultation", icon: Stethoscope },
     ...(user?.role === "care_seeker" && registryContext.data?.enabled ? [{ title: "Patients", url: "/patients", icon: Users }] : []),
@@ -52,18 +60,43 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
     { title: "Billing", url: "/user/billing", icon: IndianRupee },
     { title: "My Profile", url: "/user/profile", icon: User },
   ];
+  const menuItems = clinicalPortal
+    ? [
+        { title: "Dashboard", url: "/user", icon: Home },
+        { title: "Consultations", url: "/user/orders", icon: Stethoscope },
+        { title: "Billing", url: "/user/billing", icon: IndianRupee },
+        { title: "Profile", url: "/user/profile", icon: User },
+      ]
+    : legacyMenuItems;
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) window.location.href = "/login";
   }, [isLoading, isAuthenticated]);
   useEffect(() => {
-    document.documentElement.classList.toggle("perf-dashboard-light", location === "/user");
+    document.documentElement.classList.toggle("perf-dashboard-light", location === "/user" && !clinicalPortal);
+    document.documentElement.classList.toggle("perf-clinical-light", clinicalPortal);
     Object.entries(cssVariables).forEach(([key, value]) => document.documentElement.style.setProperty(key, value));
     return () => {
       document.documentElement.classList.remove("perf-dashboard-light");
+      document.documentElement.classList.remove("perf-clinical-light");
       Object.keys(cssVariables).forEach((key) => document.documentElement.style.removeProperty(key));
     };
-  }, [location]);
+  }, [location, clinicalPortal]);
+  useEffect(() => {
+    if (!clinicalPortal) return;
+    const root = document.documentElement;
+    const savedTheme = localStorage.getItem("perfusion-theme");
+    const restoreDarkTheme = savedTheme === "dark" ||
+      (savedTheme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    const enforceLight = () => root.classList.remove("dark");
+    enforceLight();
+    const observer = new MutationObserver(enforceLight);
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => {
+      observer.disconnect();
+      root.classList.toggle("dark", restoreDarkTheme);
+    };
+  }, [clinicalPortal]);
 
   if (isLoading) {
     return <div className="flex min-h-[100dvh] items-center justify-center"><div className="space-y-4 text-center"><Skeleton className="mx-auto h-12 w-12 rounded-full" /><Skeleton className="h-4 w-32" /></div></div>;
@@ -73,7 +106,13 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
   const userInitials = user?.firstName && user?.lastName
     ? `${user.firstName[0]}${user.lastName[0]}`
     : user?.email?.[0]?.toUpperCase() || "U";
-  const active = (url: string) => url === "/user" ? location === "/user" : location.startsWith(url);
+  const active = (url: string) => {
+    if (url === "/user") return location === "/user";
+    if (clinicalPortal && url === "/user/orders") {
+      return location.startsWith("/user/orders") || location.startsWith("/user/consultation");
+    }
+    return location.startsWith(url);
+  };
   const logo = assetUrl("perfusion-logo-full-color.png");
   const profile = (
     <Link href="/user/profile" className="perf-profile" data-testid="link-profile">
@@ -89,7 +128,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
   );
 
   return (
-    <div className="perf-shell seeker-theme" style={cssVariables as React.CSSProperties}>
+    <div className={`perf-shell seeker-theme${clinicalPortal ? " perf-clinical" : ""}`} style={cssVariables as React.CSSProperties}>
       <div className="perf-layout">
         <aside className="perf-sidebar" aria-label="Primary navigation">
           <Link href="/user" className="perf-brand" aria-label="Perfusion dashboard">
@@ -107,7 +146,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
         </aside>
         <div className="perf-main">
           <header className="perf-topbar">
-            <div className="perf-page-title">{menuItems.find((item) => active(item.url))?.title || "Perfusion"}</div>
+            <div className="perf-page-title">{menuItems.find((item) => active(item.url))?.title || (clinicalPortal && location.startsWith("/user/consultation") ? "Consultations" : "Perfusion")}</div>
             <Link href="/user" className="perf-mobile-brand" aria-label="Perfusion dashboard">
               <img src={assetUrl("perfusion-app-icon.png")} alt="" /><span>Perfusion</span>
             </Link>
@@ -139,8 +178,8 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
               <a href="tel:6268564602" className="perf-icon-link perf-support-link" title="Customer care 62685 64602" data-testid="link-customer-care">
                 <Phone /><span>62685 64602</span>
               </a>
-              <ThemeToggle />
-              <button type="button" className="perf-logout" onClick={() => logout()} data-testid="button-header-logout"><LogOut className="mr-2 h-4 w-4" /><span>Logout</span></button>
+              {!clinicalPortal && <ThemeToggle />}
+              {!clinicalPortal && <button type="button" className="perf-logout" onClick={() => logout()} data-testid="button-header-logout"><LogOut className="mr-2 h-4 w-4" /><span>Logout</span></button>}
             </div>
           </header>
           <main className={`perf-content${location === "/user" ? " perf-dashboard" : ""}`}>{children}</main>

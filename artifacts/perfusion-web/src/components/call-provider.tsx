@@ -304,7 +304,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     <>
       {children}
       {isAuthenticated && !alertsEnabled && (
-        <div className="fixed bottom-4 left-1/2 z-[120] flex w-[min(720px,calc(100vw-24px))] -translate-x-1/2 items-center gap-3 rounded-2xl border border-[#F7CFC5] bg-[#FDE6E0] p-4 text-[#2E2220] shadow-[0_16px_36px_-12px_rgba(58,25,20,.28)]">
+        <div data-perfusion-call-alerts className="fixed bottom-4 left-1/2 z-[120] flex w-[min(720px,calc(100vw-24px))] -translate-x-1/2 items-center gap-3 rounded-2xl border border-[#F7CFC5] bg-[#FDE6E0] p-4 text-[#2E2220] shadow-[0_16px_36px_-12px_rgba(58,25,20,.28)]">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-[#C94B33]"><Bell className="h-5 w-5" /></span>
           <div className="min-w-0 flex-1">
             <p className="font-bold">Enable call alerts</p>

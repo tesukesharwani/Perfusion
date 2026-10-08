@@ -56,5 +56,6 @@ export function useAuth() {
     isAuthenticated: !!user,
     logout: logoutMutation.mutate,
     isLoggingOut: logoutMutation.isPending,
+    logoutError: logoutMutation.error,
   };
 }

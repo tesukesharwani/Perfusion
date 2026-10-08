@@ -22,10 +22,11 @@ import {
   useUpdateConsultationDevice,
 } from "@workspace/api-client-react";
 import type { ConsultationDevice } from "@workspace/api-client-react";
-import { Camera, Loader2, Save, Building, User, Upload, FileText, X, Clock, PenLine, AlertCircle, CheckCircle2, Info, Phone, Plus, Pencil, Trash2, KeyRound } from "lucide-react";
+import { Camera, Loader2, Save, Building, User, Upload, FileText, X, Clock, PenLine, AlertCircle, CheckCircle2, Info, Phone, Plus, Pencil, Trash2, KeyRound, LogOut } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ConsultantSlotEditor } from "@/components/consultant-slot-editor";
 import type { SlotSeries } from "@shared/schema";
+import { useAuth } from "@/hooks/use-auth";
 
 const personalSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
@@ -458,9 +459,42 @@ function ChangePasswordCard() {
   );
 }
 
+function ProfileLogout({
+  pending,
+  failed,
+  onRequestLogout,
+}: {
+  pending: boolean;
+  failed: boolean;
+  onRequestLogout: () => void;
+}) {
+  return (
+    <div className="border-t pt-4">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="text-muted-foreground hover:text-destructive"
+        onClick={onRequestLogout}
+        disabled={pending}
+        data-testid="button-profile-logout"
+      >
+        <LogOut className="mr-2 h-4 w-4" />
+        {pending ? "Logging out…" : "Log Out"}
+      </Button>
+      {failed && (
+        <p className="mt-2 text-sm text-destructive" role="alert" data-testid="status-profile-logout-error">
+          Log out failed. Please try again.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function ProfilePage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { logout, isLoggingOut, logoutError } = useAuth();
 
   const { data: user, isLoading: userLoading } = useQuery<any>({ queryKey: ["/api/auth/user"] });
   const { data: provider, isLoading: providerLoading } = useQuery<any>({
@@ -734,6 +768,9 @@ export default function ProfilePage() {
     : user?.email?.[0]?.toUpperCase() || "U";
 
   const providerType = provider?.type;
+  const requestLogout = () => {
+    if (window.confirm("Log out? Are you sure you want to log out?")) logout();
+  };
 
   const timeOptions = [
     "12:00 AM","01:00 AM","02:00 AM","03:00 AM","04:00 AM","05:00 AM","06:00 AM","07:00 AM","08:00 AM","09:00 AM","10:00 AM","11:00 AM",
@@ -1138,6 +1175,7 @@ export default function ProfilePage() {
           aspect={1}
           title="Crop Profile Photo"
         />
+        <ProfileLogout pending={isLoggingOut} failed={Boolean(logoutError)} onRequestLogout={requestLogout} />
       </div>
     );
   }
@@ -1488,6 +1526,9 @@ export default function ProfilePage() {
       )}
 
       <ImageCropDialog open={cropOpen} onOpenChange={setCropOpen} imageFile={photoCropFile} onCropComplete={handleCropComplete} aspect={1} title="Crop Profile Photo" />
+      {user?.role === "care_seeker" && (
+        <ProfileLogout pending={isLoggingOut} failed={Boolean(logoutError)} onRequestLogout={requestLogout} />
+      )}
     </div>
   );
 }

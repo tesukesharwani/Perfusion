@@ -11,10 +11,19 @@ import {
   LayoutDashboard, ClipboardList, Settings, IndianRupee, LogOut, User, Phone,
 } from "lucide-react";
 import "../perfusion-web.css";
+import "../clinical-portal.css";
 
 const assetUrl = (file: string) => `${import.meta.env.BASE_URL}brand/${file}`;
 
 function getMenuItems(providerType: string | null | undefined) {
+  if (providerType === "consultant") {
+    return [
+      { title: "Dashboard", url: "/provider", icon: LayoutDashboard },
+      { title: "Consultations", url: "/provider/bookings", icon: ClipboardList },
+      { title: "Billing", url: "/provider/billing", icon: IndianRupee },
+      { title: "Profile", url: "/provider/profile", icon: User },
+    ];
+  }
   const items = [
     { title: "Dashboard", url: "/provider", icon: LayoutDashboard },
     { title: "Bookings", url: "/provider/bookings", icon: ClipboardList },
@@ -33,18 +42,36 @@ export default function ProviderLayout({ children }: { children: React.ReactNode
     enabled: isAuthenticated && !isLoading,
     retry: false,
   });
+  const clinicalPortal = provider?.type === "consultant";
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) window.location.href = "/login";
   }, [isLoading, isAuthenticated]);
   useEffect(() => {
-    document.documentElement.classList.toggle("perf-dashboard-light", location === "/provider");
+    document.documentElement.classList.toggle("perf-dashboard-light", location === "/provider" && !clinicalPortal);
+    document.documentElement.classList.toggle("perf-clinical-light", clinicalPortal);
     Object.entries(cssVariables).forEach(([key, value]) => document.documentElement.style.setProperty(key, value));
     return () => {
       document.documentElement.classList.remove("perf-dashboard-light");
+      document.documentElement.classList.remove("perf-clinical-light");
       Object.keys(cssVariables).forEach((key) => document.documentElement.style.removeProperty(key));
     };
-  }, [location]);
+  }, [location, clinicalPortal]);
+  useEffect(() => {
+    if (!clinicalPortal) return;
+    const root = document.documentElement;
+    const savedTheme = localStorage.getItem("perfusion-theme");
+    const restoreDarkTheme = savedTheme === "dark" ||
+      (savedTheme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    const enforceLight = () => root.classList.remove("dark");
+    enforceLight();
+    const observer = new MutationObserver(enforceLight);
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => {
+      observer.disconnect();
+      root.classList.toggle("dark", restoreDarkTheme);
+    };
+  }, [clinicalPortal]);
   useEffect(() => {
     if (provider?.type && ["consultant", "teleradiology"].includes(provider.type) && location.startsWith("/provider/services")) navigate("/provider");
   }, [provider?.type, location, navigate]);
@@ -66,7 +93,7 @@ export default function ProviderLayout({ children }: { children: React.ReactNode
   );
 
   return (
-    <div className="perf-shell" style={cssVariables as React.CSSProperties}>
+    <div className={`perf-shell${clinicalPortal ? " perf-clinical" : ""}`} style={cssVariables as React.CSSProperties}>
       <div className="perf-layout">
         <aside className="perf-sidebar" aria-label="Primary navigation">
           <Link href="/provider" className="perf-brand" aria-label="Perfusion dashboard">
@@ -90,9 +117,9 @@ export default function ProviderLayout({ children }: { children: React.ReactNode
             </Link>
             <div className="perf-top-actions">
               <MissedCallsMenu />
-              <a href="tel:6268564602" className="perf-icon-link perf-support-link" title="Customer care 62685 64602" data-testid="link-provider-customer-care"><Phone /><span>62685 64602</span></a>
-              <ThemeToggle />
-              <button type="button" className="perf-logout" onClick={() => logout()} data-testid="button-provider-logout"><LogOut className="mr-2 h-4 w-4" /><span>Logout</span></button>
+              <a href="tel:6268564602" className="perf-icon-link perf-support-link" title="Customer care 62685 64602" aria-label="Contact customer care" data-testid="link-provider-customer-care"><Phone /><span>62685 64602</span></a>
+              {!clinicalPortal && <ThemeToggle />}
+              {!clinicalPortal && <button type="button" className="perf-logout" onClick={() => logout()} data-testid="button-provider-logout"><LogOut className="mr-2 h-4 w-4" /><span>Logout</span></button>}
             </div>
           </header>
           <main className={`perf-content${location === "/provider" ? " perf-dashboard" : ""}`}>{children}</main>

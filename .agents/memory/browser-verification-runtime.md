@@ -3,8 +3,8 @@ name: Browser verification runtime
 description: Documented testing-helper support can differ from the active runtime; keep UI-only checks isolated from app authentication and real data.
 ---
 
-The testing helper's documented `testing` configuration was rejected by the workspace runtime on 2026-10-07. Recheck current support rather than assuming the helper is available or that browser verification is impossible.
+Recheck testing-helper support rather than assuming it is available or impossible. Its documented configuration was rejected on 2026-10-07, but accepted on 2026-10-08; an accepted worker can still lose its browser mid-capture with `Browser closed`.
 
-**Why:** The skill and active callback disagreed during Web styling verification. Existing Chromium tools still allowed browser checks without installing app dependencies or changing authentication.
+**Why:** The skill and active callback have differed, and a later large screenshot matrix lost its browser context; a targeted context retry also failed. Existing Chromium tools can offer a separate check without changing application authentication.
 
-**How to apply:** If the helper is unavailable, use existing browser tooling. When using browser-only API fixtures, block real writes and report that live signed-in/backend outcomes were not verified. Never ship an authentication bypass or change application logic to accommodate incomplete fixtures.
+**How to apply:** If the helper is unavailable, use existing browser tooling where practical. After a closed-browser failure, retry only missing evidence once rather than repeating a full pass; report remaining gaps explicitly. Browser-only API fixtures must block real writes and cannot prove live authentication/backend behavior. Never ship an auth bypass or change app logic to accommodate fixtures.
