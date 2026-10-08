@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, decimal, timestamp, boolean, jsonb, uniqueIndex, uuid, index } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, decimal, timestamp, boolean, jsonb, uniqueIndex, uuid, index, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { patients } from "./patients";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
@@ -276,6 +276,12 @@ export const bookings = pgTable("bookings", {
   patientId: uuid("patient_id").references(() => patients.id, { onDelete: "restrict" }),
   patientRegistryRequestId: uuid("patient_registry_request_id"),
   patientRegistryRequestFingerprint: varchar("patient_registry_request_fingerprint", { length: 64 }),
+  consultationCategory: varchar("consultation_category", { length: 16 }).$type<"first" | "follow_up">(),
+  followUpPreviousBookingId: varchar("follow_up_previous_booking_id", { length: 50 })
+    .references((): AnyPgColumn => bookings.id, { onDelete: "restrict" }),
+  consultationClassifiedAt: timestamp("consultation_classified_at", { withTimezone: true }),
+  classificationScheduledStart: timestamp("classification_scheduled_start", { withTimezone: true }),
+  classificationPreviousStart: timestamp("classification_previous_start", { withTimezone: true }),
   bookingNumber: varchar("booking_number", { length: 30 }),
   userId: varchar("user_id").notNull(),
   bookingType: varchar("booking_type", { length: 20 }).notNull().$type<BookingType>(),
@@ -428,6 +434,8 @@ export const insertTransportServiceSchema = createInsertSchema(transportServices
 export const insertBookingSchema = createInsertSchema(bookings).omit({
   id: true, createdAt: true, updatedAt: true, patientId: true,
   patientRegistryRequestId: true, patientRegistryRequestFingerprint: true,
+  consultationCategory: true, followUpPreviousBookingId: true, consultationClassifiedAt: true,
+  classificationScheduledStart: true, classificationPreviousStart: true,
 });
 export const insertPlatformSettingSchema = createInsertSchema(platformSettings).omit({ id: true, updatedAt: true });
 export const insertAuditLogSchema = createInsertSchema(auditLog).omit({ id: true, createdAt: true });

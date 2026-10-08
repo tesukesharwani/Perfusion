@@ -19,7 +19,7 @@ import { useRazorpay } from "@/hooks/use-razorpay";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ArrowLeft, Check, CreditCard, Briefcase, Video, Upload, FileText, X, ChevronLeft, ChevronRight, CalendarDays, Clock, Phone } from "lucide-react";
-import { useCreateCaseFileAttachment } from "@workspace/api-client-react";
+import { useCreateCaseFileAttachment, type BookingCallInfo } from "@workspace/api-client-react";
 import {
   getListCallbackDeviceRemindersQueryKey,
   getListConsultationDevicesQueryKey,
@@ -100,6 +100,7 @@ export default function ConsultationBookingPage() {
   const [step, setStep] = useState<"details" | "clinical" | "payment" | "confirmation">("details");
   const [bookingId, setBookingId] = useState<string | null>(null);
   const [perfusionPatientId, setPerfusionPatientId] = useState<string | null>(null);
+  const [consultationCategory, setConsultationCategory] = useState<BookingCallInfo["consultationCategory"]>(null);
   const [videoRoomId, setVideoRoomId] = useState<string | null>(null);
   const [reportFiles, setReportFiles] = useState<File[]>([]);
   const [chartFiles, setChartFiles] = useState<File[]>([]);
@@ -405,6 +406,7 @@ export default function ConsultationBookingPage() {
   const finishBooking = (data: any) => {
     setBookingId(data.bookingNumber || data.id);
     setPerfusionPatientId(data.perfusionPatientId || selectedRegistryPatient?.perfusionPatientId || null);
+    setConsultationCategory(data.consultationCategory ?? null);
     queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
     if (patientRegistryContext.data?.enabled) {
       queryClient.invalidateQueries({ queryKey: getSearchHospitalPatientsQueryKey() });
@@ -707,6 +709,12 @@ export default function ConsultationBookingPage() {
             <div className="mb-8 rounded-lg border bg-muted/30 p-6 text-left">
               <h3 className="mb-4 font-semibold">Appointment Details</h3>
               <dl className="space-y-2 text-sm">
+                {consultationCategory && (
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">Consultation type</dt>
+                    <dd>{consultationCategory === "follow_up" ? "Follow-up consultation" : "First consultation"}</dd>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Booking ID</dt>
                   <dd className="font-mono">{bookingId}</dd>

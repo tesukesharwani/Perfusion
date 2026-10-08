@@ -192,6 +192,11 @@ export function BookingCard({ booking, dashboard = false, showScheduleDate = fal
             )}
           </Pressable>
           <View style={styles.scheduleLine}>
+            {booking.consultationCategory ? (
+              <Text style={[styles.time, { color: palette.mutedForeground }]}>
+                {booking.consultationCategory === "follow_up" ? "Follow-up" : "First"} ·
+              </Text>
+            ) : null}
             <Feather name="calendar" size={13} color={palette.mutedForeground} />
             <Text style={[styles.time, { color: palette.mutedForeground }]}>{time}</Text>
             {canToggleStatus ? (

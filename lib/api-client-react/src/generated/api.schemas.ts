@@ -275,6 +275,17 @@ export interface PasswordResetSessionUser {
   [key: string]: unknown;
  }
 
+/**
+ * @nullable
+ */
+export type BookingCallInfoConsultationCategory = typeof BookingCallInfoConsultationCategory[keyof typeof BookingCallInfoConsultationCategory] | null;
+
+
+export const BookingCallInfoConsultationCategory = {
+  first: 'first',
+  follow_up: 'follow_up',
+} as const;
+
 export interface BookingCallInfo {
   id: string;
   /** @nullable */
@@ -285,6 +296,16 @@ export interface BookingCallInfo {
   patientId?: string | null;
   /** @nullable */
   perfusionPatientId?: string | null;
+  /** @nullable */
+  consultationCategory?: BookingCallInfoConsultationCategory;
+  /** @nullable */
+  followUpPreviousBookingId?: string | null;
+  /** @nullable */
+  consultationClassifiedAt?: string | null;
+  /** @nullable */
+  classificationScheduledStart?: string | null;
+  /** @nullable */
+  classificationPreviousStart?: string | null;
   /** @nullable */
   videoRoomId?: string | null;
   status: string;
@@ -595,6 +616,17 @@ export const CaseFileAggregateLatestVitalsFreshness = {
   stale: 'stale',
 } as const;
 
+/**
+ * @nullable
+ */
+export type CaseFileAggregateBookingConsultationCategory = typeof CaseFileAggregateBookingConsultationCategory[keyof typeof CaseFileAggregateBookingConsultationCategory] | null;
+
+
+export const CaseFileAggregateBookingConsultationCategory = {
+  first: 'first',
+  follow_up: 'follow_up',
+} as const;
+
 export type CaseFileAggregateBookingStatus = typeof CaseFileAggregateBookingStatus[keyof typeof CaseFileAggregateBookingStatus];
 
 
@@ -621,6 +653,8 @@ export interface CaseFileAggregateBooking {
   patientId?: string | null;
   /** @nullable */
   perfusionPatientId?: string | null;
+  /** @nullable */
+  consultationCategory?: CaseFileAggregateBookingConsultationCategory;
   patientAge: number;
   /** @nullable */
   patientGender: string | null;

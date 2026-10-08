@@ -70,3 +70,9 @@ Legacy follow-up entry points apply only to unlinked legacy consultations. Patie
 **Why:** The user prohibited retrofitting legacy follow-up flows and silent bypasses of the new patient workflow.
 
 **How to apply:** Preserve legacy-record access and legacy follow-up rules; explicitly reject a patient-linked case passed to the old entry point instead of guessing or backfilling a patient relationship.
+
+Patient-aware First/Follow-up classification is a server-owned booking-time snapshot, separate from the legacy follow-up/pricing flag. Later completion of another consultation must not retroactively change the saved category. Future bookings compare actual saved appointment schedules, not creation/completion times or stale classification snapshots.
+
+**Why:** The agreed rule requires a completed earlier consultation at booking time, while booked charges must remain locked. Reusing the legacy flag would unintentionally activate its old pricing behavior before the new financial milestone.
+
+**How to apply:** Save the decision and qualifying previous consultation atomically with the booking; retries return that same decision. Include exactly 168 hours, exclude equal/future scheduled times, and fail explicitly on ambiguous patient-linked schedules rather than guess.

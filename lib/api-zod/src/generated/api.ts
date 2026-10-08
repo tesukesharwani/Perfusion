@@ -737,6 +737,11 @@ export const GetBookingByIdResponse = zod.object({
   "patientName": zod.string().nullish(),
   "patientId": zod.string().uuid().nullish(),
   "perfusionPatientId": zod.string().nullish(),
+  "consultationCategory": zod.union([zod.literal('first'),zod.literal('follow_up'),zod.literal(null)]).nullish(),
+  "followUpPreviousBookingId": zod.string().nullish(),
+  "consultationClassifiedAt": zod.coerce.date().nullish(),
+  "classificationScheduledStart": zod.coerce.date().nullish(),
+  "classificationPreviousStart": zod.coerce.date().nullish(),
   "videoRoomId": zod.string().nullish(),
   "status": zod.string()
 })
@@ -759,6 +764,11 @@ export const UpdateBookingStatusResponse = zod.object({
   "patientName": zod.string().nullish(),
   "patientId": zod.string().uuid().nullish(),
   "perfusionPatientId": zod.string().nullish(),
+  "consultationCategory": zod.union([zod.literal('first'),zod.literal('follow_up'),zod.literal(null)]).nullish(),
+  "followUpPreviousBookingId": zod.string().nullish(),
+  "consultationClassifiedAt": zod.coerce.date().nullish(),
+  "classificationScheduledStart": zod.coerce.date().nullish(),
+  "classificationPreviousStart": zod.coerce.date().nullish(),
   "videoRoomId": zod.string().nullish(),
   "status": zod.string()
 })
@@ -864,6 +874,7 @@ export const GetCaseFileResponse = zod.object({
   "patientName": zod.string(),
   "patientId": zod.string().uuid().nullish(),
   "perfusionPatientId": zod.string().nullish(),
+  "consultationCategory": zod.union([zod.literal('first'),zod.literal('follow_up'),zod.literal(null)]).nullish(),
   "patientAge": zod.number(),
   "patientGender": zod.string().nullable(),
   "patientContact": zod.string().nullable(),

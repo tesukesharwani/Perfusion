@@ -1268,6 +1268,20 @@ components:
           format: uuid
         perfusionPatientId:
           type: ["string", "null"]
+        consultationCategory:
+          type: ["string", "null"]
+          enum: [first, follow_up, null]
+        followUpPreviousBookingId:
+          type: ["string", "null"]
+        consultationClassifiedAt:
+          type: ["string", "null"]
+          format: date-time
+        classificationScheduledStart:
+          type: ["string", "null"]
+          format: date-time
+        classificationPreviousStart:
+          type: ["string", "null"]
+          format: date-time
         videoRoomId:
           type: ["string", "null"]
         status:
@@ -1509,6 +1523,7 @@ components:
         patientName: { type: string }
         patientId: { type: ["string", "null"], format: uuid }
         perfusionPatientId: { type: ["string", "null"] }
+        consultationCategory: { type: ["string", "null"], enum: [first, follow_up, null] }
         patientAge: { type: integer }
         patientGender: { type: ["string", "null"] }
         patientContact: { type: ["string", "null"] }

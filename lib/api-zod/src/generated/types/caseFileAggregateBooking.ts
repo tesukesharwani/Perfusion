@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CaseFileAggregateBookingConsultationCategory } from './caseFileAggregateBookingConsultationCategory';
 import type { CaseFileAggregateBookingStatus } from './caseFileAggregateBookingStatus';
 import type { ConsultationCallbackAssignment } from './consultationCallbackAssignment';
 
@@ -17,6 +18,8 @@ export interface CaseFileAggregateBooking {
   patientId?: string | null;
   /** @nullable */
   perfusionPatientId?: string | null;
+  /** @nullable */
+  consultationCategory?: CaseFileAggregateBookingConsultationCategory;
   patientAge: number;
   /** @nullable */
   patientGender: string | null;

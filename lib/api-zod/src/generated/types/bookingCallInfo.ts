@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { BookingCallInfoConsultationCategory } from './bookingCallInfoConsultationCategory';
 
 export interface BookingCallInfo {
   id: string;
@@ -16,6 +17,16 @@ export interface BookingCallInfo {
   patientId?: string | null;
   /** @nullable */
   perfusionPatientId?: string | null;
+  /** @nullable */
+  consultationCategory?: BookingCallInfoConsultationCategory;
+  /** @nullable */
+  followUpPreviousBookingId?: string | null;
+  /** @nullable */
+  consultationClassifiedAt?: Date | null;
+  /** @nullable */
+  classificationScheduledStart?: Date | null;
+  /** @nullable */
+  classificationPreviousStart?: Date | null;
   /** @nullable */
   videoRoomId?: string | null;
   status: string;

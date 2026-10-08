@@ -1,5 +1,6 @@
 import { eq, and, desc, gte, lte, or, ne, inArray, notInArray, getTableColumns } from "drizzle-orm";
 import { patients } from "@workspace/db";
+import { stripPatientClassificationFields } from "./services/patient-consultation-classification";
 import { incomingCallInstallationCondition } from "./services/call-installation-routing";
 import { randomUUID } from "crypto";
 import { db, getPool } from "./db";
@@ -700,6 +701,7 @@ export class DatabaseStorage implements IStorage {
   async createBooking(booking: InsertBooking): Promise<Booking> {
     const { patientId: _serverOwnedPatientId, patientRegistryRequestId: _requestId, patientRegistryRequestFingerprint: _fingerprint, ...legacyBooking } =
       booking as InsertBooking & { patientId?: unknown; patientRegistryRequestId?: unknown; patientRegistryRequestFingerprint?: unknown };
+    stripPatientClassificationFields(legacyBooking);
     const [created] = await db.insert(bookings).values([legacyBooking as any]).returning();
     return created;
   }
@@ -707,6 +709,7 @@ export class DatabaseStorage implements IStorage {
   async createConsultationBooking(booking: InsertBooking, clinicalFields: ConsultationClinicalFields): Promise<Booking> {
     const { patientId: _serverOwnedPatientId, patientRegistryRequestId: _requestId, patientRegistryRequestFingerprint: _fingerprint, ...legacyBooking } =
       booking as InsertBooking & { patientId?: unknown; patientRegistryRequestId?: unknown; patientRegistryRequestFingerprint?: unknown };
+    stripPatientClassificationFields(legacyBooking);
     return db.transaction(async (tx) => {
       const [created] = await tx.insert(bookings).values([legacyBooking as any]).returning();
       await tx.insert(caseFileSummaries).values({
@@ -721,6 +724,7 @@ export class DatabaseStorage implements IStorage {
   async updateBooking(id: string, data: Partial<InsertBooking>): Promise<Booking | undefined> {
     const { patientId: _serverOwnedPatientId, patientRegistryRequestId: _requestId, patientRegistryRequestFingerprint: _fingerprint, ...legacyData } =
       data as Partial<InsertBooking> & { patientId?: unknown; patientRegistryRequestId?: unknown; patientRegistryRequestFingerprint?: unknown };
+    stripPatientClassificationFields(legacyData);
     const [updated] = await db.update(bookings).set({ ...legacyData, updatedAt: new Date() } as any).where(eq(bookings.id, id)).returning();
     return updated;
   }

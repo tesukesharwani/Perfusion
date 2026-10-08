@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppAlert } from "@/components/AppAlert";
 import { apiFetch } from "@/hooks/useApi";
 import { useColors } from "@/hooks/useColors";
+import type { BookingCallInfo } from "@workspace/api-client-react";
 
 interface BookingDetail {
   id: string;
@@ -29,6 +30,7 @@ interface BookingDetail {
   timeSlot?: string;
   patientName?: string;
   perfusionPatientId?: string;
+  consultationCategory?: BookingCallInfo["consultationCategory"];
   patientAge?: number;
   patientGender?: string;
   patientPhone?: string;
@@ -279,6 +281,10 @@ export default function BookingDetailScreen() {
         />
         {booking.perfusionPatientId ? (
           <DetailRow icon="finger-print-outline" label="Patient ID" value={booking.perfusionPatientId} colors={colors} />
+        ) : null}
+        {booking.consultationCategory ? (
+          <DetailRow icon="document-text-outline" label="Consultation type"
+            value={booking.consultationCategory === "follow_up" ? "Follow-up consultation" : "First consultation"} colors={colors} />
         ) : null}
         <DetailRow
           icon="body-outline"

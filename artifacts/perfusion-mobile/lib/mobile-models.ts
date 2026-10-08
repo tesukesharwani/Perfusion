@@ -1,3 +1,4 @@
+import type { BookingCallInfo } from "@workspace/api-client-react";
 export type Role = "provider" | "care_seeker" | "seeker";
 
 export type Booking = {
@@ -12,6 +13,7 @@ export type Booking = {
   timeSlot?: string | null;
   patientName?: string | null;
   perfusionPatientId?: string | null;
+  consultationCategory?: BookingCallInfo["consultationCategory"];
   patientAge?: number | null;
   patientGender?: string | null;
   providerName?: string | null;

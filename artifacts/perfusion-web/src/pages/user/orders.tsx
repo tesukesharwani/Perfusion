@@ -227,7 +227,7 @@ export default function OrdersPage() {
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const { toast } = useToast();
 
-  const { data: bookings, isLoading } = useQuery<Booking[]>({
+  const { data: bookings, isLoading } = useQuery<(Booking & Pick<import("@workspace/api-client-react").BookingCallInfo, "consultationCategory">)[]>({
     queryKey: ["/api/bookings"],
   });
 
@@ -995,6 +995,11 @@ export default function OrdersPage() {
                                   <td className="px-3 py-2 whitespace-nowrap">{format(new Date(b.createdAt!), "dd/MM/yy")}</td>
                                   <td className="px-3 py-2 whitespace-nowrap">
                                     <span>{b.patientName}</span>
+                                    {b.consultationCategory ? (
+                                      <span className="ml-1 text-xs text-muted-foreground">
+                                        · {b.consultationCategory === "follow_up" ? "Follow-up" : "First"}
+                                      </span>
+                                    ) : null}
                                     <span className="text-muted-foreground ml-1 text-xs">{b.patientAge}y/{(b.patientGender || "").charAt(0).toUpperCase() || "—"}</span>
                                   </td>
                                   <td className="px-3 py-2 whitespace-nowrap">{b.serviceName}</td>

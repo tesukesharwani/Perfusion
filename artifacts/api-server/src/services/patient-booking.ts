@@ -11,6 +11,7 @@ import { reservePatientIdentity, type ReservedPatientIdentity } from "./patient-
 import { getPatient, createPatient, addPatientPhoneNumbers, validatePatientDraft, type PatientDraft } from "./patients";
 import { registryContextForActor, requireActiveRegistry } from "./patient-registry";
 import { buildConsultationCaseFileSummaryValues, type ConsultationClinicalFields } from "./consultation-clinical-information";
+import { classifyPatientConsultation, stripPatientClassificationFields } from "./patient-consultation-classification";
 
 const selection = z.object({
   patientRegistryVersion: z.literal(1),
@@ -49,6 +50,7 @@ function bookingPhones(body: Record<string, any>, additions: string[]): string[]
 }
 
 export function stripRegistryBookingFields(data: Record<string, any>): void {
+  stripPatientClassificationFields(data);
   for (const key of ["patientId", "perfusionPatientId", "selectedPatientId", "patientMobileNumbers",
     "patientRegistryVersion", "patientRegistryRequestId", "patientRegistryRequestFingerprint", "patientRegistryEnabled"]) delete data[key];
 }
@@ -106,6 +108,8 @@ export async function preparePatientBooking(actorId: string, body: Record<string
 }
 
 export function applyPatientBookingSnapshot(plan: PatientBookingPlan | null, data: Record<string, any>): void {
+  // Patient-aware classification must not let a client opt into legacy follow-up fees.
+  if (plan) data.isFollowUp = false;
   if (plan?.profile) {
     data.patientName = plan.profile.fullName;
     data.patientAge = plan.profile.age;
@@ -150,10 +154,14 @@ export async function createPatientConsultationBooking(plan: PatientBookingPlan,
     profile = await createPatient(plan.scope, plan.draft, { client, identity: plan.identity });
   }
   const transaction = patientDb(client);
+  const classification = await classifyPatientConsultation(
+    plan.scope, profile.id, data.serviceId, data.appointmentSlot, client,
+  );
   const [booking] = await transaction.insert(bookings).values({
     ...data, userId: plan.scope.hospitalAccountId, patientId: profile.id,
     patientName: profile.fullName, patientAge: profile.age, patientGender: profile.sex,
     patientRegistryRequestId: plan.key, patientRegistryRequestFingerprint: plan.fingerprint,
+    ...classification,
   } as typeof bookings.$inferInsert).returning();
   if (clinicalFields) {
     await transaction.insert(caseFileSummaries).values({
