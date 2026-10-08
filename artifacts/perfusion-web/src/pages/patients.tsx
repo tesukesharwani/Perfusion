@@ -138,7 +138,7 @@ export function PatientsPage({ admin = false }: { admin?: boolean }) {
 
     {isLoadingContext && <div className="space-y-3"><Skeleton className="h-20 w-full" /><Skeleton className="h-48 w-full" /></div>}
     {context.isError && !context.isLoading && <StatusPanel title={errorStatus(context.error)[0]} detail="No patient records were requested. Retry to check this hospital’s registry status." retry={() => void context.refetch()} />}
-    {inactive && <StatusPanel title="Patient registry is not active" detail="This hospital’s registry is either not enabled or not ready. Patient records remain unavailable until the hospital setup is complete." />}
+    {inactive && <StatusPanel title="Hospital profile setup required" detail="The patient workflow is available to all Care Seeker hospitals. An approved account and a verified hospital name/city are required for permanent Patient IDs. Review the existing hospital profile in Admin → Users." />}
     {active && !patientId && <>
       <div className="flex flex-col gap-4 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary"><Users className="h-5 w-5" /></div><div><p className="font-semibold">{admin ? hospitalName || "Selected hospital" : "Your hospital directory"}</p><p className="text-xs text-muted-foreground">Search by patient name, Perfusion ID, or phone</p></div></div>

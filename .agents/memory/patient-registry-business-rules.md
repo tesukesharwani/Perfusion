@@ -47,11 +47,11 @@ Pricing/discount configuration, invoice adjustments, payment marking/reversal an
 
 **How to apply:** Preserve operational permissions separately from hospital-level history authorization. Do not add Seeker financial controls or a credit/refund subsystem.
 
-Activate the new workflow for a hospital only when compatible Web and Mobile versions are ready. No silent fallback may create duplicate patients or bypass new logic. Legacy bookings remain accessible, and old follow-up entry points must not be retrofitted into the new patient system.
+The patient workflow applies universally to Care Seeker hospitals, not through per-hospital opt-in activation. Compatible Web and Mobile versions are still required. No silent fallback may create duplicate patients or bypass new logic. Legacy bookings remain accessible, and old follow-up entry points must not be retrofitted into the new patient system.
 
-**Why:** Compatible clients are required for correct operation. On 2026-10-08 the user clarified that operations are paused during the transition and will resume only after all work is complete; protecting ongoing live operations is not a current constraint.
+**Why:** On 2026-10-08 the user explicitly rejected hospital-by-hospital activation and requested universal availability to check bugs. Operations are paused during the transition and will resume only after all work is complete; protecting ongoing live operations is not a current constraint.
 
-**How to apply:** Keep the workflow inactive until explicitly authorized testing or go-live activation, with compatible Web and Mobile versions ready. The user clarified that APK checks require activation before business operations resume; testing activation and operational go-live are distinct. Activate only the authorized hospital scope on the backend the APK actually uses. Do not require a phased hospital rollout on the assumption that operations are live. The paused transition is not permission to activate all hospitals, delete data or remove access controls. Do not interpret old client requests as implicit patient-selection intent.
+**How to apply:** Do not ask which hospital to activate or require account-specific enablement. Feature availability for APK checks and resuming business operations are distinct. Keep hospital data isolation, approval checks, permanent-ID configuration and compatible-client checks intact. Do not interpret universal availability as permission to delete data, remove access controls or guess missing city information. Prefer existing Seeker profile location information; a new blank metadata column does not prove the existing profile lacks a city.
 
 Implementation must cover existing Web and Mobile, with backward-compatible rollout and controlled activation. Architecture approval is not implementation authorization: each shared-impact milestone requires an explanation of affected areas, Mobile impact and protection, followed by separate user confirmation.
 

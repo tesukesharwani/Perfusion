@@ -70,7 +70,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
   const menuItems = [
     { title: "Dashboard", url: "/user", icon: Home },
     { title: "Consultation", url: "/user/consultation", icon: Stethoscope },
-    ...(user?.role === "care_seeker" && registryContext.data?.enabled && registryContext.data.ready ? [{ title: "Patients", url: "/patients", icon: Users }] : []),
+    ...(user?.role === "care_seeker" && registryContext.data?.enabled ? [{ title: "Patients", url: "/patients", icon: Users }] : []),
     { title: "Labs", url: "/user/labs", icon: FlaskConical },
     { title: "Teleradiology", url: "/user/teleradiology", icon: ScanLine },
     { title: "My Orders", url: "/user/orders", icon: ClipboardList },

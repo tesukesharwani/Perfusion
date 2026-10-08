@@ -48,7 +48,7 @@ export const users = pgTable("users", {
   seekerHospitalAccountId: varchar("seeker_hospital_account_id").references((): AnyPgColumn => users.id, { onDelete: "restrict" }),
   hospitalCity: varchar("hospital_city", { length: 255 }),
   patientIdPrefix: varchar("patient_id_prefix", { length: 6 }),
-  // Never activated by profile editing or client requests.
+  // Retained legacy rollout metadata; the workflow now applies universally to hospitals.
   patientRegistryEnabled: boolean("patient_registry_enabled").notNull().default(false),
   registrationDocumentUrl: varchar("registration_document_url", { length: 500 }),
   approvalStatus: varchar("approval_status", { length: 20 }).default("pending").$type<UserApprovalStatus>(),

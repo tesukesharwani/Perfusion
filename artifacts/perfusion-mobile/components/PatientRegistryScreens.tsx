@@ -117,7 +117,7 @@ export function PatientRegistryScreen({ patientId }: { patientId?: string }) {
       <Text style={[styles.intro, { color: c.mutedForeground }]}>Records connected to consultations booked through Perfusion.</Text>
       {context.isLoading ? <View style={[styles.stateBox, { backgroundColor: c.card, borderColor: c.border }]}><Text style={{ color: c.mutedForeground }}>Checking hospital registry…</Text></View>
         : context.isError ? <StateBox title={failureCopy(context.error).title} detail="No patient records were requested. Retry to check registry status." retry={retry} />
-        : !ready ? <StateBox title={accountId ? "Patient registry is not active" : "Seeker access required"} detail={accountId ? "This hospital’s registry is not enabled or not ready. Patient records are unavailable until setup is complete." : "The patient registry is available to shared-login Seeker Hospital accounts only."} />
+        : !ready ? <StateBox title={accountId ? "Hospital profile setup required" : "Seeker access required"} detail={accountId ? "The patient workflow is available to all Care Seeker hospitals. An approved account and a verified hospital name/city are required for permanent Patient IDs. Review the existing hospital profile in Admin → Users." : "The patient registry is available to shared-login Seeker Hospital accounts only."} />
         : patientId ? <>
           {patient.isLoading && !profile ? <View style={[styles.stateBox, { backgroundColor: c.card, borderColor: c.border }]}><Text style={{ color: c.mutedForeground }}>Loading patient record…</Text></View>
             : patient.isError && !profile ? <StateBox title={failureCopy(patient.error).title} detail={failureCopy(patient.error).detail} retry={() => void patient.refetch()} />

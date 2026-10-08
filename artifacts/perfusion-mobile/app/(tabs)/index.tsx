@@ -200,7 +200,7 @@ export default function DashboardScreen() {
         </View>
       ) : null}
 
-      {seeker && registryContext.data?.enabled && registryContext.data.ready && (
+      {seeker && registryContext.data?.enabled && (
         <Pressable
           onPress={() => router.push("/patients")}
           accessibilityRole="button"

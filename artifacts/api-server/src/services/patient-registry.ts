@@ -4,15 +4,16 @@ import { PatientFoundationError, authorizePatientScope, type PatientHospitalScop
 export type RegistryContext = { enabled: boolean; ready: boolean; protocolVersion: 2; hospitalCity: string | null };
 type Hospital = {
   id: string; role: string | null; isActive: boolean | null; approvalStatus: string | null;
-  hospitalName: string | null; hospitalCity: string | null; prefix: string | null; enabled: boolean;
+  hospitalName: string | null; hospitalCity: string | null; prefix: string | null;
 };
 const hospitalColumns = `id, role, is_active AS "isActive", approval_status AS "approvalStatus",
-  hospital_name AS "hospitalName", hospital_city AS "hospitalCity", patient_id_prefix AS prefix,
-  patient_registry_enabled AS enabled`;
+  hospital_name AS "hospitalName", hospital_city AS "hospitalCity", patient_id_prefix AS prefix`;
 const prefixable = (value: string | null) => (value || "").normalize("NFKD").replace(/[^a-zA-Z]/g, "").length >= 3;
 function context(h: Hospital): RegistryContext {
   return {
-    enabled: h.enabled, protocolVersion: 2, hospitalCity: h.hospitalCity,
+    // Universally available to Care Seeker hospitals, not an account-by-account opt-in.
+    // Approval, identity configuration and hospital data isolation remain enforced.
+    enabled: true, protocolVersion: 2, hospitalCity: h.hospitalCity,
     ready: h.isActive === true && h.approvalStatus === "approved" &&
       (!!h.prefix || (prefixable(h.hospitalName) && prefixable(h.hospitalCity))),
   };
