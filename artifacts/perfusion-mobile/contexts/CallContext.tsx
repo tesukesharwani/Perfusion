@@ -366,6 +366,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         xhr.withCredentials = true;
         xhr.setRequestHeader("Accept", "text/event-stream");
         xhr.setRequestHeader("X-Mobile-Client", "1");
+        xhr.setRequestHeader("X-Client-Type", Platform.OS === "ios" ? "ios" : Platform.OS === "android" ? "android" : "web");
         if (cookie) xhr.setRequestHeader("Cookie", cookie);
         xhr.onprogress = consumeAvailableData;
         xhr.onreadystatechange = () => {

@@ -22,6 +22,8 @@ export interface CallEvent {
   mediaProvider?: "daily" | "stream";
   serviceName?: string;
   subtitle?: string;
+  hospitalName?: string;
+  patientName?: string;
   callType?: "voice" | "video";
   url?: string;
   fileName?: string;
@@ -29,7 +31,11 @@ export interface CallEvent {
 
 type CallEventHandler = (event: CallEvent) => void;
 
-export function useCallEvents(onEvent: CallEventHandler, onOpen?: () => void) {
+export function useCallEvents(
+  onEvent: CallEventHandler,
+  onOpen?: () => void,
+  options: { providerOnly?: boolean } = {},
+) {
   const { isAuthenticated, user } = useAuth();
   const eventSourceRef = useRef<EventSource | null>(null);
   const handlerRef = useRef<CallEventHandler>(onEvent);
@@ -45,7 +51,11 @@ export function useCallEvents(onEvent: CallEventHandler, onOpen?: () => void) {
   }, [onOpen]);
 
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (
+      !isAuthenticated ||
+      (options.providerOnly && user?.role !== "provider") ||
+      (options.providerOnly && window.matchMedia("(pointer: coarse) and (hover: none)").matches)
+    ) return;
 
     let reconnectTimeout: ReturnType<typeof setTimeout>;
     let active = true;
@@ -55,7 +65,8 @@ export function useCallEvents(onEvent: CallEventHandler, onOpen?: () => void) {
       if (!active) return;
 
       const query = installationId ? `?installationId=${encodeURIComponent(installationId)}` : "";
-      const es = new EventSource(`/api/call-events${query}`, { withCredentials: true });
+      const endpoint = user?.role === "care_seeker" ? "/api/case-file-events" : `/api/call-events${query}`;
+      const es = new EventSource(endpoint, { withCredentials: true });
       eventSourceRef.current = es;
 
       es.onopen = () => {
@@ -91,5 +102,5 @@ export function useCallEvents(onEvent: CallEventHandler, onOpen?: () => void) {
       eventSourceRef.current?.close();
       eventSourceRef.current = null;
     };
-  }, [isAuthenticated, user?.role]);
+  }, [isAuthenticated, user?.role, options.providerOnly]);
 }

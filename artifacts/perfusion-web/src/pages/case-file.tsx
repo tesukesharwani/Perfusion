@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from "react";
-import { useParams, Link } from "wouter";
+import { useParams, Link, useLocation } from "wouter";
 import { useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 import {
   useGetCaseFile, getGetCaseFileQueryKey,
@@ -36,6 +36,8 @@ import {
   Phone, PhoneCall
 } from "lucide-react";
 import { format } from "date-fns";
+import { apiRequest } from "@/lib/queryClient";
+import { getCallWindow, getPostRxStatus } from "@/lib/call-window";
 
 function getComorbidityEntries(value: string | null | undefined): string[] {
   return (value || "")
@@ -73,6 +75,7 @@ export default function CaseFilePage() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { toast } = useToast();
+  const [, navigate] = useLocation();
 
   const bookingId = paramBookingId || "";
   const historyParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -232,6 +235,7 @@ export default function CaseFilePage() {
   // We determine the "latest" message by looking at msgs after processing, so we'll do this effect lower down.
 
   const [messageInput, setMessageInput] = useState("");
+  const [callStarting, setCallStarting] = useState(false);
   const [selectedCallbackDeviceId, setSelectedCallbackDeviceId] = useState("");
   useEffect(() => {
     if (selectedCallbackDeviceId && !eligibleCallbackDevices.some((device) => device.id === selectedCallbackDeviceId)) {
@@ -415,6 +419,42 @@ export default function CaseFilePage() {
   const comorbidityEntries = getComorbidityEntries(caseFile.summary.comorbidities);
   const allergyEntries = getComorbidityEntries(caseFile.summary.allergies);
   const callbackDevice = caseFile.booking.callbackDevice;
+  const bookingWindow = getCallWindow(caseFile.booking as any);
+  const postRxState = getPostRxStatus(caseFile.booking as any);
+  const hasAssignedCallbackDevice = !!callbackDevice?.deviceId;
+  const callDisabledReason = !hasAssignedCallbackDevice
+    ? "No call-back device is assigned to this consultation."
+    : caseFile.booking.prescriptionApprovedAt
+      ? postRxState.callsEnabled ? "" : "The consultation call window is closed."
+      : bookingWindow.open ? "" : "The consultation call window is closed.";
+  const videoDisabledReason = !hasAssignedCallbackDevice
+    ? "No call-back device is assigned to this consultation."
+    : caseFile.booking.prescriptionApprovedAt
+      ? postRxState.videoEnabled ? "" : "The consultation video window is closed."
+      : bookingWindow.open ? "" : "The consultation video window is closed.";
+  const startProviderCall = async (callType: "voice" | "video") => {
+    if (!hasAssignedCallbackDevice || (callType === "video" ? videoDisabledReason : callDisabledReason) || callStarting) return;
+    if (callType === "video") {
+      const roomId = caseFile.booking.videoRoomId;
+      if (!roomId) {
+        toast({ title: "Call unavailable", description: "This consultation has no video room.", variant: "destructive" });
+        return;
+      }
+      navigate(`/video/${encodeURIComponent(roomId)}?returnTo=/case-file/${encodeURIComponent(bookingId)}&${callType === "voice" ? "voice=true&" : ""}initiated=true`);
+      return;
+    }
+    setCallStarting(true);
+    try {
+      await apiRequest("POST", `/api/call/ring/${bookingId}`, { callType });
+      const roomId = caseFile.booking.videoRoomId;
+      if (!roomId) throw new Error("This consultation has no video room.");
+      navigate(`/video/${encodeURIComponent(roomId)}?returnTo=/case-file/${encodeURIComponent(bookingId)}&voice=true&initiated=true`);
+    } catch (error) {
+      toast({ title: "Could not start call", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" });
+    } finally {
+      setCallStarting(false);
+    }
+  };
   const selectedCallbackDeviceIsEligible = eligibleCallbackDevices.some((device) => device.id === selectedCallbackDeviceId);
   const assignedCallbackDeviceIsEligible = eligibleCallbackDevices.some((device) => device.id === callbackDevice?.deviceId);
   const selectedCallbackDevice = selectedCallbackDeviceIsEligible
@@ -479,7 +519,7 @@ export default function CaseFilePage() {
       </header>
 
       {historyMode && <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-primary/5 px-4 py-2.5 text-sm" data-testid="history-read-only-banner"><span className="font-medium text-primary">Viewing consultation history · read only</span><Link href={historyReturnPath} className="font-semibold text-primary underline underline-offset-2">Return to patient history</Link></div>}
-      {!historyMode && user?.role === "care_seeker" && caseFile.booking.bookingType === "consultation" && <section className="flex-none border-b bg-card px-4 py-2" data-testid="case-file-callback-device">
+      {!historyMode && user?.role === "care_seeker" && caseFile.booking.bookingType === "consultation" && <section className={`flex-none border-b bg-card px-4 py-2 ${callbackDevice?.due ? "animate-pulse" : ""}`} data-testid="case-file-callback-device">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <PhoneCall className="h-4 w-4 shrink-0 text-primary" />
@@ -536,6 +576,33 @@ export default function CaseFilePage() {
           <p className="mt-1 pl-6 text-xs text-muted-foreground">Please reconfirm this device for the next call-back.</p>
         )}
       </section>}
+      {isProvider && caseFile.booking.bookingType === "consultation" && (
+        <section className="flex flex-wrap items-center gap-2 border-b bg-card px-4 py-2" aria-label="Consultation calling">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void startProviderCall("voice")}
+            disabled={!!callDisabledReason || callStarting}
+            title={callDisabledReason || "Call the assigned consultation device"}
+          >
+            <Phone className="mr-2 h-4 w-4" />Call
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => void startProviderCall("video")}
+            disabled={!!videoDisabledReason || !caseFile.booking.videoRoomId}
+            title={videoDisabledReason || "Start video consultation"}
+          >
+            <Video className="mr-2 h-4 w-4" />Video
+          </Button>
+          {callDisabledReason && <span className="text-xs text-muted-foreground">{callDisabledReason}</span>}
+        </section>
+      )}
+      {user?.role === "care_seeker" && caseFile.booking.bookingType === "consultation" && (
+        <p className="border-b bg-card px-4 py-2 text-xs text-muted-foreground">Calls and video are made from the Perfusion mobile app.</p>
+      )}
 
       <section data-testid="section-comorbidities" className="flex-none border-b bg-card px-4 py-2.5">
         <h2 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -792,7 +859,7 @@ export default function CaseFilePage() {
         </aside>
 
         {/* Right Pane - Chat Stream */}
-        <main className="flex-1 flex flex-col min-w-0 min-h-[20rem] lg:min-h-0 bg-background relative">
+        <main id="case-file-chat" className="flex-1 flex flex-col min-w-0 min-h-[20rem] lg:min-h-0 bg-background relative">
           <div className="flex-none p-3 border-b bg-card/50 backdrop-blur shrink-0 z-10 flex items-center justify-between">
             <h2 className="text-sm font-semibold">Secure Messaging</h2>
             {caps.readOnly && <Badge variant="secondary" className="text-[10px]">Read Only</Badge>}

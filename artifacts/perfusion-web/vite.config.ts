@@ -73,6 +73,11 @@ export default defineConfig({
       strict: false,
     },
     proxy: {
+      "/.well-known": {
+        target: "http://localhost:8080",
+        changeOrigin: true,
+        secure: false,
+      },
       "/api": {
         target: "http://localhost:8080",
         changeOrigin: true,

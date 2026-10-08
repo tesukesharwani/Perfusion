@@ -55,8 +55,10 @@ import AdminDiagnosticsPage from "@/pages/admin/diagnostics";
 import AdminAgreementsPage from "@/pages/admin/agreements";
 import AdminAppointmentsPage from "@/pages/admin/appointments";
 import { AgreementGate } from "@/components/agreement-gate";
+import { PlatformAccessGate } from "@/components/platform-access-gate";
 import CaseFilePage from "@/pages/case-file";
 import PatientsPage from "@/pages/patients";
+import { useAuth } from "@/hooks/use-auth";
 
 function withUserLayout(Component: React.ComponentType) {
   return function WrappedComponent() {
@@ -88,12 +90,22 @@ function withAdminLayout(Component: React.ComponentType) {
   };
 }
 
+function ProviderVideoRoomRoute() {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return <div className="flex min-h-[100dvh] items-center justify-center bg-[#FDF6F1] text-sm text-[#8C7A75]">Opening consultation room…</div>;
+  if (user?.role === "care_seeker") {
+    return <main className="flex min-h-[100dvh] items-center justify-center bg-[#FDF6F1] px-6 text-center text-sm text-[#8C7A75]">Calls and video are made from the Perfusion mobile app.</main>;
+  }
+  return <VideoRoomPage />;
+}
+
 function Router() {
   return (
     <Switch>
       <Route path="/" component={LandingPage} />
       <Route path="/home" component={Home} />
       <Route path="/login" component={LoginPage} />
+      <Route path="/admin/login" component={LoginPage} />
       <Route path="/register" component={RegisterPage} />
       <Route path="/select-role" component={SelectRolePage} />
       <Route path="/complete-profile" component={CompleteProfilePage} />
@@ -114,7 +126,7 @@ function Router() {
       <Route path="/user/orders" component={withUserLayout(OrdersPage)} />
       <Route path="/user/billing" component={withUserLayout(UserBillingPage)} />
       <Route path="/user/profile" component={withUserLayout(ProfilePage)} />
-      <Route path="/video/:roomId" component={VideoRoomPage} />
+      <Route path="/video/:roomId" component={ProviderVideoRoomRoute} />
       
       <Route path="/provider" component={withProviderLayout(ProviderDashboard)} />
       <Route path="/provider/bookings" component={withProviderLayout(ProviderBookingsPage)} />
@@ -155,7 +167,9 @@ function App() {
           <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
             <CallProvider>
               <AgreementGate>
-                <Router />
+                <PlatformAccessGate>
+                  <Router />
+                </PlatformAccessGate>
               </AgreementGate>
               <Toaster />
             </CallProvider>

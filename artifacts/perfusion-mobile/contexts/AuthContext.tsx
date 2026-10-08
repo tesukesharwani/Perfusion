@@ -370,6 +370,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       headers: {
         "Content-Type": "application/json",
         "X-Mobile-Client": "1",
+        "X-Client-Type": Platform.OS === "ios" ? "ios" : Platform.OS === "android" ? "android" : "web",
       },
       body: JSON.stringify({ email, password }),
     });
@@ -460,6 +461,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: {
           "Content-Type": "application/json",
           "X-Mobile-Client": "1",
+          "X-Client-Type": Platform.OS === "ios" ? "ios" : Platform.OS === "android" ? "android" : "web",
         },
         body: JSON.stringify({ ticket, codeVerifier }),
       },
@@ -488,6 +490,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       headers: {
         "Content-Type": "application/json",
         "X-Mobile-Client": "1",
+        "X-Client-Type": Platform.OS === "ios" ? "ios" : Platform.OS === "android" ? "android" : "web",
       },
       body: JSON.stringify(input),
     });
@@ -535,6 +538,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: {
           "Content-Type": "application/json",
           "X-Mobile-Client": "1",
+          "X-Client-Type": Platform.OS === "ios" ? "ios" : Platform.OS === "android" ? "android" : "web",
         },
         body: JSON.stringify(payload),
       },

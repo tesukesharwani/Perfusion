@@ -1,0 +1,73 @@
+Prompt for Replit
+
+Attach Perfusion_UIUX_Design_System.docx (Sections 4.1, 6.5 and 11), perfusion-web-dashboard.html (the call card and alerts bar), and perfusion-logo-full-color.png.
+
+Platform split and web calling, one coordinated change. This replaces every earlier instruction about web calling, callback devices and redirecting phones.
+
+Part 0, first, no code: report in half a page.
+(a) How incoming calls reach the web app today (SSE, polling, web push, anything else), whether Provider-initiated calls from web already work, and whether Seeker web sessions can currently place or receive calls.
+(b) The hostnames of the marketing site, web app, login and API, and how each is deployed.
+(c) The mobile app's Android package name and iOS bundle ID, any existing associated-domains or intent-filter config, and whether it is published anywhere yet.
+(d) Whether these already exist: the account-level callback device directory, a per-consultation callback assignment on the booking record, the Case File callback row, and the booking selector.
+(e) Whether the server can tell a web session from a native app session.
+
+Then proceed unless something contradicts the model. If it does, say what, and continue with the parts that don't depend on it.
+
+Model
+
+Phones and tablets use only the Perfusion app after login. Desktop and laptop browsers (Windows, Mac) get the full portal.
+Seekers on desktop web: everything except calling. They never place, receive, or see call controls.
+Providers on desktop web: everything, including placing and receiving calls.
+Mobile is the reliable channel and web is best-effort. Admin is unchanged and exempt from everything below. No Twilio, and the paused code stays paused.
+Who rings whom: a Provider's call (from web or mobile) rings only the Seeker's assigned callback device for that consultation. A Seeker's call (mobile only) rings all of that Provider's native app sessions and desktop browser sessions.
+
+Part 1: client identity and server enforcement
+
+Every client sends its type (web, ios, android), stored on the session.
+The server refuses ring, accept, decline, call-event and web-push-subscribe requests from Seeker web sessions (403, no side effects). Refuse web-push subscriptions from touch devices.
+Accept and Decline are atomic per call ID. The first answer wins, a later tap shows "Answered on another device," and dismissing a notification never declines. Clients ignore a repeat ring event for a call ID they've already handled.
+
+Part 2: touch-device gate, behind a server-side flag that defaults OFF. The flag cannot be turned on while the store URLs are unset.
+
+Detect with capability, not user agent: (pointer: coarse) and (hover: none), on every page load. It must catch phones, tablets, iPad Safari in desktop mode and a phone's "desktop site" mode, and must not catch touch laptops.
+When ON, every authenticated route for Provider and Seeker accounts, including Login and Signup, shows one "Open in the Perfusion app" page, including for sessions already logged in. Exempt the marketing site, the public advisory verification page, email-verification and password-reset links, and Admin accounts.
+The page has the full-color logo on cream and the line "Calls, case files and alerts work best in the Perfusion app." It has an "Open in app" Universal/App Link button, plus Google Play and App Store buttons from config values, each shown only once set. Add the iOS Smart App Banner once an App Store ID exists. Delete web-push subscriptions registered from touch devices.
+The portal entry should live on its own subdomain, so the link crosses domains on iOS. If moving it is a significant change, report the options and don't do it.
+
+Part 3: app links (mobile configuration only; this needs a new native build)
+
+Add associated domains and intent filters, with routing that opens the Dashboard or a specific Case File. No visible UI change.
+Serve apple-app-site-association and assetlinks.json at /.well-known/ with the right content type and no redirects. Tell me which Android signing fingerprint to use (Play App Signing, upload key and sideloaded builds differ) and what I need to rebuild.
+
+Part 4: Providers receiving calls on web
+
+An incoming call appears as a centered desktop card showing the caller's hospital, "Calling about [patient]," the call type, Accept and Decline, a looping ringtone, and the tab title flashing "Incoming call — [name]." Take the visual treatment from the reference HTML and the design document. Build it with the document's values directly, not the not-yet-built token file, so the later restyle doesn't redo it. Generate the ringtone with the Web Audio API so no audio file is needed.
+Browsers block audio until the user has interacted with the page, and our sessions persist. After every fresh page load, show a persistent "Enable call alerts" bar until it's clicked once. It unlocks audio and requests notification permission, and carries the line "For reliable call alerts, install the Perfusion app."
+Tab hidden: ringtone, title flash, and a browser notification that focuses the call on click. Browser closed: existing web push with Accept/Decline actions where supported, otherwise click-to-open, using requireInteraction. Nothing can ring if the laptop is asleep or offline, so say so honestly in the test report.
+Several tabs: exactly one tab rings (elect a leader). Several devices: ring all native app and desktop browser sessions.
+No answer: the ring stops at the existing timeout, the caller sees "No answer," and the existing escalation to Perfusion's admin runs.
+A call arriving while the Provider is already in a call is not specified. Report what happens today and don't change it.
+
+Part 5: Providers placing calls on web
+
+Call and Video on Provider rows and in Case File, under the same permission rules as mobile (within the consultation's window).
+It rings the Seeker's assigned callback device for that consultation only, never the Provider's other sessions.
+With no assigned device or a closed window, the control is disabled with a one-line reason (muted state per document Section 4.1). Request mic and camera permission on first use, with a clear message if denied.
+Call screen: a web-native layout with the video area plus a side panel for Chat, Case File and Advise. Follow Section 6.5: End Call dominant, self-view with a mute badge, controls that auto-hide.
+
+Part 6: Seekers on desktop web
+
+Remove all Call, Video and voice controls, including any added by the Twilio-pause change. Show one line: "Calls and video are made from the Perfusion mobile app." Everything else stays.
+The callback device directory allows rename and delete only. Registration happens on mobile. Providers have no callback device anywhere.
+Per-consultation callback assignment (build the minimum if part (d) found it missing): stored on the booking record, chosen from registered devices in the booking form with no default, and changeable in Case File in the row below the patient name bar. If the account has no registered device, block booking with: "Register your phone or tablet in the Perfusion app to receive calls for this consultation."
+Every 4 hours that consultation's row blinks in Case File, and the bell badge plus a push to the assigned device remind the Seeker. No blinking card on the Dashboard. Re-confirming clears only that consultation's reminder.
+
+Out of scope: the mobile app's visible UI, Admin, the web restyle (separate phase), the Twilio code, and transferring a live call between devices.
+
+When finished: a summary of what changed, plus a test report with what actually happened in each case, including failures:
+
+Desktop Provider: Chrome, Edge, Safari and Firefox, each with the tab visible, hidden, and the browser closed.
+Two devices: laptop plus phone both ring, and answering on either stops the other. Two Accepts within a second connect only one.
+Server enforcement: a Seeker web session calling the call routes directly is refused.
+Gate on: iPhone Safari, iPhone Chrome, Android Chrome, the WhatsApp in-app browser, iPad Safari in desktop mode and a phone's "desktop site" mode, each with the app installed and not installed. Also check that a verification link, an email-verification link, and Admin on a phone still work, and that a touch laptop isn't blocked.
+End to end: one call placed from the website that rings a real phone.

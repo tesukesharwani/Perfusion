@@ -11,6 +11,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.perfusion.mobile",
+      "associatedDomains": ["applinks:perfusionhealth.com"],
       "infoPlist": {
         "NSCameraUsageDescription": "Perfusion uses the camera for secure video consultations and clinical file capture.",
         "NSMicrophoneUsageDescription": "Perfusion uses the microphone for secure voice and video consultations.",
@@ -21,6 +22,17 @@
     },
     "android": {
       "package": "com.perfusion.mobile",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "perfusionhealth.com", "pathPrefix": "/open-app" },
+            { "scheme": "https", "host": "perfusionhealth.com", "pathPrefix": "/case-file/" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon-foreground.png",

@@ -308,10 +308,14 @@ function CallSeekerButton({ booking }: { booking: ActiveConsultation }) {
   const prescriptionApprovedAt = (booking as any).prescriptionApprovedAt;
   const rxStatus = getPostRxStatus(booking as any);
   const win = getCallWindow(booking as any);
+  const callDevice = (booking as any).callbackDevice || (booking as any).assignedCallbackDevice;
+  const hasAssignedCallbackDevice = !!((booking as any).callbackDeviceId || callDevice?.deviceId || callDevice?.id);
   const canCall = prescriptionApprovedAt
-    ? rxStatus.callsEnabled
-    : (booking as any).status === "booked" && win.open;
-  const disabledReason = prescriptionApprovedAt
+    ? rxStatus.callsEnabled && hasAssignedCallbackDevice
+    : (booking as any).status === "booked" && win.open && hasAssignedCallbackDevice;
+  const disabledReason = !hasAssignedCallbackDevice
+    ? "No call-back device is assigned to this consultation"
+    : prescriptionApprovedAt
     ? !rxStatus.inWindow
         ? "Post-consultation 24-hour window has expired"
         : !rxStatus.callsEnabled
@@ -539,7 +543,8 @@ function ActiveConsultationCard({
               const prescriptionApprovedAt = (booking as any).prescriptionApprovedAt;
               const rxStatus = getPostRxStatus(booking as any);
               const win = getCallWindow(booking as any);
-              const videoOpen = prescriptionApprovedAt ? rxStatus.videoEnabled : win.open;
+              const assigned = !!((booking as any).callbackDeviceId || (booking as any).callbackDevice?.deviceId || (booking as any).callbackDevice?.id || (booking as any).assignedCallbackDevice?.deviceId || (booking as any).assignedCallbackDevice?.id);
+              const videoOpen = assigned && (prescriptionApprovedAt ? rxStatus.videoEnabled : win.open);
               if (videoOpen) {
                 return (
                   <TooltipProvider>
@@ -582,7 +587,9 @@ function ActiveConsultationCard({
                       </span>
                     </TooltipTrigger>
                     <TooltipContent>
-                      {prescriptionApprovedAt
+                      {!assigned
+                        ? "No call-back device is assigned to this consultation"
+                        : prescriptionApprovedAt
                         ? rxStatus.inWindow
                           ? "Video is disabled — toggle on from the post-consultation controls"
                           : "Post-consultation 24-hour window has expired"

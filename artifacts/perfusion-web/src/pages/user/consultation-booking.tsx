@@ -24,11 +24,9 @@ import {
   getListCallbackDeviceRemindersQueryKey,
   getListConsultationDevicesQueryKey,
   getGetConsultantBookableSlotsQueryKey,
-  useCreateConsultationDevice,
   useGetConsultantBookableSlots,
   useListConsultationDevices,
 } from "@workspace/api-client-react";
-import { getCallbackInstallationId } from "@/lib/callback-device";
 import { filterPastTimeWindows, getIstClock, IST_TIME_ZONE } from "@/lib/consultation-slot-visibility";
 import { useAuth } from "@/hooks/use-auth";
 import type { Consultant, ConsultantSlotOverride, SlotSeries } from "@shared/schema";
@@ -102,7 +100,6 @@ export default function ConsultationBookingPage() {
   const [perfusionPatientId, setPerfusionPatientId] = useState<string | null>(null);
   const [consultationCategory, setConsultationCategory] = useState<BookingCallInfo["consultationCategory"]>(null);
   const [bookedPatientCharge, setBookedPatientCharge] = useState<string | null>(null);
-  const [videoRoomId, setVideoRoomId] = useState<string | null>(null);
   const [reportFiles, setReportFiles] = useState<File[]>([]);
   const [chartFiles, setChartFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -117,10 +114,6 @@ export default function ConsultationBookingPage() {
   const { openCheckout } = useRazorpay();
   const caseFileAttachmentMutation = useCreateCaseFileAttachment();
   const queryClient = useQueryClient();
-  const [showCallbackDeviceForm, setShowCallbackDeviceForm] = useState(false);
-  const [newCallbackDeviceName, setNewCallbackDeviceName] = useState("");
-  const [newCallbackDeviceStaffName, setNewCallbackDeviceStaffName] = useState("");
-  const [newCallbackDevicePhone, setNewCallbackDevicePhone] = useState("");
   const [selectedRegistryPatient, setSelectedRegistryPatient] = useState<RegistryPatient | null>(null);
   const [additionalPatientPhones, setAdditionalPatientPhones] = useState<string[]>([]);
   const registryRequestRef = useRef<{ fingerprint: string; id: string } | null>(null);
@@ -144,7 +137,6 @@ export default function ConsultationBookingPage() {
       staleTime: 0,
     },
   });
-  const createCallbackDevice = useCreateConsultationDevice();
   const eligibleCallbackDevices = useMemo(
     () => (callbackDevices ?? []).filter((device) => !!device.installationId?.trim() && !!device.staffName?.trim()),
     [callbackDevices],
@@ -317,36 +309,7 @@ export default function ConsultationBookingPage() {
     } else if (selectedId) {
       return;
     }
-    const installationId = getCallbackInstallationId();
-    const linked = eligibleCallbackDevices.filter((device) => device.installationId === installationId);
-    form.setValue("callbackDeviceId", linked.length === 1 ? linked[0].id : "", { shouldValidate: true });
   }, [callbackDevicesLoading, eligibleCallbackDevices, form]);
-
-  const addCallbackDevice = () => {
-    if (!newCallbackDeviceStaffName.trim() || !newCallbackDeviceName.trim() || !newCallbackDevicePhone.trim()) {
-      toast({ title: "Staff name, device name, and personal number are required", variant: "destructive" });
-      return;
-    }
-    createCallbackDevice.mutate({
-      data: {
-        staffName: newCallbackDeviceStaffName.trim(),
-        deviceName: newCallbackDeviceName.trim(),
-        phoneNumber: newCallbackDevicePhone.trim(),
-        installationId: getCallbackInstallationId(),
-      },
-    }, {
-      onSuccess: (device) => {
-        queryClient.invalidateQueries({ queryKey: getListConsultationDevicesQueryKey() });
-        form.setValue("callbackDeviceId", device.id, { shouldValidate: true });
-        setNewCallbackDeviceStaffName("");
-        setNewCallbackDeviceName("");
-        setNewCallbackDevicePhone("");
-        setShowCallbackDeviceForm(false);
-        toast({ title: "Callback device added" });
-      },
-      onError: (error) => toast({ title: "Could not add callback device", description: error.message, variant: "destructive" }),
-    });
-  };
 
   const callbackDevicePicker = (
     <FormField
@@ -358,41 +321,21 @@ export default function ConsultationBookingPage() {
           <Select value={field.value || ""} onValueChange={field.onChange} disabled={callbackDevicesLoading}>
             <FormControl>
               <SelectTrigger data-testid="select-callback-device">
-                <SelectValue placeholder={callbackDevicesLoading ? "Loading staff and devices…" : callbackDevicesError ? "Unable to load devices" : eligibleCallbackDevices.length ? "Select staff and device" : "No eligible staff devices"} />
+                <SelectValue placeholder={callbackDevicesLoading ? "Loading registered devices…" : callbackDevicesError ? "Unable to load devices" : "Choose a call-back device"} />
               </SelectTrigger>
             </FormControl>
             <SelectContent>
               {eligibleCallbackDevices.map((device) => (
                 <SelectItem key={device.id} value={device.id} data-testid={`option-callback-device-${device.id}`}>
-                  {device.staffName!.trim()} · {device.deviceName}
-                  {device.installationId === getCallbackInstallationId() ? " (this browser)" : ""}
+                  {device.deviceName}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <FormMessage />
           {callbackDevicesError && <p role="alert" className="text-sm text-destructive">Could not load callback devices. {callbackDevicesErrorDetails?.message}</p>}
-          <p className="text-xs text-muted-foreground">Assign the staff member and registered installation responsible for this consultation. The contact number is separate from Ward Contacts.</p>
-          {eligibleCallbackDevices.length === 0 && !showCallbackDeviceForm && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setShowCallbackDeviceForm(true)} data-testid="button-add-booking-callback-device">Add a device here</Button>
-              <Link href="/user/profile" className="text-sm text-primary underline">Manage devices in Profile</Link>
-            </div>
-          )}
-          {showCallbackDeviceForm && (
-            <div className="space-y-3 rounded-md border p-3">
-              <p className="text-sm font-medium">Register staff callback device</p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1"><Label htmlFor="booking-callback-device-staff-name">Staff name</Label><Input id="booking-callback-device-staff-name" value={newCallbackDeviceStaffName} onChange={(event) => setNewCallbackDeviceStaffName(event.target.value)} data-testid="input-booking-callback-device-staff-name" /></div>
-                <div className="space-y-1"><Label htmlFor="booking-callback-device-name">Device name</Label><Input id="booking-callback-device-name" value={newCallbackDeviceName} onChange={(event) => setNewCallbackDeviceName(event.target.value)} data-testid="input-booking-callback-device-name" /></div>
-                <div className="space-y-1"><Label htmlFor="booking-callback-device-phone">Personal number</Label><Input id="booking-callback-device-phone" type="tel" value={newCallbackDevicePhone} onChange={(event) => setNewCallbackDevicePhone(event.target.value)} data-testid="input-booking-callback-device-phone" /></div>
-              </div>
-              <div className="flex gap-2">
-                <Button type="button" size="sm" onClick={addCallbackDevice} disabled={createCallbackDevice.isPending} data-testid="button-save-booking-callback-device">{createCallbackDevice.isPending ? "Adding…" : "Add and select"}</Button>
-                <Button type="button" size="sm" variant="ghost" onClick={() => setShowCallbackDeviceForm(false)}>Cancel</Button>
-              </div>
-            </div>
-          )}
+          {eligibleCallbackDevices.length === 0 && !callbackDevicesLoading && <p role="alert" className="text-sm font-medium text-destructive">Register your phone or tablet in the Perfusion app to receive calls for this consultation.</p>}
+          <p className="text-xs text-muted-foreground">Choose the registered phone or tablet assigned to this consultation. No device is preselected.</p>
         </FormItem>
       )}
     />
@@ -435,10 +378,6 @@ export default function ConsultationBookingPage() {
       queryClient.invalidateQueries({ queryKey: getSearchHospitalPatientsQueryKey() });
     }
     queryClient.invalidateQueries({ queryKey: getListCallbackDeviceRemindersQueryKey() });
-    if (data.videoRoomId) {
-      setVideoRoomId(data.videoRoomId);
-    }
-
     if (!patientAwareBooking && paymentMethod === "pay_now") {
       const fee = parseFloat(data.amount || (service as any)?.computedCustomerPrice || service?.consultationFee || "0");
       openCheckout({
@@ -644,7 +583,7 @@ export default function ConsultationBookingPage() {
       }
       const selectedDeviceId = form.getValues("callbackDeviceId");
       if (!selectedDeviceId || !eligibleCallbackDevices.some((device) => device.id === selectedDeviceId)) {
-        form.setError("callbackDeviceId", { message: "Choose an eligible staff and call-back device pair" });
+        form.setError("callbackDeviceId", { message: "Register your phone or tablet in the Perfusion app to receive calls for this consultation." });
         return false;
       }
 
@@ -791,26 +730,7 @@ export default function ConsultationBookingPage() {
               </dl>
             </div>
 
-            {videoRoomId && (
-              <div className="mb-6 rounded-lg border border-primary/20 bg-primary/5 p-4">
-                <div className="flex items-center justify-center gap-2 text-primary">
-                  <Video className="h-5 w-5" />
-                  <span className="font-medium">Video Consultation Ready</span>
-                </div>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Join the video call at your scheduled appointment time
-                </p>
-                <Link href={`/video/${encodeURIComponent(videoRoomId)}?returnTo=/user/orders`}>
-                  <Button
-                    className="mt-3"
-                    data-testid="button-join-video"
-                  >
-                    <Video className="mr-2 h-4 w-4" />
-                    Join Video Call
-                  </Button>
-                </Link>
-              </div>
-            )}
+            <p className="mb-6 text-center text-sm font-medium text-muted-foreground">Calls and video are made from the Perfusion mobile app.</p>
 
             <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
               <Link href="/user/orders">
@@ -835,7 +755,7 @@ export default function ConsultationBookingPage() {
       if (!isValid) return;
       const selectedDeviceId = form.getValues("callbackDeviceId");
       if (!selectedDeviceId || !eligibleCallbackDevices.some((device) => device.id === selectedDeviceId)) {
-        form.setError("callbackDeviceId", { message: "Choose an eligible staff and call-back device pair" });
+        form.setError("callbackDeviceId", { message: "Register your phone or tablet in the Perfusion app to receive calls for this consultation." });
         return;
       }
       if (pendingBooking) void attachBookingDocuments(pendingBooking);

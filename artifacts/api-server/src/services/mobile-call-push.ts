@@ -195,11 +195,14 @@ export async function notifyMobileIncomingCall(userId: string, call: IncomingCal
 export async function notifyMobileCallEnded(
   userId: string,
   call: { bookingId: string; sessionGeneration: string },
+  excludeInstallationId?: string,
 ): Promise<void> {
   const pool = getPool();
   const { rows } = await pool.query<TokenRow>(
-    "SELECT token FROM mobile_push_tokens WHERE user_id = $1 AND platform = 'android' AND token_type = 'FCM'",
-    [userId],
+    `SELECT token FROM mobile_push_tokens
+     WHERE user_id = $1 AND platform = 'android' AND token_type = 'FCM'
+       AND ($2::text IS NULL OR device_id IS DISTINCT FROM $2)`,
+    [userId, excludeInstallationId || null],
   );
   if (!rows.length) return;
 

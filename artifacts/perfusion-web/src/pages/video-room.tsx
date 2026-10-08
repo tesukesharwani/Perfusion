@@ -38,6 +38,18 @@ type VideoRoomBooking = Booking & {
   otherParticipantName?: string | null;
 };
 
+function InCallWorkspaceLinks({ bookingId }: { bookingId: string }) {
+  const path = `/case-file/${encodeURIComponent(bookingId)}`;
+  const linkClass = "rounded-full border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted";
+  return (
+    <nav aria-label="Clinical workspace" className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2">
+      <Link href={`${path}?focus=chat#case-file-chat`} target="_blank" rel="noreferrer" className={linkClass}>Chat</Link>
+      <Link href={`${path}?tab=overview`} target="_blank" rel="noreferrer" className={linkClass}>Case File</Link>
+      <Link href={`${path}?tab=advisories`} target="_blank" rel="noreferrer" className={linkClass}>Advise</Link>
+    </nav>
+  );
+}
+
 export default function VideoRoomPage() {
   const { roomId } = useParams<{ roomId: string }>();
   const [, navigate] = useLocation();
@@ -928,6 +940,7 @@ export default function VideoRoomPage() {
               touchAction: "pan-y",
             }}
           >
+            {booking && <InCallWorkspaceLinks bookingId={booking.id} />}
             <div className="px-3 py-2.5 flex items-center gap-2 text-sm font-semibold border-b bg-muted/40">
               <FileText className="h-4 w-4 text-muted-foreground" />
               Patient Reports &amp; Documents
@@ -1224,16 +1237,19 @@ export default function VideoRoomPage() {
 
         {/* Clinical panel */}
         {panelOpen && booking && (
-          <ClinicalPanel
-            booking={booking}
-            isProvider={isProvider}
-            inCallDocs={inCallDocs}
-            onDocUploaded={(url, name) =>
-              setInCallDocs(prev =>
-                prev.some(d => d.url === url) ? prev : [...prev, { url, name }]
-              )
-            }
-          />
+          <div className="flex min-h-0 w-full flex-col lg:w-auto">
+            <InCallWorkspaceLinks bookingId={booking.id} />
+            <ClinicalPanel
+              booking={booking}
+              isProvider={isProvider}
+              inCallDocs={inCallDocs}
+              onDocUploaded={(url, name) =>
+                setInCallDocs(prev =>
+                  prev.some(d => d.url === url) ? prev : [...prev, { url, name }]
+                )
+              }
+            />
+          </div>
         )}
       </div>
 

@@ -381,36 +381,7 @@ export default function OrdersPage() {
         {isExpanded && booking.bookingType === "consultation" && (
           <div id={`booking-expansion-${booking.id}`} className="px-4 pb-4 pt-2 border-t bg-muted/20">
             <div className="flex flex-wrap gap-2 items-center">
-              {(() => {
-                const rxStatus = getPostRxStatus(booking as any);
-                const win = getCallWindow(booking as any);
-                const prescriptionApprovedAt = (booking as any).prescriptionApprovedAt;
-                const videoOpen = prescriptionApprovedAt ? rxStatus.videoEnabled : win.open;
-
-                if (videoOpen && booking.videoRoomId) {
-                  return (
-                    <Button
-                      size="sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate(`/video/${encodeURIComponent(booking.videoRoomId!)}?returnTo=/user/orders`);
-                      }}
-                      className="h-8 gap-1.5"
-                    >
-                      <Video className="h-3.5 w-3.5" />
-                      Join Video
-                    </Button>
-                  );
-                } else if (!prescriptionApprovedAt && !win.open && booking.videoRoomId) {
-                  return (
-                    <Button size="sm" variant="outline" disabled className="h-8 gap-1.5 seeker-time-gate">
-                      <Clock className="h-3.5 w-3.5" />
-                      {callWindowLabel(win)}
-                    </Button>
-                  );
-                }
-                return null;
-              })()}
+              <p className="text-sm text-muted-foreground">Calls and video are made from the Perfusion mobile app.</p>
 
               <Button
                 size="sm"
@@ -511,69 +482,6 @@ export default function OrdersPage() {
       </div>
     );
   }
-
-  const CallConsultantButton = ({ bookingId, videoRoomId, status, appointmentSlot, callWindowExtendedUntil, prescriptionApprovedAt, postRxExpiresAt, postRxCallsEnabled }: { bookingId: string; videoRoomId?: string | null; status: string; appointmentSlot?: string | null; callWindowExtendedUntil?: string | null; prescriptionApprovedAt?: string | null; postRxExpiresAt?: string | null; postRxCallsEnabled?: boolean | null }) => {
-    const { toast } = useToast();
-    const [, navigate] = useLocation();
-    const rxStatus = getPostRxStatus({ prescriptionApprovedAt, postRxExpiresAt, postRxCallsEnabled });
-    const win = getCallWindow({ appointmentSlot, callWindowExtendedUntil });
-    const canCall = prescriptionApprovedAt
-      ? rxStatus.callsEnabled
-      : status === "booked" && win.open;
-    const callMutation = useMutation({
-      mutationFn: () => apiRequest("POST", `/api/call/ring/${bookingId}`, { callType: "voice" }),
-      onSuccess: () => {
-        if (!videoRoomId) return;
-        navigate(`/video/${encodeURIComponent(videoRoomId)}?returnTo=/user/orders&voice=true&initiated=true`);
-      },
-      onError: async (err: any) => {
-        let msg = "Failed to initiate call.";
-        try {
-          const data = await err?.response?.json?.();
-          if (data?.error) msg = data.error;
-        } catch {}
-        toast({ title: "Call failed", description: msg, variant: "destructive" });
-      },
-    });
-
-    const description = prescriptionApprovedAt
-      ? !rxStatus.inWindow
-          ? "Post-consultation 24-hour window has expired"
-          : !rxStatus.callsEnabled
-            ? "Voice calls are currently disabled for this consultation"
-            : "Start a secure in-app voice call with your consultant"
-      : status !== "booked"
-      ? "Voice calls are only available for active consultations"
-      : win.reason === "before_window" && win.windowStart
-      ? `Call window opens at ${toISTTimeString(win.windowStart)} IST — same window as video call`
-      : win.reason === "expired"
-      ? "Slot has ended — contact admin to extend if needed"
-      : "Start a secure in-app voice call with your consultant";
-
-    return (
-      <div className="rounded-lg border border-green-500/20 bg-green-500/5 p-4">
-        <div className="flex items-center gap-2 text-green-700 dark:text-green-400">
-          <Phone className="h-5 w-5" />
-          <span className="font-medium">In-app Voice Call</span>
-        </div>
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-        <Button
-          className="mt-3 gap-2 seeker-action-call"
-          variant="outline"
-          onClick={() => callMutation.mutate()}
-          disabled={callMutation.isPending || !canCall}
-          data-testid="button-call-consultant"
-          title={!canCall ? description : undefined}
-        >
-          {callMutation.isPending ? (
-            <><Phone className="h-4 w-4 animate-pulse" />Ringing…</>
-          ) : (
-            <><Phone className="h-4 w-4" />Call Consultant</>
-          )}
-        </Button>
-      </div>
-    );
-  };
 
   const BookingDetails = ({ booking }: { booking: Booking }) => {
     const [, navigate] = useLocation();

@@ -29,6 +29,7 @@ export function StreamCallMedia({ credentials, voiceCall }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [micEnabled, setMicEnabled] = useState(true);
   const [cameraEnabled, setCameraEnabled] = useState(!voiceCall);
+  const [controlsVisible, setControlsVisible] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -61,7 +62,11 @@ export function StreamCallMedia({ credentials, voiceCall }: Props) {
         setCall(streamCall);
       } catch (connectError) {
         if (!cancelled) {
-          setError(connectError instanceof Error ? connectError.message : "Could not join the Stream video room.");
+          const name = connectError instanceof DOMException ? connectError.name : "";
+          const message = connectError instanceof Error ? connectError.message : "";
+          setError(name === "NotAllowedError" || /permission|denied|notallowed/i.test(message)
+            ? "Microphone or camera access was denied. Allow access in your browser’s site settings, then rejoin the consultation."
+            : message || "Could not join the Stream video room.");
         }
         if (streamCall) {
           try { await streamCall.leave(); } catch {}
@@ -88,6 +93,12 @@ export function StreamCallMedia({ credentials, voiceCall }: Props) {
     credentials.sessionGeneration,
     voiceCall,
   ]);
+
+  useEffect(() => {
+    if (!controlsVisible) return;
+    const timer = window.setTimeout(() => setControlsVisible(false), 3500);
+    return () => window.clearTimeout(timer);
+  }, [controlsVisible]);
 
   const toggleMicrophone = async () => {
     if (!call) return;
@@ -137,11 +148,20 @@ export function StreamCallMedia({ credentials, voiceCall }: Props) {
   return (
     <StreamVideo client={client}>
       <StreamCall call={call}>
-        <div className="absolute inset-0 flex flex-col bg-neutral-950">
+        <div
+          className="absolute inset-0 flex flex-col bg-neutral-950"
+          onPointerMove={() => setControlsVisible(true)}
+          onTouchStart={() => setControlsVisible(true)}
+        >
+          {!micEnabled && <div className="absolute left-4 top-4 z-20 inline-flex items-center gap-2 rounded-full bg-[#3A2530]/90 px-3 py-1.5 text-xs font-semibold text-white"><MicOff className="h-3.5 w-3.5 text-red-300" />Microphone muted</div>}
           <div className="min-h-0 flex-1">
             <SpeakerLayout participantsBarPosition="bottom" />
           </div>
-          <div className="flex shrink-0 items-center justify-center gap-3 bg-black/70 px-3 py-2">
+          <div
+            aria-hidden={!controlsVisible}
+            onFocusCapture={() => setControlsVisible(true)}
+            className={`flex shrink-0 items-center justify-center gap-3 bg-black/70 px-3 py-2 transition-opacity duration-300 ${controlsVisible ? "opacity-100" : "pointer-events-none opacity-0"}`}
+          >
             <button
               type="button"
               onClick={() => void toggleMicrophone()}

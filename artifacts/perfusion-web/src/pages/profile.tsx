@@ -17,13 +17,11 @@ import { ImageCropDialog } from "@/components/ui/image-crop-dialog";
 import { apiRequest } from "@/lib/queryClient";
 import {
   getListConsultationDevicesQueryKey,
-  useCreateConsultationDevice,
   useDeleteConsultationDevice,
   useListConsultationDevices,
   useUpdateConsultationDevice,
 } from "@workspace/api-client-react";
 import type { ConsultationDevice } from "@workspace/api-client-react";
-import { getCallbackInstallationId } from "@/lib/callback-device";
 import { Camera, Loader2, Save, Building, User, Upload, FileText, X, Clock, PenLine, AlertCircle, CheckCircle2, Info, Phone, Plus, Pencil, Trash2, KeyRound } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ConsultantSlotEditor } from "@/components/consultant-slot-editor";
@@ -285,48 +283,19 @@ function CallbackDevicesCard({ userId }: { userId: string }) {
       staleTime: 0,
     },
   });
-  const browserInstallationId = getCallbackInstallationId();
-  const [staffName, setStaffName] = useState("");
-  const [deviceName, setDeviceName] = useState("");
-  const [phoneNumber, setPhoneNumber] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingStaffName, setEditingStaffName] = useState("");
   const [editingName, setEditingName] = useState("");
-  const [editingPhone, setEditingPhone] = useState("");
-  const createDevice = useCreateConsultationDevice();
   const updateDevice = useUpdateConsultationDevice();
   const deleteDevice = useDeleteConsultationDevice();
   const refresh = () => queryClient.invalidateQueries({ queryKey: getListConsultationDevicesQueryKey() });
 
-  const saveNewDevice = () => {
-    if (!staffName.trim() || !deviceName.trim() || !phoneNumber.trim()) {
-      toast({ title: "Staff name, device name, and contact number are required", variant: "destructive" });
-      return;
-    }
-    createDevice.mutate({ data: {
-      staffName: staffName.trim(),
-      deviceName: deviceName.trim(),
-      phoneNumber: phoneNumber.trim(),
-      installationId: browserInstallationId,
-    } }, {
-      onSuccess: () => {
-        setStaffName("");
-        setDeviceName("");
-        setPhoneNumber("");
-        void refresh();
-        toast({ title: "Callback device registered" });
-      },
-      onError: (error) => toast({ title: "Could not register device", description: error.message, variant: "destructive" }),
-    });
-  };
-
   const saveEdit = (device: ConsultationDevice) => {
-    if (!editingStaffName.trim() || !editingName.trim() || !editingPhone.trim()) {
-      toast({ title: "Staff name, device name, and contact number are required", variant: "destructive" });
+    if (!editingName.trim()) {
+      toast({ title: "Device name is required", variant: "destructive" });
       return;
     }
     updateDevice.mutate({ id: device.id, data: {
-      staffName: editingStaffName.trim(), deviceName: editingName.trim(), phoneNumber: editingPhone.trim(),
+      deviceName: editingName.trim(),
     } }, {
       onSuccess: () => {
         setEditingId(null);
@@ -337,31 +306,12 @@ function CallbackDevicesCard({ userId }: { userId: string }) {
     });
   };
 
-  const toggleLinkedDevice = (device: ConsultationDevice) => {
-    if (device.installationId && device.installationId !== browserInstallationId &&
-        !window.confirm("This pair is linked to another installation. Move it to this browser? That installation will stop receiving calls assigned to this pair.")) {
-      return;
-    }
-    const installationId = browserInstallationId;
-    updateDevice.mutate({
-      id: device.id,
-      data: { installationId: device.installationId === installationId ? null : installationId },
-    }, {
-      onSuccess: () => {
-        void refresh();
-        toast({ title: device.installationId === installationId ? "Browser unlinked" : "This browser is linked" });
-      },
-      onError: (error) => toast({ title: "Could not link browser", description: error.message, variant: "destructive" }),
-    });
-  };
-
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base flex items-center gap-2"><Phone className="h-4 w-4" />Staff & Devices</CardTitle>
+        <CardTitle className="text-base flex items-center gap-2"><Phone className="h-4 w-4" />Callback devices</CardTitle>
         <CardDescription>
-          Register the staff member, installation, and contact number as one pair. Choose a pair on each consultation;
-          changing shifts means reassigning the booking, not moving another staff member's installation.
+          Devices are registered in the Perfusion app. From the web, you can rename or remove an installation.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -369,57 +319,36 @@ function CallbackDevicesCard({ userId }: { userId: string }) {
         {isLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Loading devices…</div>
         ) : devices.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No callback devices registered yet.</p>
+          <p className="text-sm text-muted-foreground">No devices are registered. Add a phone or tablet in the Perfusion app to receive consultation calls.</p>
         ) : (
           <div className="space-y-2">
             {devices.map((device) => (
               <div key={device.id} className="rounded-md border p-3 space-y-2" data-testid={`callback-device-${device.id}`}>
                 {editingId === device.id ? (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <Input aria-label="Staff name" value={editingStaffName} onChange={(event) => setEditingStaffName(event.target.value)} />
-                    <Input aria-label="Device name" value={editingName} onChange={(event) => setEditingName(event.target.value)} />
-                    <Input aria-label="Contact number" value={editingPhone} onChange={(event) => setEditingPhone(event.target.value)} />
-                  </div>
+                  <div className="max-w-sm"><Label htmlFor={`device-name-${device.id}`}>Device name</Label><Input id={`device-name-${device.id}`} value={editingName} onChange={(event) => setEditingName(event.target.value)} /></div>
                 ) : (
                   <div>
-                    <p className="text-sm font-medium">{device.staffName?.trim() || "Staff name needed"} · {device.deviceName}</p>
-                    <p className="text-xs text-muted-foreground">Contact: {device.phoneNumber}</p>
-                    {(!device.staffName?.trim() || !device.installationId) &&
-                      <p className="text-xs text-amber-700">Add a staff name and link an installation before assigning this pair to a booking.</p>}
+                    <p className="text-sm font-medium">{device.deviceName}</p>
+                    <p className="text-xs text-muted-foreground">Registered installation · {device.phoneNumber || "Contact number on file"}</p>
                   </div>
                 )}
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button type="button" size="sm" variant={device.installationId === browserInstallationId ? "secondary" : "outline"} onClick={() => toggleLinkedDevice(device)} disabled={updateDevice.isPending} data-testid={`button-link-device-${device.id}`}>
-                    {device.installationId === browserInstallationId ? "Unlink this browser" : device.installationId ? "Linked elsewhere · Link this browser" : "Link this browser"}
-                  </Button>
                   {editingId === device.id ? (
                     <>
                       <Button type="button" size="sm" onClick={() => saveEdit(device)} disabled={updateDevice.isPending}>Save</Button>
                       <Button type="button" size="sm" variant="ghost" onClick={() => setEditingId(null)}>Cancel</Button>
                     </>
                   ) : (
-                    <Button type="button" size="sm" variant="ghost" onClick={() => { setEditingId(device.id); setEditingStaffName(device.staffName || ""); setEditingName(device.deviceName); setEditingPhone(device.phoneNumber); }} data-testid={`button-edit-device-${device.id}`}><Pencil className="mr-1 h-3.5 w-3.5" />Edit</Button>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => { setEditingId(device.id); setEditingName(device.deviceName); }} data-testid={`button-edit-device-${device.id}`}><Pencil className="mr-1 h-3.5 w-3.5" />Rename</Button>
                   )}
                   <Button type="button" size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => deleteDevice.mutate({ id: device.id }, { onSuccess: () => { void refresh(); toast({ title: "Callback device deleted" }); }, onError: (error) => toast({ title: "Could not delete device", description: error.message, variant: "destructive" }) })} disabled={deleteDevice.isPending} data-testid={`button-delete-device-${device.id}`}>
                     <Trash2 className="mr-1 h-3.5 w-3.5" />Delete
                   </Button>
                 </div>
-                {device.installationId && <p className="text-xs text-muted-foreground">{device.installationId === browserInstallationId ? "This installation will preselect this device when booking." : "Linking this browser changes the active browser association."}</p>}
               </div>
             ))}
           </div>
         )}
-        <div className="rounded-md border p-3 space-y-3">
-          <p className="text-sm font-medium">Register staff and this browser</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1"><Label htmlFor="callback-staff-name">Staff name</Label><Input id="callback-staff-name" placeholder="e.g. Duty nurse" value={staffName} onChange={(event) => setStaffName(event.target.value)} data-testid="input-callback-staff-name" /></div>
-            <div className="space-y-1"><Label htmlFor="callback-device-name">Device name</Label><Input id="callback-device-name" placeholder="e.g. Personal mobile" value={deviceName} onChange={(event) => setDeviceName(event.target.value)} data-testid="input-callback-device-name" /></div>
-            <div className="space-y-1"><Label htmlFor="callback-device-phone">Contact number</Label><Input id="callback-device-phone" type="tel" placeholder="+91 98765 43210" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} data-testid="input-callback-device-phone" /></div>
-          </div>
-          <Button type="button" size="sm" onClick={saveNewDevice} disabled={createDevice.isPending} data-testid="button-add-callback-device">
-            {createDevice.isPending ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Plus className="mr-1 h-3.5 w-3.5" />}Add device
-          </Button>
-        </div>
       </CardContent>
     </Card>
   );

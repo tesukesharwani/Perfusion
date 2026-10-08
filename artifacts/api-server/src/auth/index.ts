@@ -5,10 +5,13 @@ import bcrypt from "bcryptjs";
 import { db } from "../db";
 import { users, type User, type SafeUser, type UserRole } from "@workspace/db";
 import { and, eq, gt } from "drizzle-orm";
+import { captureClientIdentity, enforceClientPolicy, type ClientType } from "../services/client-policy";
 
 declare module "express-session" {
   interface SessionData {
     userId?: string;
+    clientType?: ClientType;
+    touchDevice?: boolean;
     mobileGoogleOAuthState?: string;
     mobileGoogleCodeChallenge?: string;
     passwordRecoveryVerifiedAt?: number;
@@ -55,6 +58,7 @@ export function getSession(): RequestHandler {
 export async function setupAuth(app: Express): Promise<void> {
   app.set("trust proxy", 1);
   app.use(getSession());
+  app.use(captureClientIdentity);
 }
 
 function excludePassword(user: User): SafeUser {
@@ -334,6 +338,8 @@ export const isAuthenticated: RequestHandler = async (req, res, next) => {
   }
   
   (req as any).user = user;
+  const clientPolicy = enforceClientPolicy(req, user.role);
+  if (clientPolicy) return res.status(403).json(clientPolicy);
   next();
 };
 

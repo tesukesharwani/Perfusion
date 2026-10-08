@@ -33,7 +33,7 @@ import { sendPushNotification, getVapidPublicKey, type PushPayload } from "../se
 import { getCallWindow } from "../services/call-window";
 import { parseConsultationStart, resolveConsultationLifecycle } from "../services/consultation-lifecycle";
 import { notifyMobileCallEnded, notifyMobileIncomingCall, notifyMobileMissedCall } from "../services/mobile-call-push";
-import { listProviderRingingDevices, selectProviderRingingDevice, resolveProviderRingingDevice, ProviderRingingDeviceUnavailableError } from "../services/provider-ringing-devices";
+import { listProviderRingingDevices, selectProviderRingingDevice } from "../services/provider-ringing-devices";
 import { canReceiveCallOnInstallation } from "../services/call-installation-routing";
 import {
   getConsultantAvailabilityPreview,
@@ -7222,7 +7222,11 @@ export async function registerRoutes(
       if (typeof installationId !== "string" || !installationId.trim() || installationId.length > 120) {
         return res.status(400).json({ error: "Missing or invalid installationId" });
       }
-      await storage.savePushSubscription(userId, endpoint, p256dh, auth, installationId.trim());
+      // Mark capability-checked desktop registrations without guessing whether
+      // historical, unclassified subscriptions belonged to a phone.
+      const subscriptionInstallation = req.user.role === "provider" && req.session.clientType === "web"
+        ? `desktop-web:${installationId.trim()}` : installationId.trim();
+      await storage.savePushSubscription(userId, endpoint, p256dh, auth, subscriptionInstallation);
       res.json({ success: true });
     } catch (error) {
       console.error("[Push] Subscribe error:", error);
@@ -7364,13 +7368,15 @@ export async function registerRoutes(
   });
 
   // ─── Call Session State (DB-backed — shared across all autoscale instances) ──
-  const sseClients = new Map<string, Set<{ res: any; installationId?: string }>>(); // key = userId
+  const sseClients = new Map<string, Set<{ res: any; installationId?: string; clinicalOnly?: boolean }>>(); // key = userId
 
   function broadcastCallEvent(userId: string, event: object, recipientInstallationId?: string | null) {
     const clients = sseClients.get(userId);
     if (!clients || clients.size === 0) return;
     const data = `data: ${JSON.stringify(event)}\n\n`;
     Array.from(clients).forEach(client => {
+      const eventType = (event as { type?: string }).type;
+      if (client.clinicalOnly && eventType !== "document_uploaded" && eventType !== "case_file_updated") return;
       if (recipientInstallationId && client.installationId !== recipientInstallationId) return;
       try { client.res.write(data); } catch {}
     });
@@ -7556,6 +7562,27 @@ export async function registerRoutes(
     }
   }
 
+  // Keep Seeker Web clinical updates separate from forbidden call signalling.
+  app.get("/api/case-file-events", isAuthenticated, (req: any, res) => {
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).end();
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders();
+    const client = { res, clinicalOnly: true };
+    if (!sseClients.has(userId)) sseClients.set(userId, new Set());
+    sseClients.get(userId)!.add(client);
+    const heartbeat = setInterval(() => {
+      try { res.write(": heartbeat\n\n"); } catch { clearInterval(heartbeat); }
+    }, 25000);
+    req.on("close", () => {
+      clearInterval(heartbeat);
+      sseClients.get(userId)?.delete(client);
+    });
+  });
+
   // SSE endpoint — clients connect here to receive real-time call events
   app.get("/api/call-events", isAuthenticated, (req: any, res) => {
     const userId = req.user?.id;
@@ -7722,12 +7749,9 @@ export async function registerRoutes(
           return res.status(409).json({ error: "The selected seeker callback installation is unavailable" });
         }
       } else {
-        try {
-          recipientInstallationId = await resolveProviderRingingDevice(recipientUserId);
-        } catch (error) {
-          if (error instanceof ProviderRingingDeviceUnavailableError) return res.status(409).json({ error: error.message });
-          throw error;
-        }
+        // A mobile Seeker rings ALL Provider installations and desktop sessions.
+        // Old single-device preferences stay stored, but no longer route calls.
+        recipientInstallationId = null;
       }
 
       // Persist call session to DB — shared across all autoscale instances
@@ -7842,10 +7866,11 @@ export async function registerRoutes(
       }, recipientInstallationId);
 
       // Send push notification to recipient (even if browser closed)
-      const subscriptions = await storage.getPushSubscriptionsByUserId(
-        recipientUserId,
-        recipientInstallationId || undefined,
-      );
+      // Seekers receive calls only through their assigned native installation.
+      const subscriptions = callerRole === "seeker"
+        ? (await storage.getPushSubscriptionsByUserId(recipientUserId))
+            .filter(subscription => subscription.installationId?.startsWith("desktop-web:"))
+        : [];
       req.log.info({ recipientUserId, subscriptions: subscriptions.length }, "Loaded recipient push subscriptions");
       if (subscriptions.length === 0) {
         req.log.info({ recipientUserId }, "Recipient has no push subscriptions");
@@ -7931,7 +7956,7 @@ export async function registerRoutes(
       }
 
       if (session.status !== "ringing") {
-        return res.status(409).json({ error: "Call is no longer ringing", status: session.status });
+        return res.status(409).json({ error: "Answered on another device", code: "CALL_ALREADY_HANDLED", status: session.status });
       }
 
       // Ring sessions expire after five minutes; an answered call must remain
@@ -7941,7 +7966,15 @@ export async function registerRoutes(
         expiresAt: new Date(Date.now() + 2 * 60 * 60 * 1000),
       });
       if (!acceptedSession) {
-        return res.status(409).json({ error: "Call is no longer ringing or has changed" });
+        return res.status(409).json({ error: "Answered on another device", code: "CALL_ALREADY_HANDLED" });
+      }
+      // Stop the other Android incoming-call UIs, including background phones,
+      // without ending Telecom on the installation that won the atomic answer.
+      const winningInstallation = typeof req.body?.installationId === "string"
+        ? req.body.installationId.trim() : undefined;
+      if (req.session.clientType === "web" || winningInstallation) {
+        void notifyMobileCallEnded(session.recipientUserId, session, winningInstallation)
+          .catch(error => req.log.warn({ err: error, bookingId }, "Could not dismiss other native ringing devices"));
       }
 
       // Cancel the Twilio voice call if it's still ringing
@@ -8023,7 +8056,7 @@ export async function registerRoutes(
       }
 
       const declinedSession = await storage.transitionCallSession(bookingId, session.sessionGeneration, ["ringing"], { status: "declined" });
-      if (!declinedSession) return res.status(409).json({ error: "Call is no longer ringing or has changed" });
+      if (!declinedSession) return res.status(409).json({ error: "Answered on another device", code: "CALL_ALREADY_HANDLED" });
       endStreamMediaSession(declinedSession).catch((error) =>
         req.log.warn({ err: error, bookingId }, "Could not close declined Stream call"));
 

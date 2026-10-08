@@ -1,403 +1,311 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useCallEvents, type CallEvent } from "@/hooks/use-call-events";
 import { IncomingCallOverlay } from "./incoming-call-overlay";
-import { subscribeToPush, isPushSupported, getNotificationPermission, hasPushSubscription } from "@/lib/push-subscription";
-import { useToast } from "@/hooks/use-toast";
-import { Bell } from "lucide-react";
+import { subscribeToPush, getNotificationPermission, isPushSupported } from "@/lib/push-subscription";
+import { Bell, BellRing } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getCallbackInstallationId } from "@/lib/callback-device";
 
-const PUSH_DISMISSED_KEY = "push_prompt_dismissed_until";
+const LEASE_KEY = "perfusion-provider-ring-leader";
+const CHANNEL = "perfusion-provider-call-coordination";
+const ALERTS_SENTENCE = "For reliable call alerts, install the Perfusion app.";
 
-function getPromptDismissedUntil(): number {
+function freshTabId() {
   try {
-    return parseInt(localStorage.getItem(PUSH_DISMISSED_KEY) || "0", 10);
-  } catch {
-    return 0;
-  }
-}
-
-function setPromptDismissedFor24h() {
-  try {
-    localStorage.setItem(PUSH_DISMISSED_KEY, String(Date.now() + 24 * 60 * 60 * 1000));
-  } catch {}
+    let id = sessionStorage.getItem("perfusion-call-tab");
+    if (!id) { id = crypto.randomUUID(); sessionStorage.setItem("perfusion-call-tab", id); }
+    return id;
+  } catch { return `${Date.now()}-${Math.random()}`; }
 }
 
 export function CallProvider({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, user } = useAuth();
-  const { toast } = useToast();
   const [incomingCall, setIncomingCall] = useState<CallEvent | null>(null);
-  const [showPermissionPrompt, setShowPermissionPrompt] = useState(false);
-  const [notificationsEnabled, setNotificationsEnabled] = useState<boolean | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const audioUnlocked = useRef(false);
-  const callAutoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const incomingCallRef = useRef<CallEvent | null>(null);
-  const pendingIncomingCallRef = useRef<CallEvent | null>(null);
-  const incomingValidationRef = useRef(0);
+  const [alertsEnabled, setAlertsEnabled] = useState(false);
+  const [permissionStatus, setPermissionStatus] = useState<NotificationPermission | "unsupported">("default");
+  const tabId = useRef(freshTabId());
+  const leader = useRef(false);
+  const channel = useRef<BroadcastChannel | null>(null);
+  const audio = useRef<AudioContext | null>(null);
+  const oscillator = useRef<OscillatorNode | null>(null);
+  const gain = useRef<GainNode | null>(null);
+  const ringtoneTimer = useRef<number | null>(null);
+  const handled = useRef(new Set<string>());
+  const validating = useRef(new Set<string>());
+  const callRef = useRef<CallEvent | null>(null);
+  const titleRef = useRef(document.title);
+  const flashTimer = useRef<number | null>(null);
+  const notificationRef = useRef<Notification | null>(null);
 
-  // Create the audio element once and unlock it on first user interaction.
-  useEffect(() => {
-    const audio = new Audio("/ringing.mp3");
-    audio.loop = true;
-    audio.volume = 1.0;
-    audio.preload = "auto";
-    audioRef.current = audio;
+  const stopRinging = useCallback(() => {
+    if (oscillator.current) {
+      try { oscillator.current.stop(); } catch { /* already stopped */ }
+      oscillator.current.disconnect();
+      oscillator.current = null;
+    }
+    if (gain.current) { gain.current.disconnect(); gain.current = null; }
+    if (ringtoneTimer.current !== null) window.clearInterval(ringtoneTimer.current);
+    ringtoneTimer.current = null;
+    if (flashTimer.current !== null) window.clearInterval(flashTimer.current);
+    flashTimer.current = null;
+    document.title = titleRef.current;
+    notificationRef.current?.close();
+    notificationRef.current = null;
+  }, []);
 
-    function unlock() {
-      if (audioUnlocked.current) return;
-      audioUnlocked.current = true;
-      // Unlock the browser audio context with a completely silent 1-sample
-      // buffer. This satisfies iOS Safari's "user gesture required" rule
-      // without making any audible sound. The ringtone will only play when an
-      // actual incoming call arrives.
+  const clearCall = useCallback((broadcast = false) => {
+    const current = callRef.current;
+    if (current) handled.current.add(`${current.bookingId}:${current.sessionGeneration || ""}`);
+    callRef.current = null;
+    setIncomingCall(null);
+    stopRinging();
+    if (broadcast && current) {
+      const message = { type: "handled", bookingId: current.bookingId, sessionGeneration: current.sessionGeneration };
+      channel.current?.postMessage(message);
+      try { localStorage.setItem("perfusion-call-handled", JSON.stringify({ ...message, at: Date.now() })); } catch { /* storage unavailable */ }
+    }
+  }, [stopRinging]);
+
+  const startRinging = useCallback((event: CallEvent) => {
+    if (!leader.current) return;
+    if (alertsEnabled && !oscillator.current) {
       try {
-        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-        if (AudioCtx) {
-          const ctx = new AudioCtx();
-          const buf = ctx.createBuffer(1, 1, 22050);
-          const src = ctx.createBufferSource();
-          src.buffer = buf;
-          src.connect(ctx.destination);
-          src.start(0);
-          ctx.close();
-        }
-      } catch {}
-      document.removeEventListener("click", unlock);
-      document.removeEventListener("touchstart", unlock);
-      document.removeEventListener("keydown", unlock);
+        const ctx = audio.current || new AudioContext();
+        audio.current = ctx;
+        if (ctx.state === "suspended") void ctx.resume();
+        const osc = ctx.createOscillator();
+        const amp = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = 660;
+        amp.gain.value = 0.0001;
+        osc.connect(amp);
+        amp.connect(ctx.destination);
+        const chirp = () => {
+          const now = ctx.currentTime;
+          amp.gain.cancelScheduledValues(now);
+          amp.gain.setValueAtTime(0.0001, now);
+          osc.frequency.setValueAtTime(660, now);
+          amp.gain.linearRampToValueAtTime(0.12, now + 0.035);
+          amp.gain.setValueAtTime(0.12, now + 0.18);
+          amp.gain.linearRampToValueAtTime(0.0001, now + 0.23);
+          osc.frequency.setValueAtTime(880, now + 0.31);
+          amp.gain.setValueAtTime(0.0001, now + 0.31);
+          amp.gain.linearRampToValueAtTime(0.11, now + 0.345);
+          amp.gain.setValueAtTime(0.11, now + 0.49);
+          amp.gain.linearRampToValueAtTime(0.0001, now + 0.54);
+        };
+        chirp();
+        ringtoneTimer.current = window.setInterval(chirp, 1500);
+        osc.start();
+        oscillator.current = osc;
+        gain.current = amp;
+      } catch { /* calls still display if audio is unavailable */ }
     }
 
-    document.addEventListener("click", unlock);
-    document.addEventListener("touchstart", unlock);
-    document.addEventListener("keydown", unlock);
-
-    return () => {
-      document.removeEventListener("click", unlock);
-      document.removeEventListener("touchstart", unlock);
-      document.removeEventListener("keydown", unlock);
-      audio.pause();
-    };
-  }, []);
-
-  // Play/stop ringing based on incoming call state
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (incomingCall) {
-      audio.currentTime = 0;
-      audio.play().catch(() => {});
-    } else {
-      audio.pause();
-      audio.currentTime = 0;
+    if (flashTimer.current === null) {
+      let flash = false;
+      flashTimer.current = window.setInterval(() => {
+        flash = !flash;
+        document.title = flash ? `Incoming call — ${event.callerName || "Perfusion"}` : titleRef.current;
+      }, 850);
     }
-  }, [incomingCall]);
-
-  const pendingSwCall = useRef<CallEvent | null>(null);
-
-  // Keep the service worker aware of this browser installation for notification actions.
-  useEffect(() => {
-    if (!isAuthenticated || !("serviceWorker" in navigator)) return;
-    const installationId = getCallbackInstallationId();
-    const sendInstallationId = (worker?: ServiceWorker | null) => {
-      worker?.postMessage({ type: "SET_CALLBACK_INSTALLATION_ID", installationId });
-    };
-    sendInstallationId(navigator.serviceWorker.controller);
-    navigator.serviceWorker.ready.then((registration) => {
-      sendInstallationId(registration.active);
-    }).catch(() => {});
-  }, [isAuthenticated]);
-
-  const dismissNotification = useCallback((bookingId: string, sessionGeneration?: string) => {
-    if (!("serviceWorker" in navigator)) return;
-    navigator.serviceWorker.ready.then((reg) => {
-      reg.getNotifications({ tag: `call-${bookingId}` }).then((notifs) => {
-        notifs.forEach((notification) => {
-          if (!sessionGeneration || notification.data?.sessionGeneration === sessionGeneration) {
-            notification.close();
-          }
-        });
+    if (!notificationRef.current && document.hidden && "Notification" in window && Notification.permission === "granted") {
+      const notification = new Notification(`Incoming call — ${event.callerName || "Perfusion"}`, {
+        body: `${event.subtitle || "Consultation call"} · Select to return to Perfusion`,
+        tag: `call-${event.bookingId}`,
+        requireInteraction: true,
       });
-    }).catch(() => {});
-  }, []);
-
-  const clearCallAutoTimer = useCallback(() => {
-    if (callAutoTimerRef.current) {
-      clearTimeout(callAutoTimerRef.current);
-      callAutoTimerRef.current = null;
+      notification.onclick = () => { window.focus(); notification.close(); };
+      notificationRef.current = notification;
     }
-  }, []);
+  }, [alertsEnabled]);
 
   const handleCallEvent = useCallback((event: CallEvent) => {
     if (event.type === "incoming_call") {
-      if (!event.bookingId || !event.sessionGeneration) return;
-      const validationId = ++incomingValidationRef.current;
-      pendingIncomingCallRef.current = event;
-      fetch(`/api/call/status/${encodeURIComponent(event.bookingId)}`, {
+      if (!event.bookingId || !event.sessionGeneration || !leader.current) return;
+      const key = `${event.bookingId}:${event.sessionGeneration}`;
+      if (handled.current.has(key) || validating.current.has(key)) return;
+      if (callRef.current && `${callRef.current.bookingId}:${callRef.current.sessionGeneration}` === key) return;
+      validating.current.add(key);
+      void fetch(`/api/call/status/${encodeURIComponent(event.bookingId)}`, {
         credentials: "include",
         cache: "no-store",
       }).then(async (response) => {
-        if (!response.ok) return;
-        const currentSession = await response.json();
-        if (
-          validationId !== incomingValidationRef.current ||
-          currentSession?.status !== "ringing" ||
-          currentSession.sessionGeneration !== event.sessionGeneration
-        ) {
-          if (
-            pendingIncomingCallRef.current?.bookingId === event.bookingId &&
-            pendingIncomingCallRef.current.sessionGeneration === event.sessionGeneration
-          ) {
-            pendingIncomingCallRef.current = null;
-          }
-          return;
-        }
-
-        const currentCall = incomingCallRef.current;
-        if (currentCall?.bookingId === event.bookingId && currentCall.sessionGeneration === event.sessionGeneration) {
-          pendingIncomingCallRef.current = null;
-          return;
-        }
-        incomingCallRef.current = event;
-        pendingIncomingCallRef.current = null;
+        const current = response.ok ? await response.json() : null;
+        if (!leader.current || current?.status !== "ringing" ||
+            String(current.sessionGeneration) !== String(event.sessionGeneration)) return;
+        if (handled.current.has(key)) return;
+        handled.current.add(key);
+        callRef.current = event;
         setIncomingCall(event);
-        // Auto-dismiss if the server's terminal SSE event is missed.
-        clearCallAutoTimer();
-        callAutoTimerRef.current = setTimeout(() => {
-          if (
-            incomingCallRef.current?.bookingId === event.bookingId &&
-            incomingCallRef.current.sessionGeneration === event.sessionGeneration
-          ) {
-            incomingCallRef.current = null;
-            setIncomingCall(null);
-          }
-          if (
-            pendingIncomingCallRef.current?.bookingId === event.bookingId &&
-            pendingIncomingCallRef.current.sessionGeneration === event.sessionGeneration
-          ) {
-            pendingIncomingCallRef.current = null;
-          }
-        }, 70000);
       }).catch(() => {
-        if (
-          pendingIncomingCallRef.current?.bookingId === event.bookingId &&
-          pendingIncomingCallRef.current.sessionGeneration === event.sessionGeneration
-        ) {
-          pendingIncomingCallRef.current = null;
-        }
-      });
+        // Ignore a stale/unreachable ring. The server continues its normal timeout/escalation.
+      }).finally(() => validating.current.delete(key));
       return;
     }
-
-    const isTerminalCallEvent =
-      event.type === "call_accepted" ||
-      event.type === "call_declined" ||
-      event.type === "call_timeout" ||
-      event.type === "call_cancelled" ||
-      event.type === "call_ended";
-    if (isTerminalCallEvent && event.bookingId && event.sessionGeneration) {
-      dismissNotification(event.bookingId, event.sessionGeneration);
-      if (
-        pendingIncomingCallRef.current?.bookingId === event.bookingId &&
-        pendingIncomingCallRef.current.sessionGeneration === event.sessionGeneration
-      ) {
-        pendingIncomingCallRef.current = null;
-        incomingValidationRef.current++;
-      }
-      const currentCall = incomingCallRef.current;
-      if (currentCall?.bookingId === event.bookingId && currentCall.sessionGeneration === event.sessionGeneration) {
-        incomingCallRef.current = null;
-        clearCallAutoTimer();
-        setIncomingCall(null);
-      }
+    if (["call_accepted", "call_declined", "call_timeout", "call_cancelled", "call_ended"].includes(event.type)) {
+      if (callRef.current?.bookingId === event.bookingId &&
+          callRef.current.sessionGeneration === event.sessionGeneration) clearCall(true);
+      channel.current?.postMessage({ type: "handled", bookingId: event.bookingId, sessionGeneration: event.sessionGeneration });
     }
-  }, [dismissNotification, clearCallAutoTimer]);
+  }, [clearCall]);
 
-  useCallEvents(handleCallEvent);
+  useCallEvents(handleCallEvent, undefined, { providerOnly: true });
 
-  // Listen for SW postMessage INCOMING_CALL events
   useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
-
-    function onSwMessage(event: MessageEvent) {
-      if (event.data?.type === "CALL_ACTION_REJECTED") {
-        const current = incomingCallRef.current;
-        if (
-          current &&
-          current?.bookingId === event.data.bookingId &&
-          current.sessionGeneration === event.data.sessionGeneration
-        ) {
-          incomingCallRef.current = null;
-          pendingIncomingCallRef.current = null;
-          incomingValidationRef.current++;
-          clearCallAutoTimer();
-          setIncomingCall(null);
-          toast({
-            title: "Call already ended",
-            description: "This call has already been answered or ended.",
-            variant: "destructive",
-          });
-        }
+    if (user?.role !== "provider" || !("serviceWorker" in navigator)) return;
+    const onWorkerMessage = (message: MessageEvent) => {
+      const payload = message.data;
+      if (payload?.type === "CALL_ACTION_REJECTED") {
+        if (callRef.current?.bookingId === payload.bookingId &&
+            callRef.current.sessionGeneration === payload.sessionGeneration) clearCall(true);
         return;
       }
-      if (!event.data || event.data.type !== "INCOMING_CALL") return;
-      if (!event.data.sessionGeneration) return;
-
-      const callEvent: CallEvent = {
+      if (payload?.type !== "INCOMING_CALL" || !payload.sessionGeneration) return;
+      handleCallEvent({
         type: "incoming_call",
-        bookingId: event.data.bookingId,
-        sessionGeneration: event.data.sessionGeneration,
-        callerName: event.data.callerName,
-        callerRole: event.data.callerRole,
-        videoRoomUrl: event.data.videoRoomUrl,
-        mediaProvider: event.data.mediaProvider,
-        serviceName: event.data.serviceName,
-        subtitle: event.data.subtitle,
-        callType: event.data.callType,
-      };
-
-      if (document.hidden) {
-        pendingSwCall.current = callEvent;
-      } else {
-        handleCallEvent(callEvent);
-      }
-    }
-
-    function onVisibilityChange() {
-      if (!document.hidden && pendingSwCall.current) {
-        handleCallEvent(pendingSwCall.current);
-        pendingSwCall.current = null;
-      }
-    }
-
-    navigator.serviceWorker.addEventListener("message", onSwMessage);
-    document.addEventListener("visibilitychange", onVisibilityChange);
-
-    return () => {
-      navigator.serviceWorker.removeEventListener("message", onSwMessage);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
+        bookingId: payload.bookingId,
+        sessionGeneration: payload.sessionGeneration,
+        callerName: payload.callerName,
+        callerRole: payload.callerRole,
+        videoRoomUrl: payload.videoRoomUrl,
+        mediaProvider: payload.mediaProvider,
+        serviceName: payload.serviceName,
+        subtitle: payload.subtitle,
+        hospitalName: payload.hospitalName,
+        patientName: payload.patientName,
+        callType: payload.callType,
+      });
     };
-  }, [handleCallEvent, clearCallAutoTimer, toast]);
+    navigator.serviceWorker.addEventListener("message", onWorkerMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onWorkerMessage);
+  }, [user?.role, handleCallEvent, clearCall]);
 
-  // Check push subscription status and prompt when needed
   useEffect(() => {
-    if (!isAuthenticated || !user) return;
-    if (!isPushSupported()) {
-      setNotificationsEnabled(false);
-      return;
-    }
+    if (incomingCall && leader.current) startRinging(incomingCall);
+    else stopRinging();
+  }, [alertsEnabled, permissionStatus, incomingCall, startRinging, stopRinging]);
 
-    const permission = getNotificationPermission();
-
-    if (permission === "granted") {
-      // Already allowed — silently ensure the subscription is registered in the DB.
-      // This handles: first load after granting, re-subscribe after DB wipe, key rotation.
-      hasPushSubscription().then((hasSub) => {
-        if (hasSub) {
-          // Browser has a subscription — re-save it to DB in case it was lost
-          subscribeToPush()
-            .then((ok) => setNotificationsEnabled(ok))
-            .catch(() => setNotificationsEnabled(false));
-        } else {
-          // Browser has no subscription at all — need user to re-grant
-          setNotificationsEnabled(false);
-          // push prompt disabled
+  useEffect(() => {
+    if (!isAuthenticated || user?.role !== "provider") return;
+    let active = true;
+    const tab = tabId.current;
+    const claim = () => {
+      if (!active) return;
+      const now = Date.now();
+      let elected = false;
+      try {
+        const lease = JSON.parse(localStorage.getItem(LEASE_KEY) || "null") as { id: string; expires: number } | null;
+        if (!lease || lease.expires < now || lease.id === tab) {
+          localStorage.setItem(LEASE_KEY, JSON.stringify({ id: tab, expires: now + 6000 }));
+          elected = true;
         }
-      });
-    } else if (permission === "default") {
-      // Never asked — prompt disabled for now
-      setNotificationsEnabled(false);
+      } catch { elected = true; }
+      if (leader.current && !elected) clearCall(false);
+      leader.current = elected;
+    };
+    claim();
+    const timer = window.setInterval(claim, 2000);
+    if ("BroadcastChannel" in window) {
+      channel.current = new BroadcastChannel(CHANNEL);
+      channel.current.onmessage = (event) => {
+        if (event.data?.type === "handled" &&
+            callRef.current?.bookingId === event.data.bookingId &&
+            callRef.current?.sessionGeneration === event.data.sessionGeneration) clearCall(false);
+      };
     } else {
-      // "denied" — user has blocked notifications in browser settings
-      setNotificationsEnabled(false);
+      const storageListener = (event: StorageEvent) => {
+        if (event.key === "perfusion-call-handled" && event.newValue) {
+          try {
+            const data = JSON.parse(event.newValue);
+            if (callRef.current?.bookingId === data.bookingId &&
+                callRef.current.sessionGeneration === data.sessionGeneration) clearCall(false);
+          } catch { /* ignore malformed broadcast */ }
+        }
+      };
+      window.addEventListener("storage", storageListener);
+      return () => {
+        active = false;
+        window.clearInterval(timer);
+        if (leader.current) {
+          try {
+            const lease = JSON.parse(localStorage.getItem(LEASE_KEY) || "null");
+            if (lease?.id === tab) localStorage.removeItem(LEASE_KEY);
+          } catch { /* storage unavailable */ }
+        }
+        window.removeEventListener("storage", storageListener);
+        clearCall(false);
+      };
     }
-  }, [isAuthenticated, user]);
-
-  const handleEnableNotifications = async () => {
-    setShowPermissionPrompt(false);
-    const success = await subscribeToPush();
-    setNotificationsEnabled(success);
-    if (success) {
-      toast({
-        title: "Notifications enabled",
-        description: "You'll receive incoming call alerts even when the app is in the background.",
-      });
-    } else {
-      const permission = getNotificationPermission();
-      if (permission === "denied") {
-        toast({
-          title: "Notifications blocked",
-          description: "Please allow notifications in your browser settings, then reload.",
-          variant: "destructive",
-        });
-      } else {
-        toast({
-          title: "Could not enable notifications",
-          description: "Something went wrong. Please try again.",
-          variant: "destructive",
-        });
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      if (leader.current) {
+        try {
+          const lease = JSON.parse(localStorage.getItem(LEASE_KEY) || "null");
+          if (lease?.id === tab) localStorage.removeItem(LEASE_KEY);
+        } catch { /* storage unavailable */ }
       }
+      channel.current?.close();
+      channel.current = null;
+      clearCall(false);
+    };
+  }, [isAuthenticated, user?.role, clearCall]);
+
+  useEffect(() => {
+    if (!isAuthenticated || user?.role !== "provider") return;
+    setPermissionStatus(getNotificationPermission());
+  }, [isAuthenticated, user?.role]);
+
+  const enableAlerts = async () => {
+    setAlertsEnabled(true);
+    try {
+      const ctx = audio.current || new AudioContext();
+      audio.current = ctx;
+      if (ctx.state === "suspended") await ctx.resume();
+      const silent = ctx.createOscillator();
+      const volume = ctx.createGain();
+      volume.gain.value = 0;
+      silent.connect(volume); volume.connect(ctx.destination); silent.start(); silent.stop(ctx.currentTime + 0.01);
+    } catch { /* retain visible web alerts */ }
+    if ("Notification" in window) {
+      try { await Notification.requestPermission(); } catch { /* report current state below */ }
     }
+    setPermissionStatus(getNotificationPermission());
+    if (isPushSupported() && getNotificationPermission() === "granted") void subscribeToPush();
   };
 
-  const handleDismissPrompt = () => {
-    setShowPermissionPrompt(false);
-    setPromptDismissedFor24h();
-  };
+  // Seeker sessions never mount call infrastructure or call-related controls.
+  if (user?.role === "care_seeker") return <>{children}</>;
+  if (user?.role !== "provider") return <>{children}</>;
 
   return (
     <>
       {children}
-
-      {/* Incoming call overlay */}
-      {incomingCall && (
-        <IncomingCallOverlay
-          callEvent={incomingCall}
-          onDismiss={() => {
-            incomingCallRef.current = null;
-            pendingIncomingCallRef.current = null;
-            incomingValidationRef.current++;
-            clearCallAutoTimer();
-            setIncomingCall(null);
-          }}
-        />
-      )}
-
-      {/* Push notification permission prompt */}
-      {showPermissionPrompt && isAuthenticated && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-full max-w-sm px-4">
-          <div className="rounded-xl border bg-background shadow-lg p-4 flex items-start gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
-              <Bell className="h-4 w-4 text-primary" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium">Enable call notifications</p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Required to receive incoming consultation call alerts when this tab is not active.
-              </p>
-              <div className="flex items-center gap-2 mt-3">
-                <Button
-                  size="sm"
-                  onClick={handleEnableNotifications}
-                  data-testid="button-enable-notifications"
-                >
-                  Enable
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={handleDismissPrompt}
-                  data-testid="button-dismiss-notifications"
-                >
-                  Remind me later
-                </Button>
-              </div>
-            </div>
+      {isAuthenticated && !alertsEnabled && (
+        <div className="fixed bottom-4 left-1/2 z-[120] flex w-[min(720px,calc(100vw-24px))] -translate-x-1/2 items-center gap-3 rounded-2xl border border-[#F7CFC5] bg-[#FDE6E0] p-4 text-[#2E2220] shadow-[0_16px_36px_-12px_rgba(58,25,20,.28)]">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-[#C94B33]"><Bell className="h-5 w-5" /></span>
+          <div className="min-w-0 flex-1">
+            <p className="font-bold">Enable call alerts</p>
+            <p className="text-xs leading-5 text-[#8C7A75]">{ALERTS_SENTENCE}</p>
+            <p className="text-[11px] text-[#8C7A75]">Browser alerts cannot ring while this device is asleep or offline.</p>
           </div>
+          <Button onClick={enableAlerts} className="shrink-0 rounded-full bg-gradient-to-r from-[#F0654A] to-[#7A2E4D] text-white hover:opacity-90"><BellRing className="mr-2 h-4 w-4" />Enable</Button>
         </div>
       )}
-
+      {alertsEnabled && permissionStatus === "denied" && (
+        <div className="fixed bottom-4 left-1/2 z-[120] -translate-x-1/2 rounded-xl border bg-card px-4 py-3 text-sm shadow-lg" role="status">
+          Browser notifications are blocked. Incoming calls will still appear in this tab. {ALERTS_SENTENCE}
+        </div>
+      )}
+      {alertsEnabled && permissionStatus !== "granted" && permissionStatus !== "denied" && (
+        <div className="fixed bottom-4 left-1/2 z-[120] -translate-x-1/2 rounded-xl border bg-card px-4 py-3 text-sm shadow-lg" role="status">
+          Browser notifications are unavailable or not enabled. Incoming calls will still appear in this tab. {ALERTS_SENTENCE}
+        </div>
+      )}
+      {incomingCall && (
+        <IncomingCallOverlay callEvent={incomingCall} onDismiss={() => clearCall(true)} />
+      )}
     </>
   );
 }

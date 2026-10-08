@@ -6,6 +6,7 @@ import fs from "fs";
 import { setupAuth } from "./auth";
 import { logger } from "./lib/logger";
 import healthRouter from "./routes/health";
+import { registerPlatformAccessRoutes } from "./services/platform-access";
 
 const app: Express = express();
 
@@ -75,6 +76,7 @@ app.use("/api/uploads/call-documents", express.static(uploadsCallDocsDir));
 
 // Setup session-based auth
 await setupAuth(app);
+registerPlatformAccessRoutes(app);
 
 // Health check endpoint (mounted before registerRoutes)
 app.use("/api", healthRouter);
