@@ -9,6 +9,98 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Get hospital patient-workflow status without activating it
+ */
+export const GetPatientRegistryContextQueryParams = zod.object({
+  "hospitalAccountId": zod.coerce.string().optional().describe('Admins specify the hospital; Seekers can name only their own shared login.')
+})
+
+export const GetPatientRegistryContextResponse = zod.object({
+  "enabled": zod.boolean(),
+  "ready": zod.boolean(),
+  "protocolVersion": zod.literal(1),
+  "hospitalCity": zod.string().nullable()
+})
+
+
+/**
+ * @summary Search this hospital's patients by name, Patient ID or phone
+ */
+export const searchHospitalPatientsQueryQMax = 255;
+
+
+
+export const SearchHospitalPatientsQueryParams = zod.object({
+  "q": zod.coerce.string().max(searchHospitalPatientsQueryQMax).optional(),
+  "hospitalAccountId": zod.coerce.string().optional().describe('Admins specify the hospital; Seekers can name only their own shared login.')
+})
+
+export const searchHospitalPatientsResponsePerfusionPatientIdRegExp = new RegExp('^[A-Z]{6}[0-9]{5}$');
+export const searchHospitalPatientsResponseAgeMin = 0;
+
+
+
+export const SearchHospitalPatientsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "perfusionPatientId": zod.string().regex(searchHospitalPatientsResponsePerfusionPatientIdRegExp),
+  "fullName": zod.string(),
+  "age": zod.number().min(searchHospitalPatientsResponseAgeMin),
+  "sex": zod.enum(['male', 'female', 'other']),
+  "mobileNumbers": zod.array(zod.string()),
+  "createdAt": zod.coerce.date()
+})
+export const SearchHospitalPatientsResponse = zod.array(SearchHospitalPatientsResponseItem)
+
+
+export const GetHospitalPatientParams = zod.object({
+  "patientId": zod.coerce.string().uuid()
+})
+
+export const GetHospitalPatientQueryParams = zod.object({
+  "hospitalAccountId": zod.coerce.string().optional()
+})
+
+export const getHospitalPatientResponsePerfusionPatientIdRegExp = new RegExp('^[A-Z]{6}[0-9]{5}$');
+export const getHospitalPatientResponseAgeMin = 0;
+
+
+
+export const GetHospitalPatientResponse = zod.object({
+  "id": zod.string().uuid(),
+  "perfusionPatientId": zod.string().regex(getHospitalPatientResponsePerfusionPatientIdRegExp),
+  "fullName": zod.string(),
+  "age": zod.number().min(getHospitalPatientResponseAgeMin),
+  "sex": zod.enum(['male', 'female', 'other']),
+  "mobileNumbers": zod.array(zod.string()),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Record an explicitly verified city without changing frozen Patient IDs
+ */
+export const SetHospitalPatientCityParams = zod.object({
+  "userId": zod.coerce.string()
+})
+
+export const setHospitalPatientCityBodyHospitalCityMin = 3;
+export const setHospitalPatientCityBodyHospitalCityMax = 255;
+
+
+
+export const SetHospitalPatientCityBody = zod.object({
+  "hospitalCity": zod.string().min(setHospitalPatientCityBodyHospitalCityMin).max(setHospitalPatientCityBodyHospitalCityMax)
+})
+
+export const SetHospitalPatientCityResponse = zod.object({
+  "enabled": zod.boolean(),
+  "ready": zod.boolean(),
+  "protocolVersion": zod.literal(1),
+  "hospitalCity": zod.string().nullable()
+})
+
+
+/**
  * Admin-only, uncached directory of named, linked, non-archived devices belonging to the selected Care Seeker. Personal numbers and installation identifiers are not returned.
  * @summary List eligible callback assignments for Admin consultation creation
  */
@@ -643,6 +735,8 @@ export const GetBookingByIdResponse = zod.object({
   "id": zod.string(),
   "serviceName": zod.string().nullish(),
   "patientName": zod.string().nullish(),
+  "patientId": zod.string().uuid().nullish(),
+  "perfusionPatientId": zod.string().nullish(),
   "videoRoomId": zod.string().nullish(),
   "status": zod.string()
 })
@@ -663,6 +757,8 @@ export const UpdateBookingStatusResponse = zod.object({
   "id": zod.string(),
   "serviceName": zod.string().nullish(),
   "patientName": zod.string().nullish(),
+  "patientId": zod.string().uuid().nullish(),
+  "perfusionPatientId": zod.string().nullish(),
   "videoRoomId": zod.string().nullish(),
   "status": zod.string()
 })
@@ -766,6 +862,8 @@ export const GetCaseFileResponse = zod.object({
   "id": zod.string(),
   "bookingNumber": zod.string().nullable(),
   "patientName": zod.string(),
+  "patientId": zod.string().uuid().nullish(),
+  "perfusionPatientId": zod.string().nullish(),
   "patientAge": zod.number(),
   "patientGender": zod.string().nullable(),
   "patientContact": zod.string().nullable(),

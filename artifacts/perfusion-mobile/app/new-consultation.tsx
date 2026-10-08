@@ -2,7 +2,8 @@ import { Feather } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
-import React, { useMemo, useState } from "react";
+import * as Crypto from "expo-crypto";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -36,6 +37,9 @@ import {
 } from "@/lib/case-file-attachments";
 import { isSeekerRole } from "@/lib/mobile-models";
 import { safeApiErrorMessage } from "@/lib/safe-api-error";
+import { PatientRegistrySelector } from "@/components/PatientRegistrySelector";
+import type { PatientRegistryContext, RegistryPatient } from "@workspace/api-client-react";
+import { isValidPatientMobile } from "@/lib/patient-mobile";
 
 type Consultant = {
   id: string;
@@ -145,17 +149,20 @@ export default function NewConsultationScreen() {
   const [allergyNotSpecified, setAllergyNotSpecified] = useState(true);
   const [reportFiles, setReportFiles] = useState<AttachmentDraft[]>([]);
   const [chartFiles, setChartFiles] = useState<AttachmentDraft[]>([]);
-  const [createdBooking, setCreatedBooking] = useState<{ id?: string } | null>(null);
+  const [createdBooking, setCreatedBooking] = useState<{ id?: string; perfusionPatientId?: string } | null>(null);
   const [attachmentUploadError, setAttachmentUploadError] = useState<string | null>(null);
   const [attachmentUploadBlocked, setAttachmentUploadBlocked] = useState(false);
   const [uploadingAttachments, setUploadingAttachments] = useState(false);
   const [selectedCallbackDeviceId, setSelectedCallbackDeviceId] = useState<string | null>(null);
+  const [selectedRegistryPatient, setSelectedRegistryPatient] = useState<RegistryPatient | null>(null);
+  const [additionalPatientPhones, setAdditionalPatientPhones] = useState<string[]>([]);
+  const bookingRequestRef = useRef<{ fingerprint: string; id: string } | null>(null);
+  const registryScopeRef = useRef<{ accountId: string | null; seeker: boolean; enabled: boolean | null; ready: boolean | null } | null>(null);
   const [form, setForm] = useState({
     patientName: "", patientAge: "", patientGender: "", patientPhone: "", patientWeight: "", uhidIpNumber: "",
     allergies: "", comorbidities: "", presentingComplaint: "",
     provisionalDiagnosis: "", examination: "", investigations: "",
   });
-
   const consultants = useQuery<Consultant[]>({
     queryKey: ["mobile-consultants"],
     refetchOnMount: "always",
@@ -170,6 +177,40 @@ export default function NewConsultationScreen() {
     queryFn: getPushDeviceId,
     staleTime: Infinity,
   });
+  const patientRegistryContext = useQuery<PatientRegistryContext>({
+    queryKey: ["mobile-patient-registry-context", user?.id],
+    enabled: seeker && !!user?.id,
+    retry: false,
+    queryFn: async () => {
+      const response = await apiFetch("/api/patients/context");
+      if (!response.ok) throw new Error("Hospital patient registry status could not be confirmed.");
+      return response.json();
+    },
+  });
+  useEffect(() => {
+    const current = {
+      accountId: user?.id ? String(user.id) : null,
+      seeker,
+      enabled: typeof patientRegistryContext.data?.enabled === "boolean" ? patientRegistryContext.data.enabled : null,
+      ready: typeof patientRegistryContext.data?.ready === "boolean" ? patientRegistryContext.data.ready : null,
+    };
+    const previous = registryScopeRef.current;
+    const accountChanged = !!previous?.accountId && previous.accountId !== current.accountId;
+    const sameKnownAccount = !!previous?.accountId && previous.accountId === current.accountId;
+    const roleChanged = sameKnownAccount && previous.seeker !== current.seeker;
+    const featureChanged = sameKnownAccount && previous.enabled !== null && current.enabled !== null &&
+      previous.enabled !== current.enabled;
+    const readinessChanged = sameKnownAccount && (previous.enabled === true || current.enabled === true) &&
+      previous.ready !== null && current.ready !== null &&
+      previous.ready !== current.ready;
+    if (accountChanged || roleChanged || featureChanged || readinessChanged) {
+      setSelectedRegistryPatient(null);
+      setAdditionalPatientPhones([]);
+      bookingRequestRef.current = null;
+      setForm((value) => ({ ...value, patientName: "", patientAge: "", patientGender: "", patientPhone: "" }));
+    }
+    registryScopeRef.current = current;
+  }, [user?.id, seeker, patientRegistryContext.data?.enabled, patientRegistryContext.data?.ready]);
   const eligibleCallbackDevices = callbackDevices.filter((device) =>
     !!device.staffName?.trim() && !!device.installationId?.trim()
   );
@@ -228,7 +269,7 @@ export default function NewConsultationScreen() {
     setStep("details");
   };
 
-  const finishBooking = (booking: { id?: string }) => {
+  const finishBooking = (booking: { id?: string; perfusionPatientId?: string }) => {
     if (!booking.id) {
       setAttachmentUploadError("The booking response did not include a Case File ID. Check your consultations before submitting again.");
       setAttachmentUploadBlocked(true);
@@ -239,7 +280,7 @@ export default function NewConsultationScreen() {
     router.replace(`/case-file/${booking.id}`);
   };
 
-  const uploadBookingDocuments = async (booking: { id?: string }) => {
+  const uploadBookingDocuments = async (booking: { id?: string; perfusionPatientId?: string }) => {
     if (!booking.id) {
       setAttachmentUploadError("The booking was saved, but its Case File could not be identified.");
       setAttachmentUploadBlocked(true);
@@ -305,53 +346,79 @@ export default function NewConsultationScreen() {
     ]);
   };
 
+  const buildBookingPayload = (): Record<string, unknown> => {
+    if (!selected) throw new Error("Choose a consultant and slot");
+    if (seeker && !effectiveCallbackDeviceId) throw new Error("Choose a user and device for this consultation.");
+    return {
+      bookingType: "consultation",
+      serviceId: selected.consultant.id,
+      serviceName: selected.consultant.specialization || selected.consultant.displayName || selected.consultant.name || "Consultation",
+      providerName: selected.consultant.displayName || selected.consultant.name,
+      appointmentSlot: selected.slot.appointmentSlot,
+      bookableStart: selected.slot.date,
+      start: selected.slot.start,
+      patientName: form.patientName.trim(),
+      patientAge: Number(form.patientAge),
+      patientGender: form.patientGender,
+      patientContact: form.patientPhone.trim(),
+      ...(seeker && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready ? {
+        patientRegistryVersion: 1,
+        selectedPatientId: selectedRegistryPatient?.id ?? null,
+        patientMobileNumbers: additionalPatientPhones.map((phone) => phone.trim()).filter(Boolean),
+      } : {}),
+      patientWeight: form.patientWeight ? Number(form.patientWeight) : undefined,
+      uhidIpNumber: form.uhidIpNumber.trim() || undefined,
+      patientAllergyNotSpecified: allergyNotSpecified,
+      patientAllergies: allergyNotSpecified ? undefined : form.allergies.trim(),
+      comorbidities: form.comorbidities,
+      presentingComplaint: form.presentingComplaint.trim(),
+      provisionalDiagnosis: form.provisionalDiagnosis.trim() || undefined,
+      examination: form.examination.trim() || undefined,
+      investigations: form.investigations.trim() || undefined,
+      amount: selected.consultant.computedCustomerPrice || selected.consultant.consultationFee || "0",
+      urgency: "routine",
+      status: "booked",
+      ...(seeker ? { callbackDeviceId: effectiveCallbackDeviceId } : {}),
+    };
+  };
+
   const book = useMutation({
-    mutationFn: async () => {
-      if (!selected) throw new Error("Choose a consultant and slot");
-      if (seeker && !effectiveCallbackDeviceId) throw new Error("Choose a user and device for this consultation.");
+    mutationFn: async (payload: Record<string, unknown>) => {
       const response = await apiFetch("/api/bookings", {
         method: "POST",
-        body: JSON.stringify({
-          bookingType: "consultation",
-          serviceId: selected.consultant.id,
-          serviceName: selected.consultant.specialization || selected.consultant.displayName || selected.consultant.name || "Consultation",
-          providerName: selected.consultant.displayName || selected.consultant.name,
-          appointmentSlot: selected.slot.appointmentSlot,
-          bookableStart: selected.slot.date,
-          start: selected.slot.start,
-          patientName: form.patientName.trim(),
-          patientAge: Number(form.patientAge),
-          patientGender: form.patientGender,
-          patientContact: form.patientPhone.trim(),
-          patientWeight: form.patientWeight ? Number(form.patientWeight) : undefined,
-          uhidIpNumber: form.uhidIpNumber.trim() || undefined,
-          patientAllergyNotSpecified: allergyNotSpecified,
-          patientAllergies: allergyNotSpecified ? undefined : form.allergies.trim(),
-          comorbidities: form.comorbidities,
-          presentingComplaint: form.presentingComplaint.trim(),
-          provisionalDiagnosis: form.provisionalDiagnosis.trim() || undefined,
-          examination: form.examination.trim() || undefined,
-          investigations: form.investigations.trim() || undefined,
-          amount: selected.consultant.computedCustomerPrice || selected.consultant.consultationFee || "0",
-          urgency: "routine",
-          status: "booked",
-          ...(seeker ? { callbackDeviceId: effectiveCallbackDeviceId } : {}),
-        }),
+        body: JSON.stringify(payload),
       });
       const body: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        if (response.status === 409) {
+        const apiError = body && typeof body === "object" ? body as { code?: unknown; error?: unknown; message?: unknown } : null;
+        const nestedError = apiError?.error && typeof apiError.error === "object"
+          ? apiError.error as { code?: unknown; message?: unknown }
+          : null;
+        const errorCode = typeof apiError?.code === "string" ? apiError.code.toUpperCase()
+          : typeof apiError?.error === "string" ? apiError.error.toUpperCase()
+            : typeof nestedError?.code === "string" ? nestedError.code.toUpperCase() : "";
+        const errorMessage = typeof apiError?.message === "string" ? apiError.message
+          : typeof nestedError?.message === "string" ? nestedError.message : "";
+        const slotConflict = !errorCode.startsWith("PATIENT_") && (
+          errorCode.includes("SLOT") ||
+          /slot.{0,40}(unavailable|conflict|taken|booked|no longer)/i.test(errorMessage) ||
+          /(unavailable|conflict|taken|booked).{0,40}slot/i.test(errorMessage)
+        );
+        if (response.status === 409 && slotConflict) {
           throw new Error("That slot is no longer available. Refresh availability and choose a new time.");
         }
-        const message = body && typeof body === "object" ? (body as { message?: unknown }).message : null;
-        throw new Error(safeApiErrorMessage(message, "We couldn't create this consultation. Your details are still here; please try again."));
+        throw new Error(safeApiErrorMessage(errorMessage || apiError?.message, "We couldn't create this consultation. Your details are still here; please try again."));
       }
       if (!body || typeof body !== "object" || typeof (body as { id?: unknown }).id !== "string") {
         throw new Error("We couldn't confirm the booking response. Check your consultations before submitting again.");
       }
-      return { id: (body as { id: string }).id };
+      const result = body as { id: string; perfusionPatientId?: string };
+      return { id: result.id, perfusionPatientId: result.perfusionPatientId };
     },
-    onSuccess: (booking: { id?: string }) => {
+    onSuccess: (booking: { id?: string; perfusionPatientId?: string }) => {
+      bookingRequestRef.current = null;
+      void queryClient.invalidateQueries({ queryKey: ["mobile-hospital-patients"] });
+      void queryClient.invalidateQueries({ queryKey: ["consultations"] });
       if (reportFiles.length || chartFiles.length) {
         setCreatedBooking(booking);
         void uploadBookingDocuments(booking);
@@ -365,8 +432,26 @@ export default function NewConsultationScreen() {
     },
   });
 
-  const valid = !!selected && (!seeker || (!!effectiveCallbackDeviceId && !callbackDevicesLoading && !currentInstallation.isLoading)) && !!form.patientName.trim() && !!form.patientAge && !!form.patientGender && !!form.patientPhone.trim() && !!form.presentingComplaint.trim() && (allergyNotSpecified || !!form.allergies.trim());
+  const registryKnown = !seeker || (!!user?.id && !patientRegistryContext.isLoading && !patientRegistryContext.isError && !!patientRegistryContext.data);
+  const registryReady = !seeker || !patientRegistryContext.data?.enabled || patientRegistryContext.data.ready;
+  const ageValue = Number(form.patientAge);
+  const ageValid = patientRegistryContext.data?.enabled
+    ? form.patientAge !== "" && Number.isInteger(ageValue) && ageValue >= 0 && ageValue <= 150
+    : !!form.patientAge;
+  const valid = !!selected && (!seeker || (!!effectiveCallbackDeviceId && !callbackDevicesLoading && !currentInstallation.isLoading)) && registryKnown && registryReady && !!form.patientName.trim() && ageValid && !!form.patientGender && !!form.patientPhone.trim() && (!patientRegistryContext.data?.enabled || additionalPatientPhones.every((phone) => !phone.trim() || isValidPatientMobile(phone))) && !!form.presentingComplaint.trim() && (allergyNotSpecified || !!form.allergies.trim());
   const update = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }));
+  const submitBooking = () => {
+    if (seeker && (!registryKnown || !registryReady)) return;
+    const payload = buildBookingPayload();
+    if (seeker && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready) {
+      const fingerprint = JSON.stringify(payload);
+      if (!bookingRequestRef.current || bookingRequestRef.current.fingerprint !== fingerprint) {
+        bookingRequestRef.current = { fingerprint, id: Crypto.randomUUID() };
+      }
+      payload.patientRegistryRequestId = bookingRequestRef.current.id;
+    }
+    book.mutate(payload);
+  };
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.background, paddingTop: Platform.OS === "web" ? 67 : insets.top }]}>
@@ -447,10 +532,47 @@ export default function NewConsultationScreen() {
               <Text style={{ color: palette.primary, fontSize: 11, fontFamily: "Inter_700Bold" }}>Change</Text>
           </Pressable>
           <Text style={[styles.sectionTitle, { color: palette.foreground }]}>Patient details</Text>
-          <Input label="Patient Name*" value={form.patientName} onChangeText={(value) => update("patientName", value)} />
+          {seeker && patientRegistryContext.isLoading ? <Text accessibilityLiveRegion="polite" style={{ color: palette.mutedForeground }}>Checking hospital patient registry…</Text> : null}
+          {seeker && patientRegistryContext.isError ? <View style={{ gap: 8 }}><Text accessibilityRole="alert" style={{ color: palette.destructive }}>Hospital registry status could not be confirmed. Booking is paused.</Text><Pressable onPress={() => void patientRegistryContext.refetch()} accessibilityRole="button" style={{ minHeight: 40, justifyContent: "center" }}><Text style={{ color: palette.primary, fontFamily: "Inter_600SemiBold" }}>Retry</Text></Pressable></View> : null}
+          {seeker && patientRegistryContext.data?.enabled && !patientRegistryContext.data.ready ? <Text accessibilityRole="alert" style={{ color: palette.destructive }}>Hospital patient registry is not configured. Contact your Admin to record the verified hospital city before booking.</Text> : null}
+          {seeker && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready ? (
+            <>
+              <PatientRegistrySelector selected={selectedRegistryPatient} cacheScope={user?.id ? String(user.id) : undefined} onSelect={(patient) => {
+                setSelectedRegistryPatient(patient);
+                setAdditionalPatientPhones([]);
+                if (patient) {
+                  setForm((current) => ({ ...current, patientName: patient.fullName, patientAge: String(patient.age), patientGender: patient.sex, patientPhone: patient.mobileNumbers[0] || "" }));
+                } else {
+                  setForm((current) => ({ ...current, patientName: "", patientAge: "", patientGender: "", patientPhone: "" }));
+                }
+              }} />
+              {additionalPatientPhones.map((phone, index) => (
+                <View key={index} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <View style={{ flex: 1 }}><Input label="Additional patient mobile" value={phone} keyboardType="phone-pad" onChangeText={(value) => setAdditionalPatientPhones((values) => values.map((item, i) => i === index ? value : item))} /></View>
+                  <Pressable onPress={() => setAdditionalPatientPhones((values) => values.filter((_, i) => i !== index))} accessibilityRole="button" accessibilityLabel="Remove additional mobile" style={{ minHeight: 44, paddingHorizontal: 8, justifyContent: "center" }}><Feather name="x" size={18} color={palette.mutedForeground} /></Pressable>
+                </View>
+              ))}
+              {additionalPatientPhones.some((phone) => phone.trim() && !isValidPatientMobile(phone)) ? <Text accessibilityRole="alert" style={{ color: palette.destructive, fontSize: 12 }}>Use a 10-digit Indian mobile number or include an international country code.</Text> : null}
+              {additionalPatientPhones.length < 39 ? <Pressable onPress={() => setAdditionalPatientPhones((values) => values.length < 39 ? [...values, ""] : values)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}><Text style={{ color: palette.primary, fontFamily: "Inter_600SemiBold" }}>Add another mobile number</Text></Pressable> : null}
+            </>
+          ) : null}
+          <Input label="Patient Name*" value={form.patientName} editable={!selectedRegistryPatient} onChangeText={(value) => update("patientName", value)} />
           <View style={styles.twoCol}>
-            <Input compact label="Age*" value={form.patientAge} keyboardType="numeric" onChangeText={(value) => update("patientAge", value)} />
-            <Input compact label="Gender*" value={form.patientGender} placeholder="Male / Female / Other" onChangeText={(value) => update("patientGender", value)} />
+            <Input compact label="Age*" value={form.patientAge} editable={!selectedRegistryPatient} keyboardType="numeric" onChangeText={(value) => update("patientAge", value)} />
+            {seeker && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready ? (
+              <View style={{ flex: 1, gap: 7 }}>
+                <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: "Inter_500Medium" }}>Sex*</Text>
+                <View style={{ flexDirection: "row", gap: 5 }}>
+                  {(["male", "female", "other"] as const).map((sex) => (
+                    <Pressable key={sex} onPress={() => update("patientGender", sex)} disabled={!!selectedRegistryPatient} accessibilityRole="radio" accessibilityState={{ checked: form.patientGender === sex, disabled: !!selectedRegistryPatient }} style={{ flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 9, alignItems: "center", justifyContent: "center", borderColor: form.patientGender === sex ? palette.primary : palette.border, backgroundColor: form.patientGender === sex ? `${palette.primary}12` : palette.card, opacity: selectedRegistryPatient && form.patientGender !== sex ? 0.7 : 1 }}>
+                      <Text style={{ color: form.patientGender === sex ? palette.primary : palette.foreground, fontSize: 12, fontFamily: "Inter_600SemiBold" }}>{sex.charAt(0).toUpperCase() + sex.slice(1)}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : (
+              <Input compact label="Gender*" value={form.patientGender} editable={!selectedRegistryPatient} placeholder="Male / Female / Other" onChangeText={(value) => update("patientGender", value)} />
+            )}
           </View>
           <Input label="Patient's Contact Number*" value={form.patientPhone} keyboardType="phone-pad" placeholder="+91" onChangeText={(value) => update("patientPhone", value)} />
           <View style={styles.twoCol}>
@@ -786,7 +908,7 @@ export default function NewConsultationScreen() {
           />
           <View style={[styles.confirmSheet, { backgroundColor: palette.card, paddingBottom: Math.max(insets.bottom, 18) }]}>
             <Text style={[styles.confirmTitle, { color: palette.foreground }]}>Confirm consultation</Text>
-            <Text style={[styles.confirmLine, { color: palette.foreground }]}>{form.patientName}</Text>
+            <Text style={[styles.confirmLine, { color: palette.foreground }]}>{form.patientName}{createdBooking?.perfusionPatientId || selectedRegistryPatient?.perfusionPatientId ? ` [${createdBooking?.perfusionPatientId || selectedRegistryPatient?.perfusionPatientId}]` : ""}</Text>
             <Text style={[styles.confirmMeta, { color: palette.mutedForeground }]}>{selected?.consultant.specialization} · {selected?.consultant.displayName || selected?.consultant.name}</Text>
             <Text style={[styles.confirmMeta, { color: palette.mutedForeground }]}>{selected ? `${prettyDate(selected.slot.date)} · ${timeLabel(selected.slot.start)}` : ""}</Text>
             <View style={[styles.postpaid, { backgroundColor: palette.accent }]}>
@@ -820,7 +942,7 @@ export default function NewConsultationScreen() {
             <Pressable
               onPress={() => createdBooking
                 ? attachmentUploadBlocked ? finishBooking(createdBooking) : void uploadBookingDocuments(createdBooking)
-                : book.mutate()}
+                : submitBooking()}
               disabled={book.isPending || uploadingAttachments}
               style={[styles.bookButton, { backgroundColor: palette.primary, opacity: book.isPending || uploadingAttachments ? 0.75 : 1 }]}
             >

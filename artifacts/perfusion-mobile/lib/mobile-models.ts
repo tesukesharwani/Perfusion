@@ -11,6 +11,7 @@ export type Booking = {
   appointmentSlot?: string | null;
   timeSlot?: string | null;
   patientName?: string | null;
+  perfusionPatientId?: string | null;
   patientAge?: number | null;
   patientGender?: string | null;
   providerName?: string | null;

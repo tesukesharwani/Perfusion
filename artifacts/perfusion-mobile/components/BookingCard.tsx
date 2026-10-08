@@ -165,19 +165,19 @@ export function BookingCard({ booking, dashboard = false, showScheduleDate = fal
             {dashboardProviderConsultation ? (
               <>
                 <Text style={[styles.person, { color: palette.foreground }]}>{hospitalAndLocation || "Consultation"}</Text>
-                <Text style={[styles.title, { color: palette.mutedForeground }]}>{booking.patientName || "Patient"}</Text>
+                <Text style={[styles.title, { color: palette.mutedForeground }]}>{booking.patientName || "Patient"}{booking.perfusionPatientId ? <Text style={styles.patientId}> [{booking.perfusionPatientId}]</Text> : null}</Text>
               </>
             ) : dashboardSeekerConsultation ? (
               <>
                 <Text style={[styles.person, { color: palette.foreground }]}>{seekerHeadline}</Text>
                 {hospitalAndLocation ? <Text style={[styles.title, { color: palette.mutedForeground }]}>{hospitalAndLocation}</Text> : null}
-                {booking.patientName ? <Text style={[styles.patientContext, { color: palette.mutedForeground }]}>{booking.patientName}</Text> : null}
+                {booking.patientName ? <Text style={[styles.patientContext, { color: palette.mutedForeground }]}>{booking.patientName}{booking.perfusionPatientId ? <Text style={styles.patientId}> [{booking.perfusionPatientId}]</Text> : null}</Text> : null}
               </>
             ) : (
               <>
                 <Text style={[styles.person, { color: palette.foreground }]}>{person || (seeker ? "Consultant" : "Patient")}</Text>
                 <Text style={[styles.title, { color: palette.mutedForeground }]}>{title}</Text>
-                {patientContext ? <Text style={[styles.patientContext, { color: palette.mutedForeground }]}>For patient: {patientContext}</Text> : null}
+                {patientContext ? <Text style={[styles.patientContext, { color: palette.mutedForeground }]}>For patient: {patientContext}{booking.perfusionPatientId ? <Text style={styles.patientId}> [{booking.perfusionPatientId}]</Text> : null}</Text> : null}
                 {providerConsultation ? (
                   location ? (
                     <Text style={[styles.place, { color: palette.mutedForeground }]}>· {location}</Text>
@@ -321,6 +321,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 12, lineHeight: 17, fontFamily: "Inter_400Regular" },
   person: { fontSize: 15, lineHeight: 20, fontFamily: "Sora_600SemiBold" },
   patientContext: { fontSize: 12, lineHeight: 17, fontFamily: "Inter_400Regular" },
+  patientId: { fontFamily: "Inter_600SemiBold" },
   placeLine: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: 2 },
   placeStrong: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   place: { fontSize: 12, fontFamily: "Inter_400Regular" },

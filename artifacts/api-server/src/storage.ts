@@ -1,4 +1,5 @@
-import { eq, and, desc, gte, lte, or, ne, inArray, notInArray } from "drizzle-orm";
+import { eq, and, desc, gte, lte, or, ne, inArray, notInArray, getTableColumns } from "drizzle-orm";
+import { patients } from "@workspace/db";
 import { incomingCallInstallationCondition } from "./services/call-installation-routing";
 import { randomUUID } from "crypto";
 import { db, getPool } from "./db";
@@ -677,27 +678,35 @@ export class DatabaseStorage implements IStorage {
 
   // Bookings
   async getBookingsByUserId(userId: string): Promise<Booking[]> {
-    return await db.select().from(bookings).where(eq(bookings.userId, userId)).orderBy(desc(bookings.createdAt));
+    return await db.select({ ...getTableColumns(bookings), perfusionPatientId: patients.perfusionPatientId }).from(bookings)
+      .leftJoin(patients, and(eq(bookings.patientId, patients.id), eq(bookings.userId, patients.hospitalAccountId)))
+      .where(eq(bookings.userId, userId)).orderBy(desc(bookings.createdAt));
   }
 
   async getBookingById(id: string): Promise<Booking | undefined> {
-    const [booking] = await db.select().from(bookings).where(eq(bookings.id, id));
+    const [booking] = await db.select({ ...getTableColumns(bookings), perfusionPatientId: patients.perfusionPatientId }).from(bookings)
+      .leftJoin(patients, and(eq(bookings.patientId, patients.id), eq(bookings.userId, patients.hospitalAccountId)))
+      .where(eq(bookings.id, id));
     return booking;
   }
 
   async getBookingByVideoRoomUrl(videoRoomUrl: string): Promise<Booking | undefined> {
-    const [booking] = await db.select().from(bookings).where(eq(bookings.videoRoomId, videoRoomUrl));
+    const [booking] = await db.select({ ...getTableColumns(bookings), perfusionPatientId: patients.perfusionPatientId }).from(bookings)
+      .leftJoin(patients, and(eq(bookings.patientId, patients.id), eq(bookings.userId, patients.hospitalAccountId)))
+      .where(eq(bookings.videoRoomId, videoRoomUrl));
     return booking;
   }
 
   async createBooking(booking: InsertBooking): Promise<Booking> {
-    const { patientId: _serverOwnedPatientId, ...legacyBooking } = booking as InsertBooking & { patientId?: unknown };
+    const { patientId: _serverOwnedPatientId, patientRegistryRequestId: _requestId, patientRegistryRequestFingerprint: _fingerprint, ...legacyBooking } =
+      booking as InsertBooking & { patientId?: unknown; patientRegistryRequestId?: unknown; patientRegistryRequestFingerprint?: unknown };
     const [created] = await db.insert(bookings).values([legacyBooking as any]).returning();
     return created;
   }
 
   async createConsultationBooking(booking: InsertBooking, clinicalFields: ConsultationClinicalFields): Promise<Booking> {
-    const { patientId: _serverOwnedPatientId, ...legacyBooking } = booking as InsertBooking & { patientId?: unknown };
+    const { patientId: _serverOwnedPatientId, patientRegistryRequestId: _requestId, patientRegistryRequestFingerprint: _fingerprint, ...legacyBooking } =
+      booking as InsertBooking & { patientId?: unknown; patientRegistryRequestId?: unknown; patientRegistryRequestFingerprint?: unknown };
     return db.transaction(async (tx) => {
       const [created] = await tx.insert(bookings).values([legacyBooking as any]).returning();
       await tx.insert(caseFileSummaries).values({
@@ -710,7 +719,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateBooking(id: string, data: Partial<InsertBooking>): Promise<Booking | undefined> {
-    const { patientId: _serverOwnedPatientId, ...legacyData } = data as Partial<InsertBooking> & { patientId?: unknown };
+    const { patientId: _serverOwnedPatientId, patientRegistryRequestId: _requestId, patientRegistryRequestFingerprint: _fingerprint, ...legacyData } =
+      data as Partial<InsertBooking> & { patientId?: unknown; patientRegistryRequestId?: unknown; patientRegistryRequestFingerprint?: unknown };
     const [updated] = await db.update(bookings).set({ ...legacyData, updatedAt: new Date() } as any).where(eq(bookings.id, id)).returning();
     return updated;
   }
@@ -721,11 +731,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllBookings(): Promise<Booking[]> {
-    return await db.select().from(bookings).orderBy(desc(bookings.createdAt));
+    return await db.select({ ...getTableColumns(bookings), perfusionPatientId: patients.perfusionPatientId }).from(bookings)
+      .leftJoin(patients, and(eq(bookings.patientId, patients.id), eq(bookings.userId, patients.hospitalAccountId)))
+      .orderBy(desc(bookings.createdAt));
   }
 
   async getBookingsByProviderId(providerId: string): Promise<Booking[]> {
-    return await db.select().from(bookings).where(eq(bookings.providerId, providerId)).orderBy(desc(bookings.createdAt));
+    return await db.select({ ...getTableColumns(bookings), perfusionPatientId: patients.perfusionPatientId }).from(bookings)
+      .leftJoin(patients, and(eq(bookings.patientId, patients.id), eq(bookings.userId, patients.hospitalAccountId)))
+      .where(eq(bookings.providerId, providerId)).orderBy(desc(bookings.createdAt));
   }
 
   // Providers
@@ -894,7 +908,8 @@ export class DatabaseStorage implements IStorage {
 
   // User update (generic)
   async updateUser(id: string, data: Partial<any>): Promise<User | undefined> {
-    const { seekerHospitalAccountId: _association, patientIdPrefix: _prefix, hospitalCity: _city, ...legacyData } = data;
+    const { seekerHospitalAccountId: _association, patientIdPrefix: _prefix, hospitalCity: _city,
+      patientRegistryEnabled: _registryEnabled, ...legacyData } = data;
     const [updated] = await db.update(users).set(legacyData).where(eq(users.id, id)).returning();
     return updated;
   }

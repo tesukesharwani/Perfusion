@@ -58,3 +58,15 @@ Implementation must cover existing Web and Mobile, with backward-compatible roll
 **Why:** The user approved the architecture direction while explicitly withholding permission to implement, and repeated the milestone safety rules.
 
 **How to apply:** Do not implement during audit/readiness requests or treat Mobile as an optional later addition. The user requires no tests during planning/readiness and asks to handle post-implementation testing themselves.
+
+Patient creation, appended phone numbers, consultation creation and initial clinical records must commit together. Identical submission retries must return the committed consultation instead of creating another patient. Patient-ID reservations may leave gaps after failed or abandoned bookings; reserved numbers are never reclaimed.
+
+**Why:** Lost responses must not create duplicate patients, and permanent IDs must never be reassigned. The existing callback-device guard holds a hospital-user `NO KEY UPDATE` lock; authorizing patients with `FOR SHARE` on another connection under that guard can deadlock.
+
+**How to apply:** Reserve identities before taking the callback guard. Use the guard's transaction client for patient authorization and all patient/booking writes; never open an independent patient-write transaction beneath it. Keep retry keys stable for an identical payload.
+
+Legacy follow-up entry points apply only to unlinked legacy consultations. Patient-linked consultations must use the patient-aware booking path, never silently create an unlinked follow-up.
+
+**Why:** The user prohibited retrofitting legacy follow-up flows and silent bypasses of the new patient workflow.
+
+**How to apply:** Preserve legacy-record access and legacy follow-up rules; explicitly reject a patient-linked case passed to the old entry point instead of guessing or backfilling a patient relationship.

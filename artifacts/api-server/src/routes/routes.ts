@@ -1,6 +1,12 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "../storage";
+import patientsRouter from "./patients";
+import { PatientFoundationError } from "../services/patient-access";
+import {
+  preparePatientBooking, stripRegistryBookingFields, applyPatientBookingSnapshot,
+  lockPatientBookingRequest, createPatientConsultationBooking,
+} from "../services/patient-booking";
 import { mobileConsultantAssetReference, registerConsultantListAssetRoutes } from "./consultant-list-assets";
 import { setupAuth, isAuthenticated, isLoggedIn, isAdmin, isProvider, updateUserRole } from "../auth";
 import { registerAuthRoutes } from "../auth/routes";
@@ -510,6 +516,7 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
   registerAuthRoutes(app);
+  app.use("/api", patientsRouter);
 
   // User Role Management
   app.patch("/api/users/me/role", isAuthenticated, async (req: any, res) => {
@@ -2556,6 +2563,17 @@ export async function registerRoutes(
         ...bookingFields,
         userId,
       };
+      const patientPreparation = await preparePatientBooking(userId, req.body);
+      if (patientPreparation.replay) return res.status(201).json(patientPreparation.replay);
+      const patientPlan = patientPreparation.plan;
+      stripRegistryBookingFields(bookingData);
+      applyPatientBookingSnapshot(patientPlan, bookingData);
+      if (patientPlan) {
+        callbackDeviceGuardClient = await getPool().connect();
+        await callbackDeviceGuardClient.query("BEGIN");
+        const replay = await lockPatientBookingRequest(patientPlan, callbackDeviceGuardClient);
+        if (replay) return res.status(201).json(replay);
+      }
       if (bookingData.bookingType === "consultation" && rawBookableStart == null) {
         const slotError = consultationSlotValidationError(bookingData.appointmentSlot);
         if (slotError) return res.status(slotError.status).json({ message: slotError.message });
@@ -2567,8 +2585,10 @@ export async function registerRoutes(
         bookingData.bookingType === "consultation";
       let effectiveCallbackDeviceId = rawCallbackDeviceId;
       if (requiresCallbackDevice) {
-        callbackDeviceGuardClient = await getPool().connect();
-        await callbackDeviceGuardClient.query("BEGIN");
+        if (!callbackDeviceGuardClient) {
+          callbackDeviceGuardClient = await getPool().connect();
+          await callbackDeviceGuardClient.query("BEGIN");
+        }
         // NO KEY UPDATE allows the insert's FK lock on its other client while
         // serializing account-wide activation against new bookings.
         await callbackDeviceGuardClient.query("SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE", [userId]);
@@ -2805,13 +2825,23 @@ export async function registerRoutes(
         if (slotError) return res.status(slotError.status).json({ message: slotError.message });
       }
 
-      const booking = bookingData.bookingType === "consultation"
+      const booking = patientPlan
+        ? await createPatientConsultationBooking(patientPlan, bookingData, callbackDeviceGuardClient, {
+          comorbidities, presentingComplaint, presentIllness,
+        })
+        : bookingData.bookingType === "consultation"
         ? await storage.createConsultationBooking(bookingData, {
           comorbidities,
           presentingComplaint,
           presentIllness,
         })
         : await storage.createBooking(bookingData);
+      if (patientPlan) {
+        const client = callbackDeviceGuardClient;
+        await client.query("COMMIT");
+        callbackDeviceGuardClient = null;
+        client.release();
+      }
       await releaseMobileSlotLock();
       await releaseCallbackDeviceGuard();
 
@@ -2850,6 +2880,9 @@ export async function registerRoutes(
       res.status(201).json(booking);
     } catch (error: any) {
       req.log?.error({ err: error, userId: req.user?.id }, "Error creating booking");
+      if (error instanceof PatientFoundationError) {
+        return res.status(error.status).json({ code: error.code, message: error.message });
+      }
       res.status(500).json({ message: "We couldn't create this consultation. Your details are still here; please try again." });
     } finally {
       await releaseMobileSlotLock();
@@ -5896,13 +5929,27 @@ export async function registerRoutes(
     let callbackDeviceGuardClient: PoolClient | null = null;
     try {
       const bookingData: any = { ...req.body };
+      if (bookingData.bookingType === "consultation" && !bookingData.userId) {
+        return res.status(400).json({ message: "userId (Care Seeker) is required" });
+      }
+      const patientPreparation = await preparePatientBooking(req.user.id, req.body, bookingData.userId);
+      if (patientPreparation.replay) return res.status(201).json(patientPreparation.replay);
+      const patientPlan = patientPreparation.plan;
+      stripRegistryBookingFields(bookingData);
+      applyPatientBookingSnapshot(patientPlan, bookingData);
+      if (patientPlan) {
+        callbackDeviceGuardClient = await getPool().connect();
+        await callbackDeviceGuardClient.query("BEGIN");
+        const replay = await lockPatientBookingRequest(patientPlan, callbackDeviceGuardClient);
+        if (replay) return res.status(201).json(replay);
+      }
 
       if (bookingData.bookingType === "consultation") {
         // ── Validate required fields ──────────────────────────────────────────
         if (!bookingData.userId)      return res.status(400).json({ message: "userId (Care Seeker) is required" });
         if (!bookingData.serviceId)   return res.status(400).json({ message: "serviceId (Consultant) is required" });
         if (!bookingData.patientName?.trim()) return res.status(400).json({ message: "Patient name is required" });
-        if (!bookingData.patientAge)  return res.status(400).json({ message: "Patient age is required" });
+        if (patientPlan ? bookingData.patientAge == null : !bookingData.patientAge) return res.status(400).json({ message: "Patient age is required" });
         if (!bookingData.clinicalSummary?.trim()) return res.status(400).json({ message: "Clinical summary is required" });
 
         // ── Validate seeker ───────────────────────────────────────────────────
@@ -5918,8 +5965,10 @@ export async function registerRoutes(
             !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(bookingData.callbackDeviceId)) {
           return res.status(400).json({ message: "Select a Callback Device / Assigned User for this consultation before creating the booking." });
         }
-        callbackDeviceGuardClient = await getPool().connect();
-        await callbackDeviceGuardClient.query("BEGIN");
+        if (!callbackDeviceGuardClient) {
+          callbackDeviceGuardClient = await getPool().connect();
+          await callbackDeviceGuardClient.query("BEGIN");
+        }
         // Mirror the existing Seeker guard without changing its default behavior.
         await callbackDeviceGuardClient.query(
           "SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE",
@@ -6009,10 +6058,20 @@ export async function registerRoutes(
         bookingData.bookingNumber = await generateBookingNumber("consultation");
       }
 
-      const booking = await storage.createBooking(bookingData);
+      const booking = patientPlan
+        ? await createPatientConsultationBooking(patientPlan, bookingData, callbackDeviceGuardClient!)
+        : await storage.createBooking(bookingData);
+      if (patientPlan) {
+        await callbackDeviceGuardClient!.query("COMMIT");
+        callbackDeviceGuardClient!.release();
+        callbackDeviceGuardClient = null;
+      }
       res.status(201).json(booking);
     } catch (error: any) {
       console.error("Error creating admin booking:", error);
+      if (error instanceof PatientFoundationError) {
+        return res.status(error.status).json({ code: error.code, message: error.message });
+      }
       res.status(500).json({ message: error?.message || "Failed to create booking" });
     } finally {
       if (callbackDeviceGuardClient) {

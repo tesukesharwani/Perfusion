@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import type { AdminBookingCallbackDevice } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,6 +23,8 @@ import {
 import { format } from "date-fns";
 import { Search, Plus, Edit, Eye, Filter, Stethoscope, FlaskConical, ScanLine, Download, Upload, File, Loader2, ShieldCheck, FileSignature, Clock, TimerReset, Phone, MessageSquare, Copy, Check, Share2 } from "lucide-react";
 import type { Booking, Consultant, LabTest, RadiologyModality, BookingStatus } from "@shared/schema";
+import { getGetPatientRegistryContextQueryKey, getSearchHospitalPatientsQueryKey, useGetPatientRegistryContext, type RegistryPatient } from "@workspace/api-client-react";
+import { isValidPatientMobile, PatientRegistrySelector } from "@/components/patient-registry-selector";
 
 type BookingFilter = "all" | "consultation" | "lab" | "teleradiology";
 type EmergencyCallbackDevice = {
@@ -40,6 +42,14 @@ export default function AdminBookingsPage() {
   const [createType, setCreateType] = useState<"consultation" | "lab" | "teleradiology">("consultation");
   const [createUserId, setCreateUserId] = useState("");
   const [createCallbackDeviceId, setCreateCallbackDeviceId] = useState("");
+  const [createRegistryPatient, setCreateRegistryPatient] = useState<RegistryPatient | null>(null);
+  const [createPatientName, setCreatePatientName] = useState("");
+  const [createPatientAge, setCreatePatientAge] = useState("");
+  const [createPatientGender, setCreatePatientGender] = useState("");
+  const [createPatientContact, setCreatePatientContact] = useState("");
+  const [createPatientPhones, setCreatePatientPhones] = useState<string[]>([]);
+  const createRegistryRequest = useRef<{ fingerprint: string; id: string } | null>(null);
+  const createRegistryScopeRef = useRef<{ accountId: string | null; enabled: boolean | null; ready: boolean | null } | null>(null);
   
   // WhatsApp message state
   const [waMessageBooking, setWaMessageBooking] = useState<any | null>(null);
@@ -198,6 +208,42 @@ export default function AdminBookingsPage() {
   const { data: users = [] } = useQuery<any[]>({
     queryKey: ["/api/admin/users"],
   });
+  const selectedCreateUser = users.find((user) => user.id === createUserId);
+  const createRegistryContext = useGetPatientRegistryContext(
+    createUserId ? { hospitalAccountId: createUserId } : undefined,
+    {
+      query: {
+        queryKey: getGetPatientRegistryContextQueryKey(createUserId ? { hospitalAccountId: createUserId } : undefined),
+        enabled: showCreateDialog && createType === "consultation" && selectedCreateUser?.role === "care_seeker",
+        retry: false,
+      },
+    },
+  );
+  useEffect(() => {
+    const current = {
+      accountId: createUserId || null,
+      enabled: typeof createRegistryContext.data?.enabled === "boolean" ? createRegistryContext.data.enabled : null,
+      ready: typeof createRegistryContext.data?.ready === "boolean" ? createRegistryContext.data.ready : null,
+    };
+    const previous = createRegistryScopeRef.current;
+    const accountChanged = !!previous?.accountId && previous.accountId !== current.accountId;
+    const sameKnownAccount = !!previous?.accountId && previous.accountId === current.accountId;
+    const featureChanged = sameKnownAccount && previous.enabled !== null && current.enabled !== null &&
+      previous.enabled !== current.enabled;
+    const readinessChanged = sameKnownAccount && (previous.enabled === true || current.enabled === true) &&
+      previous.ready !== null && current.ready !== null &&
+      previous.ready !== current.ready;
+    if (accountChanged || featureChanged || readinessChanged) {
+      setCreateRegistryPatient(null);
+      setCreatePatientName("");
+      setCreatePatientAge("");
+      setCreatePatientGender("");
+      setCreatePatientContact("");
+      setCreatePatientPhones([]);
+      createRegistryRequest.current = null;
+    }
+    createRegistryScopeRef.current = current;
+  }, [createUserId, createRegistryContext.data?.enabled, createRegistryContext.data?.ready]);
 
   const {
     data: createCallbackDevices = [],
@@ -279,10 +325,20 @@ export default function AdminBookingsPage() {
       return response.json();
     },
     onSuccess: () => {
+      createRegistryRequest.current = null;
       queryClient.invalidateQueries({ queryKey: ["/api/admin/bookings"] });
+      if (createRegistryContext.data?.enabled) {
+        queryClient.invalidateQueries({ queryKey: getSearchHospitalPatientsQueryKey() });
+      }
       setShowCreateDialog(false);
       setCreateUserId("");
       setCreateCallbackDeviceId("");
+      setCreateRegistryPatient(null);
+      setCreatePatientName("");
+      setCreatePatientAge("");
+      setCreatePatientGender("");
+      setCreatePatientContact("");
+      setCreatePatientPhones([]);
       toast({ title: "Booking Created", description: "Booking has been created successfully." });
     },
     onError: (error) => {
@@ -340,9 +396,9 @@ export default function AdminBookingsPage() {
     const formData = new FormData(e.currentTarget);
     const userId = formData.get("userId") as string;
     const serviceId = formData.get("serviceId") as string;
-    const patientName = formData.get("patientName") as string;
-    const patientAge = parseInt(formData.get("patientAge") as string);
-    const patientContact = formData.get("patientContact") as string;
+    const patientName = createRegistryContext.data?.enabled ? createPatientName.trim() : formData.get("patientName") as string;
+    const patientAge = createRegistryContext.data?.enabled ? Number(createPatientAge) : parseInt(formData.get("patientAge") as string);
+    const patientContact = createRegistryContext.data?.enabled ? createPatientContact : formData.get("patientContact") as string;
     const clinicalSummary = createType === "consultation"
       ? (formData.get("clinicalSummary") as string)
       : undefined;
@@ -364,7 +420,22 @@ export default function AdminBookingsPage() {
       amount = "500";
     }
 
-    createBookingMutation.mutate({
+    if (createType === "consultation" && selectedCreateUser?.role === "care_seeker" &&
+      (createRegistryContext.isLoading || createRegistryContext.isError || !createRegistryContext.data ||
+        (createRegistryContext.data.enabled && !createRegistryContext.data.ready))) {
+      toast({ title: "Hospital registry status unavailable", description: "Resolve the hospital registry status before creating this consultation.", variant: "destructive" });
+      return;
+    }
+    if (createType === "consultation" && createRegistryContext.data?.enabled &&
+      (!patientName || !Number.isInteger(patientAge) || patientAge < 0 || patientAge > 150 || !createPatientGender)) {
+      toast({ title: "Patient details required", description: "Enter a name, valid age, and sex for this hospital registry booking.", variant: "destructive" });
+      return;
+    }
+    if (createType === "consultation" && createRegistryContext.data?.enabled && createPatientPhones.some((phone) => phone.trim() && !isValidPatientMobile(phone))) {
+      toast({ title: "Check additional mobile numbers", description: "Use a 10-digit Indian mobile number or include an international country code.", variant: "destructive" });
+      return;
+    }
+    const payload: Record<string, unknown> = {
       userId,
       bookingType: createType,
       serviceId,
@@ -372,11 +443,26 @@ export default function AdminBookingsPage() {
       patientName,
       patientAge,
       patientContact,
+      ...(createType === "consultation" && createRegistryContext.data?.enabled && createRegistryContext.data.ready ? {
+        patientRegistryVersion: 1,
+        patientRegistryRequestId: "",
+        selectedPatientId: createRegistryPatient?.id ?? null,
+        patientGender: createPatientGender,
+        patientMobileNumbers: createPatientPhones.map((phone) => phone.trim()).filter(Boolean),
+      } : {}),
       ...(createType === "consultation" ? { clinicalSummary, callbackDeviceId: createCallbackDeviceId } : {}),
       amount,
       status: "booked",
       paymentStatus: "pending",
-    });
+    };
+    if (createType === "consultation" && createRegistryContext.data?.enabled && createRegistryContext.data.ready) {
+      const fingerprint = JSON.stringify(payload);
+      if (!createRegistryRequest.current || createRegistryRequest.current.fingerprint !== fingerprint) {
+        createRegistryRequest.current = { fingerprint, id: crypto.randomUUID() };
+      }
+      payload.patientRegistryRequestId = createRegistryRequest.current.id;
+    }
+    createBookingMutation.mutate(payload);
   };
 
   const handleUpdateStatus = (id: string, status: BookingStatus) => {
@@ -480,6 +566,11 @@ export default function AdminBookingsPage() {
           setShowCreateDialog(open);
           setCreateUserId("");
           setCreateCallbackDeviceId("");
+          setCreateRegistryPatient(null);
+          setCreatePatientName("");
+          setCreatePatientAge("");
+          setCreatePatientGender("");
+          setCreatePatientPhones([]);
         }}>
           <DialogTrigger asChild>
             <Button data-testid="button-create-booking">
@@ -498,6 +589,12 @@ export default function AdminBookingsPage() {
                 <Select value={createType} onValueChange={(v) => {
                   setCreateType(v as any);
                   setCreateCallbackDeviceId("");
+                  setCreateRegistryPatient(null);
+                  setCreatePatientName("");
+                  setCreatePatientAge("");
+                  setCreatePatientGender("");
+                  setCreatePatientContact("");
+                  setCreatePatientPhones([]);
                 }}>
                   <SelectTrigger>
                     <SelectValue />
@@ -514,6 +611,12 @@ export default function AdminBookingsPage() {
                 <Select name="userId" required value={createUserId} onValueChange={(value) => {
                   setCreateUserId(value);
                   setCreateCallbackDeviceId("");
+                  setCreateRegistryPatient(null);
+                  setCreatePatientName("");
+                  setCreatePatientAge("");
+                  setCreatePatientGender("");
+                  setCreatePatientContact("");
+                  setCreatePatientPhones([]);
                 }}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select a user" />
@@ -527,6 +630,51 @@ export default function AdminBookingsPage() {
                   </SelectContent>
                 </Select>
               </div>
+              {createType === "consultation" && selectedCreateUser?.role === "care_seeker" && createRegistryContext.isLoading && (
+                <p className="rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground" role="status">Checking this Care Seeker’s hospital registry…</p>
+              )}
+              {createType === "consultation" && selectedCreateUser?.role === "care_seeker" && createRegistryContext.isError && (
+                <div className="flex items-center justify-between gap-2 rounded-md border border-destructive/40 p-3 text-sm text-destructive" role="alert">
+                  <span>Hospital registry status could not be confirmed.</span>
+                  <Button type="button" size="sm" variant="outline" onClick={() => void createRegistryContext.refetch()}>Retry</Button>
+                </div>
+              )}
+              {createType === "consultation" && createRegistryContext.data?.enabled && !createRegistryContext.data.ready && (
+                <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive" role="alert">Hospital registry is not configured. Ask an Admin to record the verified hospital city.</p>
+              )}
+              {createType === "consultation" && createRegistryContext.data?.enabled && createRegistryContext.data.ready && (
+                <>
+                  <PatientRegistrySelector
+                    selected={createRegistryPatient}
+                    hospitalAccountId={createUserId}
+                    onSelect={(patient) => {
+                      setCreateRegistryPatient(patient);
+                      setCreatePatientName(patient?.fullName || "");
+                      setCreatePatientAge(patient ? String(patient.age) : "");
+                      setCreatePatientGender(patient?.sex || "");
+                      setCreatePatientContact(patient?.mobileNumbers[0] || "");
+                    }}
+                  />
+                  <div className="space-y-2">
+                    <Label htmlFor="admin-create-patient-gender">Patient sex *</Label>
+                    <Select value={createPatientGender} onValueChange={setCreatePatientGender} disabled={!!createRegistryPatient}>
+                      <SelectTrigger id="admin-create-patient-gender"><SelectValue placeholder="Select sex" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="male">Male</SelectItem>
+                        <SelectItem value="female">Female</SelectItem>
+                        <SelectItem value="other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {createPatientPhones.map((phone, index) => (
+                    <div key={index} className="flex items-end gap-2">
+                      <div className="flex-1 space-y-2"><Label htmlFor={`admin-extra-patient-phone-${index}`}>Additional patient mobile</Label><Input id={`admin-extra-patient-phone-${index}`} type="tel" value={phone} onChange={(event) => setCreatePatientPhones((values) => values.map((item, i) => i === index ? event.target.value : item))} /></div>
+                      <Button type="button" variant="outline" aria-label="Remove additional mobile" onClick={() => setCreatePatientPhones((values) => values.filter((_, i) => i !== index))}>Remove</Button>
+                    </div>
+                  ))}
+                  {createPatientPhones.length < 39 && <Button type="button" size="sm" variant="outline" className="w-fit" onClick={() => setCreatePatientPhones((values) => values.length < 39 ? [...values, ""] : values)}>Add another mobile number</Button>}
+                </>
+              )}
               {createType === "consultation" && (
                 <div className="space-y-2">
                   <Label htmlFor="admin-callback-device">Callback Device / Assigned User *</Label>
@@ -592,16 +740,16 @@ export default function AdminBookingsPage() {
               </div>
               <div className="space-y-2">
                 <Label>Patient Name</Label>
-                <Input name="patientName" required placeholder="Full name" />
+                  <Input name="patientName" required placeholder="Full name" value={createPatientName} onChange={(event) => setCreatePatientName(event.target.value)} disabled={!!createRegistryPatient} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Patient Age</Label>
-                  <Input name="patientAge" type="number" required placeholder="Age" />
+                  <Input name="patientAge" type="number" required placeholder="Age" value={createPatientAge} onChange={(event) => setCreatePatientAge(event.target.value)} disabled={!!createRegistryPatient} />
                 </div>
                 <div className="space-y-2">
                   <Label>Contact</Label>
-                  <Input name="patientContact" placeholder="Phone" />
+                  <Input name="patientContact" placeholder="Phone" value={createPatientContact} onChange={(event) => setCreatePatientContact(event.target.value)} />
                 </div>
               </div>
               {createType === "consultation" && (
@@ -620,7 +768,10 @@ export default function AdminBookingsPage() {
                 </div>
               )}
               <DialogFooter>
-                <Button type="submit" disabled={createBookingMutation.isPending || (createType === "consultation" && (
+                <Button type="submit" disabled={createBookingMutation.isPending || (createType === "consultation" && selectedCreateUser?.role === "care_seeker" && (
+                  createRegistryContext.isLoading || createRegistryContext.isError || !createRegistryContext.data ||
+                  (createRegistryContext.data.enabled && !createRegistryContext.data.ready)
+                )) || (createType === "consultation" && (
                   !createUserId || callbackDevicesLoading || callbackDevicesError || !createCallbackDevices.length
                 ))}>
                   {createBookingMutation.isPending ? "Creating..." : "Create Booking"}
@@ -763,7 +914,7 @@ export default function AdminBookingsPage() {
                         </Badge>
                       </div>
                       <p className="text-sm text-muted-foreground">
-                        {booking.patientName} ({booking.patientAge} yrs) - ₹{booking.amount}
+                        {booking.patientName}{(booking as any).perfusionPatientId ? <span className="ml-1 font-mono text-xs">[{(booking as any).perfusionPatientId}]</span> : null} ({booking.patientAge} yrs) - ₹{booking.amount}
                       </p>
                       <p className="text-xs font-mono text-muted-foreground">
                         {(booking as any).bookingNumber || booking.id.substring(0, 12).toUpperCase()} • {booking.createdAt && format(new Date(booking.createdAt), "PPp")}

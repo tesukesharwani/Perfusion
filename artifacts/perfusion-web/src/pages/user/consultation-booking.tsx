@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useParams, Link } from "wouter";
 import { useForm } from "react-hook-form";
@@ -32,12 +32,14 @@ import { getCallbackInstallationId } from "@/lib/callback-device";
 import { filterPastTimeWindows, getIstClock, IST_TIME_ZONE } from "@/lib/consultation-slot-visibility";
 import { useAuth } from "@/hooks/use-auth";
 import type { Consultant, ConsultantSlotOverride, SlotSeries } from "@shared/schema";
+import { getGetPatientRegistryContextQueryKey, getSearchHospitalPatientsQueryKey, useGetPatientRegistryContext, type RegistryPatient } from "@workspace/api-client-react";
+import { isValidPatientMobile, PatientRegistrySelector } from "@/components/patient-registry-selector";
 import "./booking-details-scroll.css";
 
 const bookingSchema = z.object({
   appointmentSlot: z.string().optional(),
   patientName: z.string().min(2, "Patient name is required"),
-  patientAge: z.coerce.number().min(1, "Age must be at least 1").max(150, "Invalid age"),
+  patientAge: z.coerce.number().min(0, "Age must be at least 0").max(150, "Invalid age"),
   patientGender: z.enum(["male", "female", "other"], { required_error: "Gender is required" }),
   contactNumber: z.string().regex(/^\+91\d{10}$/, "Enter a valid 10-digit mobile number"),
   callbackDeviceId: z.string().optional(),
@@ -97,6 +99,7 @@ export default function ConsultationBookingPage() {
   const { user } = useAuth();
   const [step, setStep] = useState<"details" | "clinical" | "payment" | "confirmation">("details");
   const [bookingId, setBookingId] = useState<string | null>(null);
+  const [perfusionPatientId, setPerfusionPatientId] = useState<string | null>(null);
   const [videoRoomId, setVideoRoomId] = useState<string | null>(null);
   const [reportFiles, setReportFiles] = useState<File[]>([]);
   const [chartFiles, setChartFiles] = useState<File[]>([]);
@@ -116,6 +119,21 @@ export default function ConsultationBookingPage() {
   const [newCallbackDeviceName, setNewCallbackDeviceName] = useState("");
   const [newCallbackDeviceStaffName, setNewCallbackDeviceStaffName] = useState("");
   const [newCallbackDevicePhone, setNewCallbackDevicePhone] = useState("");
+  const [selectedRegistryPatient, setSelectedRegistryPatient] = useState<RegistryPatient | null>(null);
+  const [additionalPatientPhones, setAdditionalPatientPhones] = useState<string[]>([]);
+  const registryRequestRef = useRef<{ fingerprint: string; id: string } | null>(null);
+  const registryScopeRef = useRef<{ accountId: string | null; enabled: boolean | null; ready: boolean | null } | null>(null);
+  const registryHospitalAccountId = user?.id ? String(user.id) : undefined;
+  const registryContextParams = registryHospitalAccountId ? { hospitalAccountId: registryHospitalAccountId } : undefined;
+  const patientRegistryContext = useGetPatientRegistryContext(registryContextParams, {
+    query: {
+      queryKey: registryHospitalAccountId
+        ? getGetPatientRegistryContextQueryKey(registryContextParams)
+        : ["/api/patients/context", "missing-hospital-account"],
+      enabled: !isFollowUpMode && !!registryHospitalAccountId,
+      retry: false,
+    },
+  });
   const { data: callbackDevices, isLoading: callbackDevicesLoading, isError: callbackDevicesError, error: callbackDevicesErrorDetails } = useListConsultationDevices({
     query: {
       queryKey: [...getListConsultationDevicesQueryKey(), user?.id],
@@ -232,6 +250,32 @@ export default function ConsultationBookingPage() {
       investigations: "",
     },
   });
+
+  useEffect(() => {
+    const current = {
+      accountId: registryHospitalAccountId || null,
+      enabled: typeof patientRegistryContext.data?.enabled === "boolean" ? patientRegistryContext.data.enabled : null,
+      ready: typeof patientRegistryContext.data?.ready === "boolean" ? patientRegistryContext.data.ready : null,
+    };
+    const previous = registryScopeRef.current;
+    const accountChanged = !!previous?.accountId && previous.accountId !== current.accountId;
+    const sameKnownAccount = !!previous?.accountId && previous.accountId === current.accountId;
+    const featureChanged = sameKnownAccount && previous.enabled !== null && current.enabled !== null &&
+      previous.enabled !== current.enabled;
+    const readinessChanged = sameKnownAccount && (previous.enabled === true || current.enabled === true) &&
+      previous.ready !== null && current.ready !== null &&
+      previous.ready !== current.ready;
+    if (accountChanged || featureChanged || readinessChanged) {
+      setSelectedRegistryPatient(null);
+      setAdditionalPatientPhones([]);
+      registryRequestRef.current = null;
+      form.setValue("patientName", "");
+      form.setValue("patientAge", "" as unknown as number);
+      form.resetField("patientGender");
+      form.setValue("contactNumber", "+91");
+    }
+    registryScopeRef.current = current;
+  }, [registryHospitalAccountId, patientRegistryContext.data?.enabled, patientRegistryContext.data?.ready, form]);
 
   useEffect(() => {
     if (!isTodaySelected || todaySlotsLoading || todaySlotsError || !todaySlotData || !selectedDate) return;
@@ -360,7 +404,11 @@ export default function ConsultationBookingPage() {
 
   const finishBooking = (data: any) => {
     setBookingId(data.bookingNumber || data.id);
+    setPerfusionPatientId(data.perfusionPatientId || selectedRegistryPatient?.perfusionPatientId || null);
     queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
+    if (patientRegistryContext.data?.enabled) {
+      queryClient.invalidateQueries({ queryKey: getSearchHospitalPatientsQueryKey() });
+    }
     queryClient.invalidateQueries({ queryKey: getListCallbackDeviceRemindersQueryKey() });
     if (data.videoRoomId) {
       setVideoRoomId(data.videoRoomId);
@@ -430,7 +478,7 @@ export default function ConsultationBookingPage() {
   };
 
   const bookingMutation = useMutation({
-    mutationFn: async (data: BookingFormData) => {
+    mutationFn: async ({ data, registryRequestId }: { data: BookingFormData; registryRequestId?: string }) => {
       if (!service) throw new Error("Service not found");
       const response = await apiRequest("POST", "/api/bookings", {
         bookingType: "consultation",
@@ -444,6 +492,12 @@ export default function ConsultationBookingPage() {
           patientAge: data.patientAge,
           patientGender: data.patientGender,
           patientContact: data.contactNumber,
+          ...(patientRegistryContext.data?.enabled && patientRegistryContext.data.ready ? {
+            patientRegistryVersion: 1,
+            patientRegistryRequestId: registryRequestId!,
+            selectedPatientId: selectedRegistryPatient?.id ?? null,
+            patientMobileNumbers: additionalPatientPhones.map((phone) => phone.trim()).filter(Boolean),
+          } : {}),
           patientWeight: data.patientWeight || null,
           patientAllergies: data.allergyNotSpecified ? null : (data.patientAllergies || null),
           patientAllergyNotSpecified: data.allergyNotSpecified,
@@ -466,6 +520,11 @@ export default function ConsultationBookingPage() {
       return response.json();
     },
     onSuccess: (data) => {
+      registryRequestRef.current = null;
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
+      if (patientRegistryContext.data?.enabled) {
+        queryClient.invalidateQueries({ queryKey: getSearchHospitalPatientsQueryKey() });
+      }
       setPendingBooking(data);
       if (reportFiles.length || chartFiles.length) void attachBookingDocuments(data);
       else {
@@ -489,15 +548,63 @@ export default function ConsultationBookingPage() {
     } else if (step === "clinical") {
       setStep("payment");
     } else if (step === "payment") {
+      if (!isFollowUpMode && (!registryHospitalAccountId || patientRegistryContext.isLoading || patientRegistryContext.isError || !patientRegistryContext.data ||
+        (patientRegistryContext.data.enabled && !patientRegistryContext.data.ready))) {
+        toast({
+          title: patientRegistryContext.data?.enabled && !patientRegistryContext.data.ready ? "Hospital registry setup required" : "Patient registry status is unavailable",
+          description: patientRegistryContext.data?.enabled && !patientRegistryContext.data.ready
+            ? "Ask your Admin to complete the verified hospital-city configuration."
+            : "Retry loading hospital settings before submitting this booking.",
+          variant: "destructive",
+        });
+        return;
+      }
       if (pendingBooking) void attachBookingDocuments(pendingBooking);
-      else bookingMutation.mutate(data);
+      else {
+        let registryRequestId: string | undefined;
+        if (!isFollowUpMode && registryHospitalAccountId && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready) {
+          const fingerprint = JSON.stringify({
+            data,
+            selectedPatientId: selectedRegistryPatient?.id ?? null,
+            patientMobileNumbers: additionalPatientPhones.map((phone) => phone.trim()).filter(Boolean),
+            serviceId: service?.id,
+            appointmentSlot: data.appointmentSlot,
+            paymentMethod,
+          });
+          if (!registryRequestRef.current || registryRequestRef.current.fingerprint !== fingerprint) {
+            registryRequestRef.current = { fingerprint, id: crypto.randomUUID() };
+          }
+          registryRequestId = registryRequestRef.current.id;
+        }
+        bookingMutation.mutate({ data, registryRequestId });
+      }
     }
   };
 
   const validateCurrentStep = async () => {
     if (step === "details") {
+      if (!isFollowUpMode && (!registryHospitalAccountId || patientRegistryContext.isLoading || patientRegistryContext.isError || !patientRegistryContext.data)) {
+        toast({ title: "Patient registry status is unavailable", description: "Retry loading hospital settings before continuing.", variant: "destructive" });
+        return;
+      }
+      if (!isFollowUpMode && patientRegistryContext.data?.enabled && !patientRegistryContext.data.ready) {
+        toast({ title: "Hospital registry setup required", description: "Ask your Admin to complete the verified hospital-city configuration.", variant: "destructive" });
+        return;
+      }
+      if (patientRegistryContext.data?.enabled && additionalPatientPhones.some((phone) => phone.trim() && !isValidPatientMobile(phone))) {
+        toast({ title: "Check additional mobile numbers", description: "Use a 10-digit Indian mobile number or include an international country code.", variant: "destructive" });
+        return false;
+      }
+      if (patientRegistryContext.data?.enabled && !Number.isInteger(Number(form.getValues("patientAge")))) {
+        form.setError("patientAge", { message: "Age must be a whole number" });
+        return false;
+      }
       const fields: (keyof BookingFormData)[] = ["patientName", "patientAge", "patientGender", "contactNumber", "callbackDeviceId"];
       const formValid = await form.trigger(fields);
+      if (!isFollowUpMode && !selectedRegistryPatient && Number(form.getValues("patientAge")) < 1) {
+        form.setError("patientAge", { message: "Age must be at least 1" });
+        return false;
+      }
       const selectedDeviceId = form.getValues("callbackDeviceId");
       if (!selectedDeviceId || !eligibleCallbackDevices.some((device) => device.id === selectedDeviceId)) {
         form.setError("callbackDeviceId", { message: "Choose an eligible staff and call-back device pair" });
@@ -626,7 +733,7 @@ export default function ConsultationBookingPage() {
                 )}
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Patient</dt>
-                  <dd>{form.getValues("patientName")}</dd>
+                  <dd>{form.getValues("patientName")}{perfusionPatientId || selectedRegistryPatient?.perfusionPatientId ? <span className="ml-1 font-mono text-muted-foreground">[{perfusionPatientId || selectedRegistryPatient?.perfusionPatientId}]</span> : null}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Status</dt>
@@ -683,7 +790,7 @@ export default function ConsultationBookingPage() {
         return;
       }
       if (pendingBooking) void attachBookingDocuments(pendingBooking);
-      else bookingMutation.mutate(form.getValues());
+      else bookingMutation.mutate({ data: form.getValues() });
     };
 
     return (
@@ -1451,6 +1558,52 @@ export default function ConsultationBookingPage() {
                     </div>
                   )}
 
+                  {!isFollowUpMode && patientRegistryContext.isLoading && (
+                    <div className="rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground" role="status">Checking hospital patient registry…</div>
+                  )}
+                  {!isFollowUpMode && (!registryHospitalAccountId || patientRegistryContext.isError) && (
+                    <div className="flex items-center justify-between gap-3 rounded-md border border-destructive/40 p-3 text-sm text-destructive" role="alert">
+                      <span>{registryHospitalAccountId ? "Hospital registry status could not be confirmed. Booking is paused." : "Your hospital account could not be identified. Sign in again before booking."}</span>
+                      {registryHospitalAccountId && <Button type="button" variant="outline" size="sm" onClick={() => void patientRegistryContext.refetch()}>Retry</Button>}
+                    </div>
+                  )}
+                  {!isFollowUpMode && registryHospitalAccountId && patientRegistryContext.data?.enabled && !patientRegistryContext.data.ready && (
+                    <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
+                      Hospital patient registry is not configured. Contact your Admin to record the verified hospital city before booking.
+                    </div>
+                  )}
+                  {!isFollowUpMode && registryHospitalAccountId && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready && (
+                    <>
+                      <PatientRegistrySelector
+                        selected={selectedRegistryPatient}
+                        onSelect={(patient) => {
+                          setSelectedRegistryPatient(patient);
+                          setAdditionalPatientPhones([]);
+                          form.setValue("contactNumber", patient?.mobileNumbers[0] || "+91", { shouldValidate: true });
+                          if (patient) {
+                            form.setValue("patientName", patient.fullName, { shouldValidate: true });
+                            form.setValue("patientAge", patient.age, { shouldValidate: true });
+                            form.setValue("patientGender", patient.sex, { shouldValidate: true });
+                          } else {
+                            form.setValue("patientName", "", { shouldValidate: true });
+                            form.setValue("patientAge", "" as unknown as number, { shouldValidate: true });
+                            form.resetField("patientGender");
+                          }
+                        }}
+                        hospitalAccountId={registryHospitalAccountId}
+                      />
+                      {additionalPatientPhones.map((phone, index) => (
+                        <div key={index} className="flex items-end gap-2">
+                          <div className="flex-1 space-y-1">
+                            <Label htmlFor={`additional-patient-phone-${index}`}>Additional patient mobile</Label>
+                            <Input id={`additional-patient-phone-${index}`} type="tel" value={phone} onChange={(event) => setAdditionalPatientPhones((values) => values.map((value, i) => i === index ? event.target.value : value))} placeholder="+91 98765 43210" />
+                          </div>
+                          <Button type="button" variant="outline" aria-label="Remove additional mobile" onClick={() => setAdditionalPatientPhones((values) => values.filter((_, i) => i !== index))}>Remove</Button>
+                        </div>
+                      ))}
+                      {additionalPatientPhones.length < 39 && <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => setAdditionalPatientPhones((values) => values.length < 39 ? [...values, ""] : values)}>Add another mobile number</Button>}
+                    </>
+                  )}
                   <div className="grid gap-4 md:grid-cols-3">
                     <FormField
                       control={form.control}
@@ -1462,6 +1615,7 @@ export default function ConsultationBookingPage() {
                             <Input
                               placeholder="Full name"
                               {...field}
+                              disabled={!!selectedRegistryPatient}
                               data-testid="input-patient-name"
                             />
                           </FormControl>
@@ -1480,6 +1634,7 @@ export default function ConsultationBookingPage() {
                               type="number"
                               placeholder="Age"
                               {...field}
+                              disabled={!!selectedRegistryPatient}
                               data-testid="input-patient-age"
                             />
                           </FormControl>
@@ -1496,7 +1651,7 @@ export default function ConsultationBookingPage() {
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel>Gender *</FormLabel>
-                          <Select onValueChange={field.onChange} value={field.value}>
+                          <Select onValueChange={field.onChange} value={field.value} disabled={!!selectedRegistryPatient}>
                             <FormControl>
                               <SelectTrigger data-testid="select-gender">
                                 <SelectValue placeholder="Select gender" />
@@ -1857,7 +2012,7 @@ export default function ConsultationBookingPage() {
                     <dl className="space-y-2 text-sm">
                       <div className="flex justify-between">
                         <dt className="text-muted-foreground">Name</dt>
-                        <dd>{form.getValues("patientName")}</dd>
+                        <dd>{form.getValues("patientName")}{perfusionPatientId || selectedRegistryPatient?.perfusionPatientId ? <span className="ml-1 font-mono text-muted-foreground">[{perfusionPatientId || selectedRegistryPatient?.perfusionPatientId}]</span> : null}</dd>
                       </div>
                       <div className="flex justify-between">
                         <dt className="text-muted-foreground">Age / Gender</dt>

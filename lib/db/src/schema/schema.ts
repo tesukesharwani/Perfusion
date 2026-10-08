@@ -274,6 +274,8 @@ export const consultationCallbackDevices = pgTable("consultation_callback_device
 export const bookings = pgTable("bookings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   patientId: uuid("patient_id").references(() => patients.id, { onDelete: "restrict" }),
+  patientRegistryRequestId: uuid("patient_registry_request_id"),
+  patientRegistryRequestFingerprint: varchar("patient_registry_request_fingerprint", { length: 64 }),
   bookingNumber: varchar("booking_number", { length: 30 }),
   userId: varchar("user_id").notNull(),
   bookingType: varchar("booking_type", { length: 20 }).notNull().$type<BookingType>(),
@@ -361,6 +363,7 @@ export const bookings = pgTable("bookings", {
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [
   index("bookings_patient_id_idx").on(table.patientId),
+  uniqueIndex("bookings_patient_registry_request_unique").on(table.userId, table.patientRegistryRequestId),
 ]);
 
 // Booking Sequences table (for custom booking number generation)
@@ -422,7 +425,10 @@ export const insertHospitalSchema = createInsertSchema(hospitals).omit({ id: tru
 export const insertCriticalCareDoctorSchema = createInsertSchema(criticalCareDoctors).omit({ id: true });
 export const insertReferralHospitalSchema = createInsertSchema(referralHospitals).omit({ id: true });
 export const insertTransportServiceSchema = createInsertSchema(transportServices).omit({ id: true });
-export const insertBookingSchema = createInsertSchema(bookings).omit({ id: true, createdAt: true, updatedAt: true, patientId: true });
+export const insertBookingSchema = createInsertSchema(bookings).omit({
+  id: true, createdAt: true, updatedAt: true, patientId: true,
+  patientRegistryRequestId: true, patientRegistryRequestFingerprint: true,
+});
 export const insertPlatformSettingSchema = createInsertSchema(platformSettings).omit({ id: true, updatedAt: true });
 export const insertAuditLogSchema = createInsertSchema(auditLog).omit({ id: true, createdAt: true });
 
@@ -470,7 +476,7 @@ export type InsertTransportService = z.infer<typeof insertTransportServiceSchema
 export type TransportService = typeof transportServices.$inferSelect;
 
 export type InsertBooking = z.infer<typeof insertBookingSchema>;
-export type Booking = typeof bookings.$inferSelect;
+export type Booking = typeof bookings.$inferSelect & { perfusionPatientId?: string | null };
 
 export type PlatformSetting = typeof platformSettings.$inferSelect;
 export type InsertPlatformSetting = z.infer<typeof insertPlatformSettingSchema>;

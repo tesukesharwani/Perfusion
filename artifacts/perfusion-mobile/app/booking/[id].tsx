@@ -28,6 +28,7 @@ interface BookingDetail {
   scheduledDate?: string;
   timeSlot?: string;
   patientName?: string;
+  perfusionPatientId?: string;
   patientAge?: number;
   patientGender?: string;
   patientPhone?: string;
@@ -276,6 +277,9 @@ export default function BookingDetailScreen() {
           value={booking.patientName}
           colors={colors}
         />
+        {booking.perfusionPatientId ? (
+          <DetailRow icon="finger-print-outline" label="Patient ID" value={booking.perfusionPatientId} colors={colors} />
+        ) : null}
         <DetailRow
           icon="body-outline"
           label="Age"

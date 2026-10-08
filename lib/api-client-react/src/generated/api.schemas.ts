@@ -5,6 +5,61 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type PatientRegistryContextProtocolVersion = typeof PatientRegistryContextProtocolVersion[keyof typeof PatientRegistryContextProtocolVersion];
+
+
+export const PatientRegistryContextProtocolVersion = {
+  NUMBER_1: 1,
+} as const;
+
+export interface PatientRegistryContext {
+  enabled: boolean;
+  ready: boolean;
+  protocolVersion: PatientRegistryContextProtocolVersion;
+  /** @nullable */
+  hospitalCity: string | null;
+}
+
+export type RegistryPatientSex = typeof RegistryPatientSex[keyof typeof RegistryPatientSex];
+
+
+export const RegistryPatientSex = {
+  male: 'male',
+  female: 'female',
+  other: 'other',
+} as const;
+
+export interface RegistryPatient {
+  id: string;
+  /** @pattern ^[A-Z]{6}[0-9]{5}$ */
+  perfusionPatientId: string;
+  fullName: string;
+  /** @minimum 0 */
+  age: number;
+  sex: RegistryPatientSex;
+  mobileNumbers: string[];
+  createdAt: string;
+}
+
+export type PatientRegistryBookingSelectionPatientRegistryVersion = typeof PatientRegistryBookingSelectionPatientRegistryVersion[keyof typeof PatientRegistryBookingSelectionPatientRegistryVersion];
+
+
+export const PatientRegistryBookingSelectionPatientRegistryVersion = {
+  NUMBER_1: 1,
+} as const;
+
+/**
+ * Required only for activated normal consultation bookings. Patient creation is part of booking, never a standalone endpoint.
+ */
+export interface PatientRegistryBookingSelection {
+  patientRegistryVersion: PatientRegistryBookingSelectionPatientRegistryVersion;
+  patientRegistryRequestId: string;
+  /** @nullable */
+  selectedPatientId: string | null;
+  /** @maxItems 39 */
+  patientMobileNumbers?: string[];
+}
+
 export interface AdminBookingCallbackDevice {
   id: string;
   staffName: string;
@@ -226,6 +281,10 @@ export interface BookingCallInfo {
   serviceName?: string | null;
   /** @nullable */
   patientName?: string | null;
+  /** @nullable */
+  patientId?: string | null;
+  /** @nullable */
+  perfusionPatientId?: string | null;
   /** @nullable */
   videoRoomId?: string | null;
   status: string;
@@ -558,6 +617,10 @@ export interface CaseFileAggregateBooking {
   /** @nullable */
   bookingNumber: string | null;
   patientName: string;
+  /** @nullable */
+  patientId?: string | null;
+  /** @nullable */
+  perfusionPatientId?: string | null;
   patientAge: number;
   /** @nullable */
   patientGender: string | null;
@@ -690,6 +753,36 @@ export interface ConsultantAvailabilityUpdate {
   status?: ConsultantAvailabilityUpdateStatus;
   [key: string]: unknown;
  }
+
+export type GetPatientRegistryContextParams = {
+/**
+ * Admins specify the hospital; Seekers can name only their own shared login.
+ */
+hospitalAccountId?: string;
+};
+
+export type SearchHospitalPatientsParams = {
+/**
+ * @maxLength 255
+ */
+q?: string;
+/**
+ * Admins specify the hospital; Seekers can name only their own shared login.
+ */
+hospitalAccountId?: string;
+};
+
+export type GetHospitalPatientParams = {
+hospitalAccountId?: string;
+};
+
+export type SetHospitalPatientCityBody = {
+  /**
+     * @minLength 3
+     * @maxLength 255
+     */
+  hospitalCity: string;
+};
 
 export type ListProviderRingingDevices200DevicesItemPlatform = typeof ListProviderRingingDevices200DevicesItemPlatform[keyof typeof ListProviderRingingDevices200DevicesItemPlatform];
 

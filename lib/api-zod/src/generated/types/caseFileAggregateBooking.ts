@@ -13,6 +13,10 @@ export interface CaseFileAggregateBooking {
   /** @nullable */
   bookingNumber: string | null;
   patientName: string;
+  /** @nullable */
+  patientId?: string | null;
+  /** @nullable */
+  perfusionPatientId?: string | null;
   patientAge: number;
   /** @nullable */
   patientGender: string | null;

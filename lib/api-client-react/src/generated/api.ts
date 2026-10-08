@@ -52,6 +52,8 @@ import type {
   GetConsultantBookableSlots200,
   GetConsultantBookableSlotsParams,
   GetConsultantListAssetParams,
+  GetHospitalPatientParams,
+  GetPatientRegistryContextParams,
   GetProviderRegistrationDocumentSignedUrl200,
   HealthStatus,
   ListMissedCallsParams,
@@ -66,8 +68,12 @@ import type {
   PasswordResetRequest,
   PasswordResetSessionUser,
   PasswordResetVerification,
+  PatientRegistryContext,
+  RegistryPatient,
+  SearchHospitalPatientsParams,
   SelectProviderRingingDevice200,
   SelectProviderRingingDeviceBody,
+  SetHospitalPatientCityBody,
   StreamCallCredentials,
   UpdateBookingStatusBody,
   UploadProviderConsultantMediaBody,
@@ -85,6 +91,329 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+
+export const getGetPatientRegistryContextUrl = (params?: GetPatientRegistryContextParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/patients/context?${stringifiedParams}` : `/api/patients/context`
+}
+
+/**
+ * @summary Get hospital patient-workflow status without activating it
+ */
+export const getPatientRegistryContext = async (params?: GetPatientRegistryContextParams, options?: RequestInit): Promise<PatientRegistryContext> => {
+
+  return customFetch<PatientRegistryContext>(getGetPatientRegistryContextUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPatientRegistryContextQueryKey = (params?: GetPatientRegistryContextParams,) => {
+    return [
+    `/api/patients/context`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetPatientRegistryContextQueryOptions = <TData = Awaited<ReturnType<typeof getPatientRegistryContext>>, TError = ErrorType<void>>(params?: GetPatientRegistryContextParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPatientRegistryContext>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPatientRegistryContextQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPatientRegistryContext>>> = ({ signal }) => getPatientRegistryContext(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPatientRegistryContext>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPatientRegistryContextQueryResult = NonNullable<Awaited<ReturnType<typeof getPatientRegistryContext>>>
+export type GetPatientRegistryContextQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get hospital patient-workflow status without activating it
+ */
+
+export function useGetPatientRegistryContext<TData = Awaited<ReturnType<typeof getPatientRegistryContext>>, TError = ErrorType<void>>(
+ params?: GetPatientRegistryContextParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPatientRegistryContext>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPatientRegistryContextQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSearchHospitalPatientsUrl = (params?: SearchHospitalPatientsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/patients?${stringifiedParams}` : `/api/patients`
+}
+
+/**
+ * @summary Search this hospital's patients by name, Patient ID or phone
+ */
+export const searchHospitalPatients = async (params?: SearchHospitalPatientsParams, options?: RequestInit): Promise<RegistryPatient[]> => {
+
+  return customFetch<RegistryPatient[]>(getSearchHospitalPatientsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSearchHospitalPatientsQueryKey = (params?: SearchHospitalPatientsParams,) => {
+    return [
+    `/api/patients`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getSearchHospitalPatientsQueryOptions = <TData = Awaited<ReturnType<typeof searchHospitalPatients>>, TError = ErrorType<void>>(params?: SearchHospitalPatientsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof searchHospitalPatients>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchHospitalPatientsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchHospitalPatients>>> = ({ signal }) => searchHospitalPatients(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchHospitalPatients>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type SearchHospitalPatientsQueryResult = NonNullable<Awaited<ReturnType<typeof searchHospitalPatients>>>
+export type SearchHospitalPatientsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Search this hospital's patients by name, Patient ID or phone
+ */
+
+export function useSearchHospitalPatients<TData = Awaited<ReturnType<typeof searchHospitalPatients>>, TError = ErrorType<void>>(
+ params?: SearchHospitalPatientsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof searchHospitalPatients>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getSearchHospitalPatientsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetHospitalPatientUrl = (patientId: string,
+    params?: GetHospitalPatientParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/patients/${patientId}?${stringifiedParams}` : `/api/patients/${patientId}`
+}
+
+export const getHospitalPatient = async (patientId: string,
+    params?: GetHospitalPatientParams, options?: RequestInit): Promise<RegistryPatient> => {
+
+  return customFetch<RegistryPatient>(getGetHospitalPatientUrl(patientId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetHospitalPatientQueryKey = (patientId: string,
+    params?: GetHospitalPatientParams,) => {
+    return [
+    `/api/patients/${patientId}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetHospitalPatientQueryOptions = <TData = Awaited<ReturnType<typeof getHospitalPatient>>, TError = ErrorType<void>>(patientId: string,
+    params?: GetHospitalPatientParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getHospitalPatient>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetHospitalPatientQueryKey(patientId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHospitalPatient>>> = ({ signal }) => getHospitalPatient(patientId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(patientId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHospitalPatient>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetHospitalPatientQueryResult = NonNullable<Awaited<ReturnType<typeof getHospitalPatient>>>
+export type GetHospitalPatientQueryError = ErrorType<void>
+
+
+
+export function useGetHospitalPatient<TData = Awaited<ReturnType<typeof getHospitalPatient>>, TError = ErrorType<void>>(
+ patientId: string,
+    params?: GetHospitalPatientParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getHospitalPatient>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetHospitalPatientQueryOptions(patientId,params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSetHospitalPatientCityUrl = (userId: string,) => {
+
+
+
+
+  return `/api/admin/users/${userId}/patient-city`
+}
+
+/**
+ * @summary Record an explicitly verified city without changing frozen Patient IDs
+ */
+export const setHospitalPatientCity = async (userId: string,
+    setHospitalPatientCityBody: SetHospitalPatientCityBody, options?: RequestInit): Promise<PatientRegistryContext> => {
+
+  return customFetch<PatientRegistryContext>(getSetHospitalPatientCityUrl(userId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      setHospitalPatientCityBody,)
+  }
+);}
+
+
+
+
+export const getSetHospitalPatientCityMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setHospitalPatientCity>>, TError,{userId: string;data: BodyType<SetHospitalPatientCityBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setHospitalPatientCity>>, TError,{userId: string;data: BodyType<SetHospitalPatientCityBody>}, TContext> => {
+
+const mutationKey = ['setHospitalPatientCity'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setHospitalPatientCity>>, {userId: string;data: BodyType<SetHospitalPatientCityBody>}> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  setHospitalPatientCity(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetHospitalPatientCityMutationResult = NonNullable<Awaited<ReturnType<typeof setHospitalPatientCity>>>
+    export type SetHospitalPatientCityMutationBody = BodyType<SetHospitalPatientCityBody>
+    export type SetHospitalPatientCityMutationError = ErrorType<void>
+
+    /**
+ * @summary Record an explicitly verified city without changing frozen Patient IDs
+ */
+export const useSetHospitalPatientCity = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setHospitalPatientCity>>, TError,{userId: string;data: BodyType<SetHospitalPatientCityBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setHospitalPatientCity>>,
+        TError,
+        {userId: string;data: BodyType<SetHospitalPatientCityBody>},
+        TContext
+      > => {
+      return useMutation(getSetHospitalPatientCityMutationOptions(options));
+    }
 
 export const getListAdminBookingCallbackDevicesUrl = (userId: string,) => {
 

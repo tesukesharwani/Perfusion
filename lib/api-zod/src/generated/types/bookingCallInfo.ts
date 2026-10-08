@@ -13,6 +13,10 @@ export interface BookingCallInfo {
   /** @nullable */
   patientName?: string | null;
   /** @nullable */
+  patientId?: string | null;
+  /** @nullable */
+  perfusionPatientId?: string | null;
+  /** @nullable */
   videoRoomId?: string | null;
   status: string;
 }

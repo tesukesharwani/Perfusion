@@ -8,9 +8,15 @@ const draftSchema = z.object({
   fullName: z.string().trim().min(1).max(255),
   age: z.number().int().min(0).max(2147483647),
   sex: z.enum(["male", "female", "other"]),
-  mobileNumbers: z.array(z.string()).default([]),
+  mobileNumbers: z.array(z.string()).max(40).default([]),
 }).strict();
 export type PatientDraft = z.input<typeof draftSchema>;
+export function validatePatientDraft(draft: unknown): PatientDraft {
+  const parsed = draftSchema.safeParse(draft);
+  if (!parsed.success) throw new PatientFoundationError(400, "PATIENT_DETAILS_INVALID", "Provide a patient name, recorded age, sex and valid mobile numbers.");
+  phoneNumbers(parsed.data.mobileNumbers);
+  return parsed.data;
+}
 export type PatientRecord = {
   id: string; hospitalAccountId: string; perfusionPatientId: string;
   fullName: string; age: number; sex: "male" | "female" | "other"; createdAt: Date;
@@ -45,7 +51,7 @@ async function insertPhones(client: PoolClient, scope: PatientHospitalScope, pat
   }
 }
 
-/** Internal only: no route, search, activation, demographic edit or delete API.
+/** Internal only: no standalone creation, activation, demographic edit or delete API.
  * Later booking integration can supply a transaction and a pre-reserved identity
  * so patient + booking + clinical records commit atomically.
  */
@@ -56,7 +62,7 @@ export async function createPatient(
   const parsed = draftSchema.safeParse(draft);
   if (!parsed.success) throw new PatientFoundationError(400, "PATIENT_DETAILS_INVALID", "Provide a patient name, recorded age, sex and valid mobile numbers.");
   const phones = phoneNumbers(parsed.data.mobileNumbers);
-  await authorizePatientScope(scope);
+  await authorizePatientScope(scope, transaction?.client || getPool());
   const identity = transaction?.identity || await reservePatientIdentity(scope);
   const client = transaction?.client || await getPool().connect();
   const ownsTransaction = !transaction;
@@ -104,19 +110,50 @@ export async function getPatient(scope: PatientHospitalScope, patientId: string)
   }
 }
 
-export async function addPatientPhoneNumbers(scope: PatientHospitalScope, patientId: string, values: string[]): Promise<void> {
+export async function addPatientPhoneNumbers(scope: PatientHospitalScope, patientId: string, values: string[], transactionClient?: PoolClient): Promise<void> {
   patientKey(patientId);
   const phones = phoneNumbers(values);
-  const client = await getPool().connect();
+  const client = transactionClient || await getPool().connect();
   try {
-    await client.query("BEGIN");
+    if (!transactionClient) await client.query("BEGIN");
     await authorizePatientScope(scope, client, true);
     const patient = (await client.query(
       "SELECT id FROM patients WHERE id = $1 AND hospital_account_id = $2 FOR SHARE", [patientId, scope.hospitalAccountId],
     )).rows[0];
     if (!patient) throw new PatientFoundationError(404, "PATIENT_NOT_FOUND", "Patient not found.");
     await insertPhones(client, scope, patientId, phones);
+    if (!transactionClient) await client.query("COMMIT");
+  } catch (error) {
+    if (!transactionClient) await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    if (!transactionClient) client.release();
+  }
+}
+
+export async function searchPatients(scope: PatientHospitalScope, query: string): Promise<PatientDetails[]> {
+  if (query.length > 255) throw new PatientFoundationError(400, "PATIENT_SEARCH_INVALID", "Search text is too long.");
+  const pattern = `%${query.trim().replace(/[\\%_]/g, "\\$&")}%`;
+  const digits = query.replace(/\D/g, "");
+  const phonePattern = digits.length >= 3 ? `%${digits}%` : null;
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    await authorizePatientScope(scope, client, true);
+    const rows = (await client.query<PatientDetails>(
+      `SELECT ${patientColumns}, ARRAY(
+         SELECT n.phone_number FROM patient_phone_numbers n WHERE n.patient_id = p.id ORDER BY n.created_at, n.id
+       ) AS "mobileNumbers"
+       FROM patients p WHERE p.hospital_account_id = $1 AND
+         (p.full_name ILIKE $2 OR p.perfusion_patient_id ILIKE $2 OR
+          ($3::text IS NOT NULL AND EXISTS (
+            SELECT 1 FROM patient_phone_numbers n WHERE n.patient_id = p.id AND n.phone_number LIKE $3
+          )))
+       ORDER BY p.created_at DESC, p.id LIMIT 20`,
+      [scope.hospitalAccountId, pattern, phonePattern],
+    )).rows;
     await client.query("COMMIT");
+    return rows;
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;

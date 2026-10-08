@@ -1,0 +1,164 @@
+import { createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
+import { and, eq, getTableColumns } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import type { PoolClient } from "pg";
+import { z } from "zod/v4";
+import { bookings, patients, caseFileSummaries, type Booking, type InsertBooking } from "@workspace/db";
+import { getPool } from "../db";
+import { PatientFoundationError, resolvePatientHospitalScope, type PatientHospitalScope, type PatientSql } from "./patient-access";
+import { reservePatientIdentity, type ReservedPatientIdentity } from "./patient-id";
+import { getPatient, createPatient, addPatientPhoneNumbers, validatePatientDraft, type PatientDraft } from "./patients";
+import { registryContextForActor, requireActiveRegistry } from "./patient-registry";
+import { buildConsultationCaseFileSummaryValues, type ConsultationClinicalFields } from "./consultation-clinical-information";
+
+const selection = z.object({
+  patientRegistryVersion: z.literal(1),
+  patientRegistryRequestId: z.string().uuid(),
+  selectedPatientId: z.string().uuid().nullable(),
+  patientMobileNumbers: z.array(z.string()).max(39).optional(),
+});
+export type PatientBookingPlan = {
+  scope: PatientHospitalScope; key: string; fingerprint: string; selectedPatientId: string | null;
+  phones: string[]; draft?: PatientDraft; identity?: ReservedPatientIdentity;
+  profile?: { fullName: string; age: number; sex: string };
+};
+// Both API pools are real node-postgres clients; this cast only bridges duplicated pg peer typings.
+const patientDb = (client: PatientSql) => drizzle(client as any);
+const patientJoin = and(eq(bookings.patientId, patients.id), eq(bookings.userId, patients.hospitalAccountId));
+
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value && typeof value === "object") {
+    const object = value as Record<string, unknown>;
+    return `{${Object.keys(object).sort().map(key => `${JSON.stringify(key)}:${canonical(object[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+function bookingPhones(body: Record<string, any>, additions: string[]): string[] {
+  const values = [body.patientContact, ...additions].filter(v => typeof v === "string" && v.trim());
+  return [...new Set(values.map(value => {
+    let phone = value.trim().replace(/[\s().-]/g, "");
+    if (/^[6-9][0-9]{9}$/.test(phone)) phone = `+91${phone}`;
+    else if (/^91[6-9][0-9]{9}$/.test(phone)) phone = `+${phone}`;
+    if (!/^\+[1-9][0-9]{6,14}$/.test(phone)) {
+      throw new PatientFoundationError(400, "PATIENT_PHONE_INVALID", "Enter a valid Indian mobile number or an international number with its + country code.");
+    }
+    return phone;
+  }))];
+}
+
+export function stripRegistryBookingFields(data: Record<string, any>): void {
+  for (const key of ["patientId", "perfusionPatientId", "selectedPatientId", "patientMobileNumbers",
+    "patientRegistryVersion", "patientRegistryRequestId", "patientRegistryRequestFingerprint", "patientRegistryEnabled"]) delete data[key];
+}
+
+/** Reserve before the callback-device/user lock. Never reclaim a consumed number. */
+export async function preparePatientBooking(actorId: string, body: Record<string, any>, adminHospitalId?: string): Promise<{ plan: PatientBookingPlan | null; replay?: Booking }> {
+  if (body.bookingType !== "consultation") return { plan: null };
+  if (body.parentBookingId) {
+    const parent = (await getPool().query(
+      "SELECT user_id, booking_type, patient_id FROM bookings WHERE id = $1", [body.parentBookingId],
+    )).rows[0];
+    if (!parent || parent.user_id !== (adminHospitalId || actorId) || parent.booking_type !== "consultation") {
+      throw new PatientFoundationError(403, "PATIENT_LEGACY_BOOKING_ACCESS_DENIED", "The previous consultation does not belong to this hospital.");
+    }
+    if (parent.patient_id) {
+      throw new PatientFoundationError(409, "PATIENT_LEGACY_ENTRY_UNSUPPORTED", "Use New Consultation and select this patient instead of the legacy follow-up link.");
+    }
+    // Keep the existing legacy follow-up path, including its eligibility and charges.
+    return { plan: null };
+  }
+  const status = await registryContextForActor(actorId, adminHospitalId);
+  if (!status.enabled) {
+    if (body.patientRegistryVersion != null || body.selectedPatientId != null) {
+      throw new PatientFoundationError(409, "PATIENT_REGISTRY_INACTIVE", "The patient workflow is not activated for this hospital. Refresh the booking form.");
+    }
+    return { plan: null };
+  }
+  if (!status.ready) throw new PatientFoundationError(409, "PATIENT_REGISTRY_NOT_READY", "Ask Admin to verify the hospital city and account configuration.");
+  if (body.patientRegistryVersion !== 1) throw new PatientFoundationError(426, "PATIENT_CLIENT_UPDATE_REQUIRED", "Update the app or refresh the Web page before booking for this hospital.");
+  const parsed = selection.safeParse(body);
+  if (!parsed.success) throw new PatientFoundationError(400, "PATIENT_SELECTION_INVALID", "Choose an existing patient or New patient and retry the booking.");
+  const scope = await resolvePatientHospitalScope(actorId, adminHospitalId);
+  const { patientRegistryRequestId, ...input } = body;
+  const plan: PatientBookingPlan = {
+    scope, key: parsed.data.patientRegistryRequestId,
+    fingerprint: createHash("sha256").update(canonical(input)).digest("hex"),
+    selectedPatientId: parsed.data.selectedPatientId,
+    phones: bookingPhones(body, parsed.data.patientMobileNumbers || []),
+  };
+  const replay = await findPatientBookingReplay(plan);
+  if (replay) return { plan, replay };
+  if (plan.selectedPatientId) {
+    // Preflight ownership without a long-lived connection; re-read under the final transaction.
+    plan.profile = await getPatient(scope, plan.selectedPatientId);
+  } else {
+    plan.draft = validatePatientDraft({
+      fullName: body.patientName, age: typeof body.patientAge === "number" ? body.patientAge :
+        typeof body.patientAge === "string" && body.patientAge.trim() ? Number(body.patientAge) : NaN,
+      sex: typeof body.patientGender === "string" ? body.patientGender.toLowerCase() : body.patientGender,
+      mobileNumbers: plan.phones,
+    });
+    plan.identity = await reservePatientIdentity(scope);
+  }
+  return { plan };
+}
+
+export function applyPatientBookingSnapshot(plan: PatientBookingPlan | null, data: Record<string, any>): void {
+  if (plan?.profile) {
+    data.patientName = plan.profile.fullName;
+    data.patientAge = plan.profile.age;
+    data.patientGender = plan.profile.sex;
+  }
+}
+
+export async function findPatientBookingReplay(plan: PatientBookingPlan, client: PatientSql = getPool()): Promise<Booking | undefined> {
+  await requireActiveRegistry(plan.scope, client);
+  const [booking] = await patientDb(client).select({
+    ...getTableColumns(bookings), perfusionPatientId: patients.perfusionPatientId,
+  }).from(bookings).leftJoin(patients, patientJoin).where(and(
+    eq(bookings.userId, plan.scope.hospitalAccountId), eq(bookings.patientRegistryRequestId, plan.key),
+  )).limit(1);
+  if (booking && booking.patientRegistryRequestFingerprint !== plan.fingerprint) {
+    throw new PatientFoundationError(409, "PATIENT_BOOKING_RETRY_CHANGED", "This request key was already used for different booking details. Restart the booking submission.");
+  }
+  return booking;
+}
+
+/** Serialize only identical submissions, then recheck before callback/user row locks. */
+export async function lockPatientBookingRequest(plan: PatientBookingPlan, client: PoolClient): Promise<Booking | undefined> {
+  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`patient-booking:${plan.scope.hospitalAccountId}:${plan.key}`]);
+  return findPatientBookingReplay(plan, client);
+}
+
+/** Caller owns transaction: patient + phones + booking + Case File commit together. */
+export async function createPatientConsultationBooking(plan: PatientBookingPlan, data: InsertBooking, client: PoolClient, clinicalFields?: ConsultationClinicalFields): Promise<Booking> {
+  await requireActiveRegistry(plan.scope, client);
+  let profile: { id: string; fullName: string; age: number; sex: string; perfusionPatientId: string };
+  if (plan.selectedPatientId) {
+    const row = (await client.query(
+      `SELECT id, full_name AS "fullName", age, sex, perfusion_patient_id AS "perfusionPatientId"
+       FROM patients WHERE id = $1 AND hospital_account_id = $2 FOR SHARE`,
+      [plan.selectedPatientId, plan.scope.hospitalAccountId],
+    )).rows[0];
+    if (!row) throw new PatientFoundationError(404, "PATIENT_NOT_FOUND", "Patient not found in this hospital.");
+    profile = row;
+    await addPatientPhoneNumbers(plan.scope, profile.id, plan.phones, client);
+  } else {
+    if (!plan.identity || !plan.draft) throw new PatientFoundationError(409, "PATIENT_RESERVATION_MISSING", "Restart the booking submission.");
+    profile = await createPatient(plan.scope, plan.draft, { client, identity: plan.identity });
+  }
+  const transaction = patientDb(client);
+  const [booking] = await transaction.insert(bookings).values({
+    ...data, userId: plan.scope.hospitalAccountId, patientId: profile.id,
+    patientName: profile.fullName, patientAge: profile.age, patientGender: profile.sex,
+    patientRegistryRequestId: plan.key, patientRegistryRequestFingerprint: plan.fingerprint,
+  } as typeof bookings.$inferInsert).returning();
+  if (clinicalFields) {
+    await transaction.insert(caseFileSummaries).values({
+      id: randomUUID(), bookingId: booking!.id, ...buildConsultationCaseFileSummaryValues(booking!, clinicalFields),
+    });
+  }
+  return { ...booking!, perfusionPatientId: profile.perfusionPatientId };
+}

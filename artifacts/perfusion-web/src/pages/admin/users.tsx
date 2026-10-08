@@ -45,6 +45,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Users, Shield, Building, User, Loader2, Edit2, Camera, Upload, FileText } from "lucide-react";
 import { ImageCropDialog } from "@/components/ui/image-crop-dialog";
 import { apiRequest } from "@/lib/queryClient";
+import { getGetPatientRegistryContextQueryKey, useSetHospitalPatientCity } from "@workspace/api-client-react";
 
 const editProfileSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
@@ -71,6 +72,7 @@ export default function AdminUsersPage() {
   const [photoCropRaw, setPhotoCropRaw] = useState<File | null>(null);
   const [pendingPhotoUrl, setPendingPhotoUrl] = useState<string | null>(null);
   const [regDocUploading, setRegDocUploading] = useState(false);
+  const [hospitalCity, setHospitalCity] = useState("");
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   const { data: users = [], isLoading } = useQuery<any[]>({
@@ -132,6 +134,16 @@ export default function AdminUsersPage() {
       toast({ title: "Failed to update profile", variant: "destructive" });
     },
   });
+  const setHospitalPatientCity = useSetHospitalPatientCity({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+        queryClient.invalidateQueries({ queryKey: getGetPatientRegistryContextQueryKey() });
+        toast({ title: "Verified hospital city saved", description: "This records city configuration only; it does not activate the patient registry." });
+      },
+      onError: (error) => toast({ title: "Could not save verified city", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" }),
+    },
+  });
 
   const form = useForm<EditProfileFormData>({
     resolver: zodResolver(editProfileSchema),
@@ -149,6 +161,7 @@ export default function AdminUsersPage() {
 
   const openEditDialog = (user: any) => {
     setEditingUser(user);
+    setHospitalCity(user.hospitalCity || "");
     setPendingPhotoUrl(null);
     form.reset({
       firstName: user.firstName || "",
@@ -181,7 +194,17 @@ export default function AdminUsersPage() {
 
   const onSubmit = (data: EditProfileFormData) => {
     if (!editingUser) return;
-    updateProfileMutation.mutate({
+    const city = hospitalCity.trim();
+    const existingCity = (editingUser.hospitalCity || "").trim();
+    if (editingUser.role === "care_seeker" && existingCity && !city) {
+      toast({ title: "Verified city is required", description: "Enter a verified city of at least 3 characters, or restore the current value.", variant: "destructive" });
+      return;
+    }
+    if (editingUser.role === "care_seeker" && city && city.length < 3) {
+      toast({ title: "City name is too short", description: "Enter at least 3 characters for the verified city.", variant: "destructive" });
+      return;
+    }
+    const saveProfile = () => updateProfileMutation.mutate({
       userId: editingUser.id,
       data: {
         ...data,
@@ -189,6 +212,11 @@ export default function AdminUsersPage() {
         profileImageUrl: pendingPhotoUrl || editingUser.profileImageUrl || undefined,
       },
     });
+    if (editingUser.role === "care_seeker" && city && city !== existingCity) {
+      setHospitalPatientCity.mutate({ userId: editingUser.id, data: { hospitalCity: city } }, { onSuccess: saveProfile });
+      return;
+    }
+    saveProfile();
   };
 
   const getRoleIcon = (role: string) => {
@@ -445,6 +473,19 @@ export default function AdminUsersPage() {
                     </FormItem>
                   )}
                 />
+                {editingUser?.role === "care_seeker" && (
+                  <div className="space-y-2">
+                    <FormLabel htmlFor="admin-verified-hospital-city">Verified hospital city</FormLabel>
+                    <Input
+                      id="admin-verified-hospital-city"
+                      value={hospitalCity}
+                      onChange={(event) => setHospitalCity(event.target.value)}
+                      placeholder="City confirmed with the hospital"
+                      data-testid="input-admin-verified-hospital-city"
+                    />
+                    <p className="text-xs text-muted-foreground">Used for this hospital’s patient registry identity. Saving the city does not activate the registry.</p>
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
@@ -504,10 +545,10 @@ export default function AdminUsersPage() {
             <Button
               type="submit"
               form="admin-edit-profile-form"
-              disabled={updateProfileMutation.isPending}
+              disabled={updateProfileMutation.isPending || setHospitalPatientCity.isPending}
               data-testid="button-admin-save-profile"
             >
-              {updateProfileMutation.isPending ? (
+              {updateProfileMutation.isPending || setHospitalPatientCity.isPending ? (
                 <><Loader2 className="h-4 w-4 animate-spin mr-2" />Saving...</>
               ) : "Save Profile"}
             </Button>
