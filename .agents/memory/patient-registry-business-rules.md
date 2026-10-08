@@ -3,13 +3,13 @@ name: Hospital patient registry business rules
 description: Finalized patient, follow-up and billing requirements across Web and Mobile; architecture approval is separate from milestone implementation authorization.
 ---
 
-Patients belong to a Seeker Hospital entity, not an individual Seeker account. Multiple approved Seeker users share that hospital's patient database and future patient history. No cross-hospital patient directory is permitted. Provider organizations and their consultant identities remain separate.
+Each Seeker Hospital uses one shared hospital login. There must be no separate individual doctor/staff user accounts inside a hospital and no Admin-managed hospital-membership workflow. Patients and future history belong to that existing hospital login. No cross-hospital patient directory is permitted. Provider organizations and consultant identities remain separate.
 
-Reuse the existing Seeker Hospital/account representation. Do not introduce a duplicate hospital entity/table; extend the existing account relationship where necessary.
+Reuse the existing Seeker Hospital/account representation directly. Do not introduce a duplicate hospital entity/table, staff-account hierarchy or membership-mapping prerequisite. Existing callback devices/staff labels are not individual user accounts.
 
-**Why:** The user explicitly corrected the proposed new hospital entity: the existing system already represents Seeker Hospitals correctly.
+**Why:** The user explicitly corrected both the proposed duplicate hospital entity and the separate-user assumption: hospital staff share one login only.
 
-**How to apply:** Preserve account identities for authorship and operational ownership, but use verified hospital membership for patient isolation. Do not infer membership from matching names or addresses.
+**How to apply:** Use the authenticated shared hospital account ID as patient ownership and isolation scope. Do not route Seeker access through an individual-to-hospital account link, add membership approvals or change staff/callback-device behavior.
 
 The permanent profile contains only full name, recorded age, sex, Perfusion Patient ID and multiple mobile numbers. Seekers cannot edit identity/demographics; there is no normal deletion or separate Add Patient workflow. Selecting a patient links the booking; not selecting one creates a patient during booking. New phone numbers are appended. Existing UHID remains case/booking-specific.
 

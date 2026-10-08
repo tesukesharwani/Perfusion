@@ -43,8 +43,8 @@ export const users = pgTable("users", {
   hospitalAddress: varchar("hospital_address", { length: 500 }),
   hospitalRegistrationNo: varchar("hospital_registration_no", { length: 100 }),
   hospitalRegisteredOrg: varchar("hospital_registered_org", { length: 255 }),
-  // NULL denotes the existing hospital account itself. Linked doctor accounts
-  // must be explicitly associated with that canonical account, never name-matched.
+  // Unused nullable foundation metadata, not a staff-account feature.
+  // Patient ownership uses the hospital's shared login ID directly.
   seekerHospitalAccountId: varchar("seeker_hospital_account_id").references((): AnyPgColumn => users.id, { onDelete: "restrict" }),
   hospitalCity: varchar("hospital_city", { length: 255 }),
   patientIdPrefix: varchar("patient_id_prefix", { length: 6 }),

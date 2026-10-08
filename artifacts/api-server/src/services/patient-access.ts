@@ -17,13 +17,12 @@ type Account = {
   role: string | null;
   isActive: boolean | null;
   approvalStatus: string | null;
-  hospitalAccountId: string | null;
 };
 
 async function account(sql: PatientSql, id: string, lock: boolean): Promise<Account | undefined> {
   return (await sql.query<Account>(
-    `SELECT id, role, is_active AS "isActive", approval_status AS "approvalStatus",
-       seeker_hospital_account_id AS "hospitalAccountId" FROM users WHERE id = $1${lock ? " FOR SHARE" : ""}`,
+    `SELECT id, role, is_active AS "isActive", approval_status AS "approvalStatus"
+       FROM users WHERE id = $1${lock ? " FOR SHARE" : ""}`,
     [id],
   )).rows[0];
 }
@@ -35,17 +34,19 @@ async function validateScope(scope: PatientHospitalScope, sql: PatientSql, lock:
   }
   if (actor.role !== "admin" && (actor.role !== "care_seeker" ||
       actor.approvalStatus !== "approved" ||
-      (actor.hospitalAccountId || actor.id) !== scope.hospitalAccountId)) {
+      actor.id !== scope.hospitalAccountId)) {
     throw new PatientFoundationError(403, "PATIENT_ACCESS_DENIED", "Patient access denied.");
   }
   const hospital = actor.id === scope.hospitalAccountId ? actor : await account(sql, scope.hospitalAccountId, lock);
   if (!hospital || hospital.role !== "care_seeker" || hospital.isActive !== true ||
-      hospital.approvalStatus !== "approved" || hospital.hospitalAccountId !== null) {
+      hospital.approvalStatus !== "approved") {
     throw new PatientFoundationError(403, "HOSPITAL_ACCOUNT_INVALID", "An approved canonical Seeker Hospital account is required.");
   }
 }
 
 /** actorUserId must come from authenticated server identity, never request input.
+ * A Seeker Hospital has one shared login: its own user ID is the patient owner.
+ * Do not resolve separate staff accounts through an account-membership link.
  * Admin operations require an explicit hospital context; there is no global scope.
  */
 export async function resolvePatientHospitalScope(actorUserId: string, hospitalAccountId?: string): Promise<PatientHospitalScope> {
@@ -53,7 +54,7 @@ export async function resolvePatientHospitalScope(actorUserId: string, hospitalA
   if (!actor || (actor.role === "admin" && !hospitalAccountId)) {
     throw new PatientFoundationError(403, "HOSPITAL_CONTEXT_REQUIRED", "An authorized hospital context is required.");
   }
-  const canonicalId = actor.role === "admin" ? hospitalAccountId! : actor.hospitalAccountId || actor.id;
+  const canonicalId = actor.role === "admin" ? hospitalAccountId! : actor.id;
   if (hospitalAccountId && hospitalAccountId !== canonicalId) {
     throw new PatientFoundationError(403, "PATIENT_ACCESS_DENIED", "Patient access denied.");
   }
@@ -63,7 +64,7 @@ export async function resolvePatientHospitalScope(actorUserId: string, hospitalA
   return scope;
 }
 
-/** Revalidate membership on every operation, including inside write transactions. */
+/** Revalidate account authorization on every operation, including write transactions. */
 export async function authorizePatientScope(scope: PatientHospitalScope, sql: PatientSql = getPool(), lock = false): Promise<void> {
   if (!issuedScopes.has(scope)) {
     throw new PatientFoundationError(403, "PATIENT_ACCESS_DENIED", "An authenticated hospital scope is required.");
