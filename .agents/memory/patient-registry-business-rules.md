@@ -23,11 +23,11 @@ Patient IDs use three hospital letters, three city letters and a five-digit sequ
 
 **How to apply:** Resolve collision-safe allocation and capacity in the architecture; do not silently change the requested format or rewrite signed historical documents.
 
-Follow-up classification is server-owned: same Seeker Hospital, same permanent patient and same consultant, using scheduled consultation times and the most recent consultation with that consultant within 168 hours. The previous scheduled time must be strictly earlier than the new scheduled time; a future scheduled consultation must never count as previous. Specialty changes do not change consultant identity. No Seeker override is allowed.
+Follow-up classification is server-owned: same Seeker Hospital, same permanent patient and same consultant, using scheduled consultation times and the most recent completed consultation with that consultant within 168 hours. Only completed consultations qualify; draft, cancelled, failed, scheduled, ongoing and paused consultations do not. The previous scheduled time must be strictly earlier than the new scheduled time; a future scheduled consultation must never count as previous. Specialty changes do not change consultant identity. No Seeker override is allowed.
 
 **Why:** Booking creation time, provider organization and manually supplied follow-up flags do not implement the finalized business rule.
 
-**How to apply:** Keep new booking classification separate from clinical review entries and follow-up access controls. Do not infer additional status-eligibility rules from the scheduled-time requirement.
+**How to apply:** Keep new booking classification separate from clinical review entries and follow-up access controls. Do not widen completed-only eligibility based on the timestamp alone.
 
 Default Seeker charges are INR 1500 First / 1250 Follow-up; default consultant payouts are INR 1000 First / 750 Follow-up. Consultant-specific payouts can differ by category. Global/hospital discounts are separate by category and use one percentage or fixed method. Future configuration changes cannot silently reprice saved consultations/invoices.
 
@@ -40,6 +40,18 @@ The latest applicable pricing/discount configuration action wins across global a
 **Why:** The user explicitly rejected permanent hospital-specific precedence and confirmed that a newer global action applies to hospitals with older individual configurations.
 
 **How to apply:** Select the latest applicable action for the consultation category, retain deterministic ordering, and never silently reprice existing consultations/invoices.
+
+Pricing/discount configuration, invoice adjustments, payment marking/reversal and consultant payout adjustments are Admin-only. Seekers view relevant billing; patient-history access grants no payment, calling/callback or signing rights. Invoice revisions cannot reduce the charge below money already paid; return a clear error. No credit/refund system belongs to this feature.
+
+**Why:** The user explicitly resolved financial permissions and overpayment-adjustment handling.
+
+**How to apply:** Preserve operational permissions separately from hospital-level history authorization. Do not add Seeker financial controls or a credit/refund subsystem.
+
+Activate the new workflow for a hospital only when compatible Web and Mobile versions are ready. No silent fallback may create duplicate patients or bypass new logic. Legacy bookings remain accessible, and old follow-up entry points must not be retrofitted into the new patient system.
+
+**Why:** The user explicitly resolved the release boundary to protect both existing clients.
+
+**How to apply:** Keep foundation work inactive and additive until separately authorized activation. Do not interpret old client requests as implicit patient-selection intent.
 
 Implementation must cover existing Web and Mobile, with backward-compatible rollout and controlled activation. Architecture approval is not implementation authorization: each shared-impact milestone requires an explanation of affected areas, Mobile impact and protection, followed by separate user confirmation.
 

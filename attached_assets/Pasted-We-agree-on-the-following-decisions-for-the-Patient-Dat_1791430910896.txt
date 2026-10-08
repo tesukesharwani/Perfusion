@@ -1,0 +1,78 @@
+We agree on the following decisions for the Patient Database + Follow-up + Pricing/Billing architecture:
+
+1. FOLLOW-UP ELIGIBILITY
+- ONLY completed consultations can qualify as the previous consultation.
+- Draft, cancelled, failed, scheduled, ongoing, or paused consultations do NOT qualify.
+- Follow-up = same Seeker Hospital + same Patient + same individual Consultant + previous consultation scheduled earlier than the new consultation + within 168 hours.
+- Different consultant = First consultation, even for the same patient/specialty.
+- Classification must be server-owned.
+
+2. FINANCIAL PERMISSIONS
+- Pricing/discount configuration, invoice adjustments, payment marking/reversal, and consultant payout adjustments are Admin-only.
+- Seeker users can view relevant billing information but cannot perform financial controls.
+- Patient history access must remain separate from payment, calling/callback, or signing permissions.
+
+3. ACTIVATION
+- New patient/follow-up/pricing workflow will be activated for a hospital only when compatible Web + Mobile versions are ready.
+- No silent fallback that creates duplicate patients or bypasses the new logic.
+- Existing legacy bookings remain accessible.
+- Do not retrofit old legacy follow-up entry points into the new patient system.
+
+4. INVOICE REDUCTION
+- An invoice cannot be reduced below the amount already paid.
+- Block such an adjustment with a clear error.
+- No credit/refund system is part of this feature.
+
+NOW AUTHORIZE ONLY MILESTONE 1:
+
+Build the patient-foundation layer only.
+
+Milestone 1 scope:
+- Patient table/model.
+- Hospital-scoped patient ownership using the EXISTING canonical Seeker Hospital/account relationship. Do NOT create a duplicate Seeker Hospital entity.
+- Patient phone-number structure supporting multiple numbers.
+- Server-side Perfusion Patient ID generation using the agreed format:
+  [first 3 letters hospital] + [first 3 letters city] + [5-digit sequential number]
+  Example: VAGBIL00001.
+- Internal immutable database patient key must remain separate from the human-facing Patient ID.
+- Patient ID must be unique, permanent, never reused, and generated server-side.
+- Hospital prefix should be frozen once established.
+- Add nullable patient linkage to bookings only where required for future integration; do not change existing booking behavior yet.
+- Add the necessary authorization/data-access foundation to guarantee hospital isolation.
+- Preserve all existing patient fields and legacy bookings.
+
+DO NOT IMPLEMENT YET:
+- Patient search/autocomplete UI.
+- Add Patient screen.
+- Follow-up classification.
+- Pricing/discount changes.
+- Invoice changes.
+- Payment changes.
+- Patient history UI.
+- PDF/receipt changes.
+- Mobile UI changes.
+- Activation for any hospital.
+
+IMPORTANT MOBILE/WEB SAFETY:
+Before implementation, explicitly identify which new schema/API/storage changes are shared by Mobile and Web and whether they can affect the nearly-ready Mobile app.
+
+Because this milestone is backend/schema foundation only, keep it additive and backward-compatible. Existing Mobile and Web workflows must continue working exactly as before.
+
+Before making any code changes, provide:
+1. What you understand.
+2. Exact files/tables/services you will modify.
+3. Confirmation that the existing Seeker Hospital/account relationship will be reused.
+4. Mobile/Web impact and mitigation.
+5. Any schema migration or compatibility risk.
+
+Then STOP and wait for my confirmation.
+
+Do not implement until I confirm.
+
+Constraints:
+- Find the actual existing architecture before changing it.
+- Smallest clean implementation only.
+- No broad refactoring or cleanup.
+- Do not create duplicate authorities/entities.
+- Do not alter existing pricing, follow-up, billing, payment, or consultation behavior.
+- Do not spend time testing after implementation; I will test it myself.
