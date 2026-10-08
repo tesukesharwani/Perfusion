@@ -51,7 +51,7 @@ Activate the new workflow for a hospital only when compatible Web and Mobile ver
 
 **Why:** Compatible clients are required for correct operation. On 2026-10-08 the user clarified that operations are paused during the transition and will resume only after all work is complete; protecting ongoing live operations is not a current constraint.
 
-**How to apply:** Keep the workflow inactive until final go-live approval, with compatible Web and Mobile releases ready. Do not require a phased hospital rollout on the assumption that operations are live. The paused transition is not permission to activate, delete data or remove access controls. Do not interpret old client requests as implicit patient-selection intent.
+**How to apply:** Keep the workflow inactive until explicitly authorized testing or go-live activation, with compatible Web and Mobile versions ready. The user clarified that APK checks require activation before business operations resume; testing activation and operational go-live are distinct. Activate only the authorized hospital scope on the backend the APK actually uses. Do not require a phased hospital rollout on the assumption that operations are live. The paused transition is not permission to activate all hospitals, delete data or remove access controls. Do not interpret old client requests as implicit patient-selection intent.
 
 Implementation must cover existing Web and Mobile, with backward-compatible rollout and controlled activation. Architecture approval is not implementation authorization: each shared-impact milestone requires an explanation of affected areas, Mobile impact and protection, followed by separate user confirmation.
 
