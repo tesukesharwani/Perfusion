@@ -48,3 +48,4 @@
 - [Mobile Light Mode policy](mobile-light-mode-policy.md) — both roles stay light regardless of saved preferences or system appearance; Dark Mode needs a complete, approved design.
 - [Browser verification runtime](browser-verification-runtime.md) — testing-helper support can differ from its skill; keep browser fixtures separate from app auth and real data.
 - [Hospital patient registry rules](patient-registry-business-rules.md) — shared hospital login, permanent IDs, scheduled-time follow-ups, Admin-only billing and controlled cross-client rollout.
+- [Expo restart readiness](expo-restart-readiness.md) — an old Metro listener can make a restart appear successful while the new process waits for a port prompt.

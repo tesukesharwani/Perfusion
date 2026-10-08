@@ -28,6 +28,7 @@ type AccountProfile = {
   phone?: string;
   hospitalName?: string;
   hospitalAddress?: string;
+  hospitalCity?: string;
 };
 
 type FormValues = {
@@ -35,6 +36,7 @@ type FormValues = {
   phone: string;
   hospitalName: string;
   hospitalAddress: string;
+  hospitalCity: string;
 };
 
 type FormField = keyof FormValues;
@@ -124,6 +126,7 @@ function SeekerProfileForm({
     phone: account.phone || "",
     hospitalName: account.hospitalName || "",
     hospitalAddress: account.hospitalAddress || "",
+    hospitalCity: account.hospitalCity || "",
   }));
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [saveError, setSaveError] = useState("");
@@ -143,6 +146,10 @@ function SeekerProfileForm({
     }
     if (values.hospitalName.trim().length < 2) errors.hospitalName = "Enter your hospital name.";
     if (values.hospitalAddress.trim().length < 5) errors.hospitalAddress = "Enter a complete hospital address.";
+    if (values.hospitalCity.trim().length > 255 ||
+      values.hospitalCity.normalize("NFKD").replace(/[^a-zA-Z]/g, "").length < 3) {
+      errors.hospitalCity = "Enter the city (at least three English letters).";
+    }
     if (Object.keys(errors).length) {
       setFieldErrors(errors);
       return;
@@ -162,10 +169,12 @@ function SeekerProfileForm({
           phone: values.phone.trim() || null,
           hospitalName: values.hospitalName.trim(),
           hospitalAddress: values.hospitalAddress.trim(),
+          hospitalCity: values.hospitalCity.trim(),
         },
       });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["seeker-profile-account", account.id] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/patients/context"] }),
         refreshUser(),
       ]);
       router.back();
@@ -238,6 +247,9 @@ function SeekerProfileForm({
         colors={colors}
         testID="seeker-profile-hospital-name"
       />
+      <ProfileField label="CITY *" value={values.hospitalCity}
+        onChangeText={(value) => setField("hospitalCity", value)}
+        error={fieldErrors.hospitalCity} colors={colors} testID="seeker-profile-hospital-city" />
       <ProfileField
         label="HOSPITAL ADDRESS"
         value={values.hospitalAddress}

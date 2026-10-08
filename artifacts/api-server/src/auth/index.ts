@@ -83,6 +83,7 @@ export async function createUser(data: {
   verificationCodeExpiresAt?: Date;
   hospitalName?: string;
   hospitalAddress?: string;
+  hospitalCity?: string;
   hospitalRegistrationNo?: string;
   hospitalRegisteredOrg?: string;
   registrationDocumentUrl?: string;
@@ -103,6 +104,7 @@ export async function createUser(data: {
       verificationCodeExpiresAt: data.verificationCodeExpiresAt,
       hospitalName: data.hospitalName,
       hospitalAddress: data.hospitalAddress,
+      hospitalCity: (data.role || "care_seeker") === "care_seeker" ? data.hospitalCity : undefined,
       hospitalRegistrationNo: data.hospitalRegistrationNo,
       hospitalRegisteredOrg: data.hospitalRegisteredOrg,
       registrationDocumentUrl: data.registrationDocumentUrl,
@@ -258,6 +260,7 @@ export async function completeUserProfile(userId: string, data: {
   role: UserRole;
   hospitalName: string;
   hospitalAddress: string;
+  hospitalCity?: string;
   hospitalRegistrationNo: string;
   hospitalRegisteredOrg?: string;
   registrationDocumentUrl?: string;
@@ -269,6 +272,7 @@ export async function completeUserProfile(userId: string, data: {
       role: data.role,
       hospitalName: data.hospitalName,
       hospitalAddress: data.hospitalAddress,
+      hospitalCity: data.role === "care_seeker" ? data.hospitalCity : undefined,
       hospitalRegistrationNo: data.hospitalRegistrationNo,
       hospitalRegisteredOrg: data.hospitalRegisteredOrg,
       registrationDocumentUrl: data.registrationDocumentUrl,

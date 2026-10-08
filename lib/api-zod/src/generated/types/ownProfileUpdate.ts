@@ -33,6 +33,12 @@ export interface OwnProfileUpdate {
      */
   hospitalAddress?: string | null;
   /**
+     * Seeker hospital City. Editing it never changes existing permanent Patient IDs.
+     * @minLength 3
+     * @maxLength 255
+     */
+  hospitalCity?: string;
+  /**
      * @maxLength 255
      * @nullable
      */

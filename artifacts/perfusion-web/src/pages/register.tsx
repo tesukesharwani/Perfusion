@@ -27,13 +27,17 @@ const registerSchema = z.object({
   role: z.enum(["care_seeker", "provider"]),
   hospitalName: z.string().min(2, "Hospital name is required"),
   hospitalAddress: z.string().min(5, "Hospital address is required"),
+  hospitalCity: z.string().trim().max(255).optional(),
   hospitalRegistrationNo: z.string().min(1, "Registration number is required"),
   hospitalRegisteredOrg: z.string().min(2, "Registered organization is required"),
   phone: z.string().optional(),
   providerType: z.enum(["lab", "consultant", "hospital", "transport"]).optional(),
   description: z.string().optional(),
   location: z.string().optional(),
-}).refine((data) => data.password === data.confirmPassword, {
+}).refine(data => data.role !== "care_seeker" ||
+  (data.hospitalCity || "").normalize("NFKD").replace(/[^a-zA-Z]/g, "").length >= 3,
+  { message: "City is required (at least three English letters)", path: ["hospitalCity"] })
+  .refine((data) => data.password === data.confirmPassword, {
   message: "Passwords don't match",
   path: ["confirmPassword"],
 }).refine((data) => {
@@ -71,6 +75,7 @@ export default function RegisterPage() {
       role: "care_seeker",
       hospitalName: "",
       hospitalAddress: "",
+      hospitalCity: "",
       hospitalRegistrationNo: "",
       hospitalRegisteredOrg: "",
       phone: "+91",
@@ -432,6 +437,14 @@ export default function RegisterPage() {
                 </>
               )}
 
+              {selectedRole === "care_seeker" && (
+                <FormField control={form.control} name="hospitalCity" render={({ field }) => (
+                  <FormItem><FormLabel>City *</FormLabel>
+                    <FormControl><Input placeholder="Hospital city" maxLength={255} {...field} data-testid="input-hospital-city" /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              )}
               <FormField
                 control={form.control}
                 name="hospitalAddress"

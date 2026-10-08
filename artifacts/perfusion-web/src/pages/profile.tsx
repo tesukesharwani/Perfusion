@@ -39,6 +39,7 @@ const personalSchema = z.object({
 const fullAccountSchema = personalSchema.extend({
   hospitalName: z.string().optional(),
   hospitalAddress: z.string().optional(),
+  hospitalCity: z.string().trim().max(255).optional(),
   hospitalRegistrationNo: z.string().optional(),
   hospitalRegisteredOrg: z.string().optional(),
 });
@@ -573,7 +574,10 @@ export default function ProfilePage() {
   });
 
   const fullAccountForm = useForm<FullAccountFormData>({
-    resolver: zodResolver(fullAccountSchema),
+    resolver: zodResolver(user?.role === "care_seeker" ? fullAccountSchema.refine(
+      data => (data.hospitalCity || "").normalize("NFKD").replace(/[^a-zA-Z]/g, "").length >= 3,
+      { message: "City is required (at least three English letters)", path: ["hospitalCity"] },
+    ) : fullAccountSchema),
     values: user
       ? {
           firstName: user.firstName || "",
@@ -582,6 +586,7 @@ export default function ProfilePage() {
           email: user.email || "",
           hospitalName: user.hospitalName || "",
           hospitalAddress: user.hospitalAddress || "",
+          hospitalCity: user.hospitalCity || "",
           hospitalRegistrationNo: user.hospitalRegistrationNo || "",
           hospitalRegisteredOrg: user.hospitalRegisteredOrg || "",
         }
@@ -607,6 +612,7 @@ export default function ProfilePage() {
     },
     onSuccess: (updated) => {
       queryClient.setQueryData(["/api/auth/user"], updated);
+      queryClient.invalidateQueries({ queryKey: ["/api/patients/context"] });
       toast({ title: "Profile updated", description: "Your profile details have been saved." });
     },
     onError: () => {
@@ -1461,6 +1467,14 @@ export default function ProfilePage() {
                   <FormMessage />
                 </FormItem>
               )} />
+              {user?.role === "care_seeker" && (
+                <FormField control={fullAccountForm.control} name="hospitalCity" render={({ field }) => (
+                  <FormItem><FormLabel>City *</FormLabel>
+                    <FormControl><Input placeholder="Hospital city" maxLength={255} {...field} data-testid="input-hospital-city" /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              )}
               <FormField control={fullAccountForm.control} name="hospitalAddress" render={({ field }) => (
                 <FormItem><FormLabel>Address</FormLabel><FormControl><Textarea placeholder="Full address including city, state, and PIN code" {...field} data-testid="input-hospital-address" /></FormControl><FormMessage /></FormItem>
               )} />

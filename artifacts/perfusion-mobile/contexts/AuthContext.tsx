@@ -79,6 +79,7 @@ export interface User {
   phone?: string;
   hospitalName?: string;
   hospitalAddress?: string;
+  hospitalCity?: string;
   city?: string;
   location?: string;
   googleId?: string;
@@ -104,6 +105,7 @@ export interface RegistrationInput {
   lastName: string;
   hospitalName: string;
   hospitalAddress: string;
+  hospitalCity?: string;
   hospitalRegistrationNo: string;
   hospitalRegisteredOrg: string;
   registrationDocumentUrl?: string;
@@ -117,6 +119,7 @@ export interface ProfileCompletionInput {
   role: "care_seeker" | "provider";
   hospitalName: string;
   hospitalAddress: string;
+  hospitalCity?: string;
   hospitalRegistrationNo: string;
   hospitalRegisteredOrg: string;
   phone?: string;
@@ -172,6 +175,7 @@ function normalizeUser(data: Record<string, unknown>): User {
     phone: typeof data.phone === "string" ? data.phone : undefined,
     hospitalName,
     hospitalAddress,
+    hospitalCity: typeof data.hospitalCity === "string" ? data.hospitalCity : undefined,
     city,
     location,
     googleId: typeof data.googleId === "string" ? data.googleId : undefined,

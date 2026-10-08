@@ -243,7 +243,7 @@ export default function ProfileScreen() {
         <ProfileRow
           icon="business-outline"
           label="Hospital"
-          value={[user?.hospitalName, user?.hospitalAddress || user?.location || user?.city].filter(Boolean).join(" · ")}
+          value={[user?.hospitalName, user?.hospitalCity, user?.hospitalAddress || user?.location || user?.city].filter(Boolean).join(" · ")}
           colors={colors}
         />
         <View style={[styles.row, { borderBottomWidth: 0 }]}>

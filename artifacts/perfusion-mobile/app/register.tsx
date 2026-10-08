@@ -98,6 +98,7 @@ export default function RegisterScreen() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [hospitalName, setHospitalName] = useState("");
   const [hospitalAddress, setHospitalAddress] = useState("");
+  const [hospitalCity, setHospitalCity] = useState("");
   const [hospitalRegistrationNo, setHospitalRegistrationNo] = useState("");
   const [hospitalRegisteredOrg, setHospitalRegisteredOrg] = useState("");
   const [providerType, setProviderType] = useState<ProviderType>();
@@ -167,6 +168,11 @@ export default function RegisterScreen() {
       setError("Hospital or business address must be at least 5 characters.");
       return;
     }
+    if (role === "care_seeker" && (hospitalCity.trim().length > 255 ||
+      hospitalCity.normalize("NFKD").replace(/[^a-zA-Z]/g, "").length < 3)) {
+      setError("Enter the hospital city (at least three English letters).");
+      return;
+    }
     if (!hospitalRegistrationNo.trim()) {
       setError("Registration number is required.");
       return;
@@ -207,6 +213,7 @@ export default function RegisterScreen() {
         password,
         hospitalName: hospitalName.trim(),
         hospitalAddress: hospitalAddress.trim(),
+        hospitalCity: role === "care_seeker" ? hospitalCity.trim() : undefined,
         hospitalRegistrationNo: hospitalRegistrationNo.trim(),
         hospitalRegisteredOrg: hospitalRegisteredOrg.trim(),
         registrationDocumentUrl,
@@ -373,6 +380,10 @@ export default function RegisterScreen() {
                 testID="input-provider-description"
               />
             </>
+          )}
+          {role === "care_seeker" && (
+            <Field label="City *" value={hospitalCity} onChangeText={setHospitalCity}
+              placeholder="Hospital city" autoCapitalize="words" colors={colors} testID="input-hospital-city" />
           )}
           <Field
             label={role === "provider" ? "Business Address" : "Hospital Address"}

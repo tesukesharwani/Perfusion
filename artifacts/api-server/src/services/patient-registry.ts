@@ -10,12 +10,13 @@ const hospitalColumns = `id, role, is_active AS "isActive", approval_status AS "
   hospital_name AS "hospitalName", hospital_city AS "hospitalCity", patient_id_prefix AS prefix`;
 const prefixable = (value: string | null) => (value || "").normalize("NFKD").replace(/[^a-zA-Z]/g, "").length >= 3;
 function context(h: Hospital): RegistryContext {
+  const hospitalCity = h.hospitalCity?.trim() || null;
   return {
     // Universally available to Care Seeker hospitals, not an account-by-account opt-in.
     // Approval, identity configuration and hospital data isolation remain enforced.
-    enabled: true, protocolVersion: 2, hospitalCity: h.hospitalCity,
+    enabled: true, protocolVersion: 2, hospitalCity,
     ready: h.isActive === true && h.approvalStatus === "approved" &&
-      (!!h.prefix || (prefixable(h.hospitalName) && prefixable(h.hospitalCity))),
+      (!!h.prefix || (prefixable(h.hospitalName) && prefixable(hospitalCity))),
   };
 }
 
@@ -43,10 +44,10 @@ export async function requireActiveRegistry(scope: PatientHospitalScope, sql: Pa
   await authorizePatientScope(scope, sql);
   const status = await registryContextForActor(scope.actorUserId, scope.hospitalAccountId, sql);
   if (!status.enabled) throw new PatientFoundationError(403, "PATIENT_REGISTRY_INACTIVE", "The patient workflow is not activated for this hospital.");
-  if (!status.ready) throw new PatientFoundationError(409, "PATIENT_REGISTRY_NOT_READY", "Ask Admin to verify the hospital city and account configuration before booking.");
+  if (!status.ready) throw new PatientFoundationError(409, "PATIENT_REGISTRY_NOT_READY", "Add the hospital City in Profile and ensure the account is approved before booking.");
 }
 
-/** Explicit Admin city entry. No staff membership, address inference or activation. */
+/** Admin city editing preserves all existing permanent Patient IDs. */
 export async function setVerifiedHospitalCity(actorUserId: string, hospitalId: string, city: string): Promise<RegistryContext> {
   const value = city.trim();
   if (!value || value.length > 255 || !prefixable(value)) {

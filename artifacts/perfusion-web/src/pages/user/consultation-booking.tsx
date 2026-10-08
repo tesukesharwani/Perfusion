@@ -590,7 +590,7 @@ export default function ConsultationBookingPage() {
         toast({
           title: patientRegistryContext.data?.enabled && !patientRegistryContext.data.ready ? "Hospital registry setup required" : "Patient registry status is unavailable",
           description: patientRegistryContext.data?.enabled && !patientRegistryContext.data.ready
-            ? "Ask your Admin to complete the verified hospital-city configuration."
+            ? "Add your hospital City in Profile. The hospital account must also be approved."
             : "Retry loading hospital settings before submitting this booking.",
           variant: "destructive",
         });
@@ -625,7 +625,7 @@ export default function ConsultationBookingPage() {
         return;
       }
       if (!isFollowUpMode && patientRegistryContext.data?.enabled && !patientRegistryContext.data.ready) {
-        toast({ title: "Hospital registry setup required", description: "Ask your Admin to complete the verified hospital-city configuration.", variant: "destructive" });
+        toast({ title: "Hospital City required", description: "Add your hospital City in Profile. The hospital account must also be approved.", variant: "destructive" });
         return;
       }
       if (patientRegistryContext.data?.enabled && additionalPatientPhones.some((phone) => phone.trim() && !isValidPatientMobile(phone))) {
@@ -1618,7 +1618,7 @@ export default function ConsultationBookingPage() {
                   )}
                   {!isFollowUpMode && registryHospitalAccountId && patientRegistryContext.data?.enabled && !patientRegistryContext.data.ready && (
                     <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
-                      Hospital patient registry is not configured. Contact your Admin to record the verified hospital city before booking.
+                      Add your hospital City in Profile before booking. The hospital account must also be approved.
                     </div>
                   )}
                   {!isFollowUpMode && registryHospitalAccountId && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready && (

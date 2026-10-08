@@ -325,6 +325,9 @@ export const updateOwnProfileBodyHospitalNameMax = 255;
 
 export const updateOwnProfileBodyHospitalAddressMax = 500;
 
+export const updateOwnProfileBodyHospitalCityMin = 3;
+export const updateOwnProfileBodyHospitalCityMax = 255;
+
 export const updateOwnProfileBodyHospitalRegistrationNoMax = 255;
 
 export const updateOwnProfileBodyHospitalRegisteredOrgMax = 255;
@@ -337,6 +340,7 @@ export const UpdateOwnProfileBody = zod.object({
   "phone": zod.string().max(updateOwnProfileBodyPhoneMax).nullish(),
   "hospitalName": zod.string().max(updateOwnProfileBodyHospitalNameMax).nullish(),
   "hospitalAddress": zod.string().max(updateOwnProfileBodyHospitalAddressMax).nullish(),
+  "hospitalCity": zod.string().min(updateOwnProfileBodyHospitalCityMin).max(updateOwnProfileBodyHospitalCityMax).optional().describe('Seeker hospital City. Editing it never changes existing permanent Patient IDs.'),
   "hospitalRegistrationNo": zod.string().max(updateOwnProfileBodyHospitalRegistrationNoMax).nullish(),
   "hospitalRegisteredOrg": zod.string().max(updateOwnProfileBodyHospitalRegisteredOrgMax).nullish(),
   "profileImageUrl": zod.string().nullish(),

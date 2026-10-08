@@ -84,7 +84,7 @@ export async function preparePatientBooking(actorId: string, body: Record<string
     }
     return { plan: null };
   }
-  if (!status.ready) throw new PatientFoundationError(409, "PATIENT_REGISTRY_NOT_READY", "Ask Admin to verify the hospital city and account configuration.");
+  if (!status.ready) throw new PatientFoundationError(409, "PATIENT_REGISTRY_NOT_READY", "Add the hospital City in Profile and ensure the account is approved before booking.");
   if (body.patientRegistryVersion !== 2 || !body.patientPricingQuoteKey) throw new PatientFoundationError(426, "PATIENT_CLIENT_UPDATE_REQUIRED", "Update the app or refresh the Web page to review the current patient consultation price.");
   const parsed = selection.safeParse(body);
   if (!parsed.success) throw new PatientFoundationError(400, "PATIENT_SELECTION_INVALID", "Choose an existing patient or New patient and retry the booking.");

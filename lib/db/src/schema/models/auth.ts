@@ -82,6 +82,11 @@ export const loginSchema = z.object({
 });
 
 // Registration schema
+export const hospitalCitySchema = z.string().trim().min(3, "City is required")
+  .max(255, "City is too long")
+  .refine(value => value.normalize("NFKD").replace(/[^a-zA-Z]/g, "").length >= 3,
+    "Enter a city with at least three English letters");
+
 export const registerSchema = z.object({
   email: z.string().email("Invalid email address"),
   password: z.string().min(6, "Password must be at least 6 characters"),
@@ -90,6 +95,7 @@ export const registerSchema = z.object({
   role: z.enum(["care_seeker", "provider"]).default("care_seeker"),
   hospitalName: z.string().min(2, "Hospital name is required"),
   hospitalAddress: z.string().min(5, "Hospital address is required"),
+  hospitalCity: z.string().trim().max(255).optional(),
   hospitalRegistrationNo: z.string().min(1, "Registration number is required"),
   hospitalRegisteredOrg: z.string().min(2, "Registered organization is required"),
   registrationDocumentUrl: z.string().optional(),
@@ -98,6 +104,10 @@ export const registerSchema = z.object({
   providerType: z.enum(["lab", "consultant", "hospital", "transport", "teleradiology"]).optional(),
   description: z.string().optional(),
   location: z.string().optional(),
+}).superRefine((data, ctx) => {
+  if (data.role === "care_seeker" && !hospitalCitySchema.safeParse(data.hospitalCity).success) {
+    ctx.addIssue({ code: "custom", path: ["hospitalCity"], message: "City is required (at least three English letters)" });
+  }
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;

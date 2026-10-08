@@ -1340,6 +1340,7 @@ components:
         phone: { type: ["string", "null"], maxLength: 50 }
         hospitalName: { type: ["string", "null"], maxLength: 255 }
         hospitalAddress: { type: ["string", "null"], maxLength: 500 }
+        hospitalCity: { type: string, minLength: 3, maxLength: 255, description: "Seeker hospital City. Editing it never changes existing permanent Patient IDs." }
         hospitalRegistrationNo: { type: ["string", "null"], maxLength: 255 }
         hospitalRegisteredOrg: { type: ["string", "null"], maxLength: 255 }
         profileImageUrl: { type: ["string", "null"] }

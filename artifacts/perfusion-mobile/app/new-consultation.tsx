@@ -601,7 +601,7 @@ export default function NewConsultationScreen() {
           ) : null}
           {seeker && patientRegistryContext.isLoading ? <Text accessibilityLiveRegion="polite" style={{ color: palette.mutedForeground }}>Checking hospital patient registry…</Text> : null}
           {seeker && patientRegistryContext.isError ? <View style={{ gap: 8 }}><Text accessibilityRole="alert" style={{ color: palette.destructive }}>Hospital registry status could not be confirmed. Booking is paused.</Text><Pressable onPress={() => void patientRegistryContext.refetch()} accessibilityRole="button" style={{ minHeight: 40, justifyContent: "center" }}><Text style={{ color: palette.primary, fontFamily: "Inter_600SemiBold" }}>Retry</Text></Pressable></View> : null}
-          {seeker && patientRegistryContext.data?.enabled && !patientRegistryContext.data.ready ? <Text accessibilityRole="alert" style={{ color: palette.destructive }}>Hospital patient registry is not configured. Contact your Admin to record the verified hospital city before booking.</Text> : null}
+          {seeker && patientRegistryContext.data?.enabled && !patientRegistryContext.data.ready ? <Text accessibilityRole="alert" style={{ color: palette.destructive }}>Add your hospital City in Profile before booking. The hospital account must also be approved.</Text> : null}
           {seeker && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready ? (
             <>
               <PatientRegistrySelector selected={selectedRegistryPatient} cacheScope={user?.id ? String(user.id) : undefined} onSelect={(patient) => {

@@ -21,7 +21,7 @@ import {
   getRawUserById,
   completeUserProfile,
 } from "./index";
-import { loginSchema, registerSchema, type UserRole } from "@workspace/db";
+import { loginSchema, registerSchema, hospitalCitySchema, type UserRole } from "@workspace/db";
 import { z } from "zod/v4";
 import {
   generateVerificationCode,
@@ -882,6 +882,7 @@ export function registerAuthRoutes(app: Express): void {
         role: z.enum(["care_seeker", "provider"]),
         hospitalName: z.string().trim().min(2).max(255),
         hospitalAddress: z.string().trim().min(5).max(500),
+        hospitalCity: z.string().trim().max(255).optional(),
         hospitalRegistrationNo: z.string().trim().min(1).max(100),
         hospitalRegisteredOrg: z.string().trim().min(2).max(255),
         registrationDocumentUrl: z.string().trim().max(500).optional().nullable(),
@@ -890,6 +891,9 @@ export function registerAuthRoutes(app: Express): void {
         description: z.string().trim().max(1000).optional(),
         location: z.string().trim().max(255).optional(),
       }).superRefine((data, ctx) => {
+        if (data.role === "care_seeker" && !hospitalCitySchema.safeParse(data.hospitalCity).success) {
+          ctx.addIssue({ code: "custom", path: ["hospitalCity"], message: "City is required (at least three English letters)" });
+        }
         if (data.role !== "provider") return;
         if (!data.providerType) {
           ctx.addIssue({
@@ -922,7 +926,7 @@ export function registerAuthRoutes(app: Express): void {
         });
       }
       const {
-        role, hospitalName, hospitalAddress, hospitalRegistrationNo,
+        role, hospitalName, hospitalAddress, hospitalCity, hospitalRegistrationNo,
         hospitalRegisteredOrg, registrationDocumentUrl, phone, providerType,
         description, location,
       } = parsed.data;
@@ -931,6 +935,7 @@ export function registerAuthRoutes(app: Express): void {
         role,
         hospitalName,
         hospitalAddress,
+        hospitalCity,
         hospitalRegistrationNo,
         hospitalRegisteredOrg,
         registrationDocumentUrl: registrationDocumentUrl || undefined,

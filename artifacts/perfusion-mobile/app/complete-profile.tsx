@@ -38,6 +38,7 @@ export default function CompleteProfileScreen() {
     useState<ProfileCompletionInput["role"]>("care_seeker");
   const [hospitalName, setHospitalName] = useState("");
   const [hospitalAddress, setHospitalAddress] = useState("");
+  const [hospitalCity, setHospitalCity] = useState("");
   const [hospitalRegistrationNo, setHospitalRegistrationNo] = useState("");
   const [hospitalRegisteredOrg, setHospitalRegisteredOrg] = useState("");
   const [phone, setPhone] = useState("");
@@ -56,6 +57,11 @@ export default function CompleteProfileScreen() {
     }
     if (hospitalAddress.trim().length < 5) {
       setError("Enter the complete address.");
+      return;
+    }
+    if (role === "care_seeker" && (hospitalCity.trim().length > 255 ||
+      hospitalCity.normalize("NFKD").replace(/[^a-zA-Z]/g, "").length < 3)) {
+      setError("Enter the hospital city (at least three English letters).");
       return;
     }
     if (!hospitalRegistrationNo.trim()) {
@@ -87,6 +93,7 @@ export default function CompleteProfileScreen() {
         role,
         hospitalName: hospitalName.trim(),
         hospitalAddress: hospitalAddress.trim(),
+        hospitalCity: role === "care_seeker" ? hospitalCity.trim() : undefined,
         hospitalRegistrationNo: hospitalRegistrationNo.trim(),
         hospitalRegisteredOrg: hospitalRegisteredOrg.trim(),
         phone: phone.trim() || undefined,
@@ -259,6 +266,10 @@ export default function CompleteProfileScreen() {
               testID="profile-description"
             />
           </>
+        )}
+        {role === "care_seeker" && (
+          <Field label="City *" value={hospitalCity} onChangeText={setHospitalCity}
+            placeholder="Hospital city" colors={colors} testID="profile-hospital-city" />
         )}
         <Field
           label="Address"

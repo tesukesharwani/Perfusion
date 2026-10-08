@@ -139,7 +139,7 @@ export default function AdminUsersPage() {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
         queryClient.invalidateQueries({ queryKey: getGetPatientRegistryContextQueryKey() });
-        toast({ title: "Verified hospital city saved", description: "This records city configuration only; it does not activate the patient registry." });
+        toast({ title: "Verified hospital city saved", description: "Existing permanent Patient IDs remain unchanged." });
       },
       onError: (error) => toast({ title: "Could not save verified city", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" }),
     },
@@ -475,15 +475,15 @@ export default function AdminUsersPage() {
                 />
                 {editingUser?.role === "care_seeker" && (
                   <div className="space-y-2">
-                    <FormLabel htmlFor="admin-verified-hospital-city">Verified hospital city</FormLabel>
+                    <FormLabel htmlFor="admin-verified-hospital-city">City</FormLabel>
                     <Input
                       id="admin-verified-hospital-city"
                       value={hospitalCity}
                       onChange={(event) => setHospitalCity(event.target.value)}
-                      placeholder="City confirmed with the hospital"
+                      placeholder="Hospital city"
                       data-testid="input-admin-verified-hospital-city"
                     />
-                    <p className="text-xs text-muted-foreground">Used for this hospital’s patient registry identity. Saving the city does not activate the registry.</p>
+                    <p className="text-xs text-muted-foreground">Also editable by the hospital in Profile. Existing permanent Patient IDs stay unchanged.</p>
                   </div>
                 )}
                 <div className="grid grid-cols-2 gap-4">

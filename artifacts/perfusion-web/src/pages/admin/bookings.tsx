@@ -698,7 +698,7 @@ export default function AdminBookingsPage() {
                 </div>
               )}
               {createType === "consultation" && createRegistryContext.data?.enabled && !createRegistryContext.data.ready && (
-                <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive" role="alert">Hospital registry is not configured. Ask an Admin to record the verified hospital city.</p>
+                <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive" role="alert">Add the hospital City in Admin → Users, or have the hospital update City in Profile. The account must also be approved.</p>
               )}
               {createType === "consultation" && createRegistryContext.data?.enabled && createRegistryContext.data.ready && (
                 <>

@@ -929,7 +929,7 @@ export class DatabaseStorage implements IStorage {
 
   // User update (generic)
   async updateUser(id: string, data: Partial<any>): Promise<User | undefined> {
-    const { seekerHospitalAccountId: _association, patientIdPrefix: _prefix, hospitalCity: _city,
+    const { seekerHospitalAccountId: _association, patientIdPrefix: _prefix,
       patientRegistryEnabled: _registryEnabled, ...legacyData } = data;
     const [updated] = await db.update(users).set(legacyData).where(eq(users.id, id)).returning();
     return updated;

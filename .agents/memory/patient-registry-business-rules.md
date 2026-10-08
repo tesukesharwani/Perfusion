@@ -51,7 +51,13 @@ The patient workflow applies universally to Care Seeker hospitals, not through p
 
 **Why:** On 2026-10-08 the user explicitly rejected hospital-by-hospital activation and requested universal availability to check bugs. Operations are paused during the transition and will resume only after all work is complete; protecting ongoing live operations is not a current constraint.
 
-**How to apply:** Do not ask which hospital to activate or require account-specific enablement. Feature availability for APK checks and resuming business operations are distinct. Keep hospital data isolation, approval checks, permanent-ID configuration and compatible-client checks intact. Do not interpret universal availability as permission to delete data, remove access controls or guess missing city information. Prefer existing Seeker profile location information; a new blank metadata column does not prove the existing profile lacks a city.
+**How to apply:** Do not ask which hospital to activate or require account-specific enablement. Feature availability for APK checks and resuming business operations are distinct. Keep hospital data isolation, approval checks, permanent-ID configuration and compatible-client checks intact. Do not interpret universal availability as permission to delete data, remove access controls or guess missing city information.
+
+Ask for an explicit required City alongside Address in Seeker registration and make City editable in Seeker Profile on both Web and Mobile. Existing accounts will update City in Profile; do not infer it from addresses.
+
+**Why:** The user rejected the address-parsing/city-catalog approach as unnecessarily complicated and explicitly chose a simple registration/profile field. This supersedes earlier attempts to reuse the free-form address as a city source.
+
+**How to apply:** Use the saved City directly for readiness and permanent-ID allocation. Require it in password registration and Google profile completion for Seekers, not Providers. Preserve existing Provider location behavior, all frozen prefixes and permanent IDs. Do not add geocoders, geographic catalogs, fuzzy corrections or automatic address backfills.
 
 Implementation must cover existing Web and Mobile, with backward-compatible rollout and controlled activation. Architecture approval is not implementation authorization: each shared-impact milestone requires an explanation of affected areas, Mobile impact and protection, followed by separate user confirmation.
 

@@ -12,7 +12,7 @@ import { mobileConsultantAssetReference, registerConsultantListAssetRoutes } fro
 import { setupAuth, isAuthenticated, isLoggedIn, isAdmin, isProvider, updateUserRole } from "../auth";
 import { registerAuthRoutes } from "../auth/routes";
 import type { BookingStatus, UserRole, ProviderType, ProviderStatus, ServiceStatus } from "@workspace/db";
-import { consultants, bookings } from "@workspace/db";
+import { consultants, bookings, hospitalCitySchema } from "@workspace/db";
 import { db, getPool } from "../db";
 import type { PoolClient } from "pg";
 import { eq, or, and, isNotNull, notInArray, inArray, sql } from "drizzle-orm";
@@ -4737,6 +4737,14 @@ export async function registerRoutes(
       const data: Record<string, string | null> = {};
       for (const key of allowedFields) {
         if (req.body[key] !== undefined) data[key] = req.body[key];
+      }
+      if (req.body.hospitalCity !== undefined) {
+        const account = await storage.getUserById(userId);
+        if (account?.role === "care_seeker") {
+          const city = hospitalCitySchema.safeParse(req.body.hospitalCity);
+          if (!city.success) return res.status(400).json({ message: "Enter a city with at least three English letters (maximum 255 characters)." });
+          data.hospitalCity = city.data;
+        }
       }
       const updated = await storage.updateUser(userId, data);
       if (!updated) return res.status(404).json({ message: "User not found" });
