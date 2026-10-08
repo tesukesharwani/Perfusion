@@ -691,13 +691,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createBooking(booking: InsertBooking): Promise<Booking> {
-    const [created] = await db.insert(bookings).values([booking as any]).returning();
+    const { patientId: _serverOwnedPatientId, ...legacyBooking } = booking as InsertBooking & { patientId?: unknown };
+    const [created] = await db.insert(bookings).values([legacyBooking as any]).returning();
     return created;
   }
 
   async createConsultationBooking(booking: InsertBooking, clinicalFields: ConsultationClinicalFields): Promise<Booking> {
+    const { patientId: _serverOwnedPatientId, ...legacyBooking } = booking as InsertBooking & { patientId?: unknown };
     return db.transaction(async (tx) => {
-      const [created] = await tx.insert(bookings).values([booking as any]).returning();
+      const [created] = await tx.insert(bookings).values([legacyBooking as any]).returning();
       await tx.insert(caseFileSummaries).values({
         id: randomUUID(),
         bookingId: created.id,
@@ -708,7 +710,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateBooking(id: string, data: Partial<InsertBooking>): Promise<Booking | undefined> {
-    const [updated] = await db.update(bookings).set({ ...data, updatedAt: new Date() } as any).where(eq(bookings.id, id)).returning();
+    const { patientId: _serverOwnedPatientId, ...legacyData } = data as Partial<InsertBooking> & { patientId?: unknown };
+    const [updated] = await db.update(bookings).set({ ...legacyData, updatedAt: new Date() } as any).where(eq(bookings.id, id)).returning();
     return updated;
   }
 
@@ -891,7 +894,8 @@ export class DatabaseStorage implements IStorage {
 
   // User update (generic)
   async updateUser(id: string, data: Partial<any>): Promise<User | undefined> {
-    const [updated] = await db.update(users).set(data).where(eq(users.id, id)).returning();
+    const { seekerHospitalAccountId: _association, patientIdPrefix: _prefix, hospitalCity: _city, ...legacyData } = data;
+    const [updated] = await db.update(users).set(legacyData).where(eq(users.id, id)).returning();
     return updated;
   }
 

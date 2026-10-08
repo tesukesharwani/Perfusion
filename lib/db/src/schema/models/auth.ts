@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, jsonb, pgTable, timestamp, varchar, boolean } from "drizzle-orm/pg-core";
+import { index, jsonb, pgTable, timestamp, varchar, boolean, check, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -43,12 +43,21 @@ export const users = pgTable("users", {
   hospitalAddress: varchar("hospital_address", { length: 500 }),
   hospitalRegistrationNo: varchar("hospital_registration_no", { length: 100 }),
   hospitalRegisteredOrg: varchar("hospital_registered_org", { length: 255 }),
+  // NULL denotes the existing hospital account itself. Linked doctor accounts
+  // must be explicitly associated with that canonical account, never name-matched.
+  seekerHospitalAccountId: varchar("seeker_hospital_account_id").references((): AnyPgColumn => users.id, { onDelete: "restrict" }),
+  hospitalCity: varchar("hospital_city", { length: 255 }),
+  patientIdPrefix: varchar("patient_id_prefix", { length: 6 }),
   registrationDocumentUrl: varchar("registration_document_url", { length: 500 }),
   approvalStatus: varchar("approval_status", { length: 20 }).default("pending").$type<UserApprovalStatus>(),
   approvalNotes: varchar("approval_notes", { length: 500 }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("users_seeker_hospital_account_idx").on(table.seekerHospitalAccountId),
+  check("users_patient_id_prefix_format", sql`${table.patientIdPrefix} IS NULL OR ${table.patientIdPrefix} ~ '^[A-Z]{6}$'`),
+  check("users_seeker_hospital_not_self", sql`${table.seekerHospitalAccountId} IS NULL OR ${table.seekerHospitalAccountId} <> ${table.id}`),
+]);
 
 // Insert schema for registration
 export const insertUserSchema = createInsertSchema(users).omit({ 
@@ -58,6 +67,9 @@ export const insertUserSchema = createInsertSchema(users).omit({
   isActive: true,
   callRingingInstallationId: true,
   profileImageUrl: true,
+  seekerHospitalAccountId: true,
+  hospitalCity: true,
+  patientIdPrefix: true,
 });
 
 // Login schema

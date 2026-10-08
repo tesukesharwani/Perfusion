@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, decimal, timestamp, boolean, jsonb, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, decimal, timestamp, boolean, jsonb, uniqueIndex, uuid, index } from "drizzle-orm/pg-core";
+import { patients } from "./patients";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -272,6 +273,7 @@ export const consultationCallbackDevices = pgTable("consultation_callback_device
 // Bookings table
 export const bookings = pgTable("bookings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  patientId: uuid("patient_id").references(() => patients.id, { onDelete: "restrict" }),
   bookingNumber: varchar("booking_number", { length: 30 }),
   userId: varchar("user_id").notNull(),
   bookingType: varchar("booking_type", { length: 20 }).notNull().$type<BookingType>(),
@@ -357,7 +359,9 @@ export const bookings = pgTable("bookings", {
   parentBookingId: varchar("parent_booking_id", { length: 255 }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("bookings_patient_id_idx").on(table.patientId),
+]);
 
 // Booking Sequences table (for custom booking number generation)
 export const bookingSequences = pgTable("booking_sequences", {
@@ -418,7 +422,7 @@ export const insertHospitalSchema = createInsertSchema(hospitals).omit({ id: tru
 export const insertCriticalCareDoctorSchema = createInsertSchema(criticalCareDoctors).omit({ id: true });
 export const insertReferralHospitalSchema = createInsertSchema(referralHospitals).omit({ id: true });
 export const insertTransportServiceSchema = createInsertSchema(transportServices).omit({ id: true });
-export const insertBookingSchema = createInsertSchema(bookings).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertBookingSchema = createInsertSchema(bookings).omit({ id: true, createdAt: true, updatedAt: true, patientId: true });
 export const insertPlatformSettingSchema = createInsertSchema(platformSettings).omit({ id: true, updatedAt: true });
 export const insertAuditLogSchema = createInsertSchema(auditLog).omit({ id: true, createdAt: true });
 
