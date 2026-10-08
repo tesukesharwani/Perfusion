@@ -21,14 +21,20 @@ The current portal-screen rebuild targets the existing Perfusion website only. U
 
 **How to apply:** Complete the requested audit and wait for approval before implementation. Then report between Web batches A–F. Keep Mobile, Admin and paused Twilio untouched; report shared-backend gaps before any separately approved additive work.
 
-For the approved portal rebuild, specification-defined Web behavior may be implemented; the earlier visual-only rollout restriction is not a blanket restriction on this rebuild. Project File Part C overrides the reconciled spec, which overrides visual references.
+The initial portal-build approval allowed specification-defined Web behavior. The user's later scope clarification restricts the remaining rollout to Web UI presentation using existing functionality. Project File Part C overrides the reconciled spec, which overrides visual references, but references do not authorize further functionality.
 
 **Why:** The user approved the audited functional Web build in batches A–F, while reserving shared-backend changes and unresolved product decisions for separate approval.
 
-**How to apply:** Do not preserve obsolete clinical-portal controls merely because they existed in the visual-only rollout. Conversely, do not introduce HTML demo features, modify unrelated service screens, or silently resolve open policy questions.
+**How to apply:** Restyle the existing working screens and preserve their functionality. Do not introduce HTML demo features, new backend support, unrelated service changes, or silently resolve open policy questions. Report reference features that cannot be backed by existing functionality instead of building them.
 
 Additive backend support for booking-authorized patient history, server-calculated Provider billing summaries, and notifications/read status is approved for the Web rebuild. This does not authorize expanded record access, repricing, new payout workflows, changes to existing Mobile API responses, or edits to Admin.
 
 **Why:** The user separately approved these audited backend gaps after the frontend approval.
 
 **How to apply:** Add only the necessary new interfaces and metadata, reuse existing authoritative records and participant permissions, and report any further data or policy gap rather than inventing a result.
+
+The remaining Web milestones are UI-only; do not continue the previously approved backend additions without a fresh request. Already implemented, approved patient-history and notification interfaces are not a reason to extend functionality further or automatically undo them.
+
+**Why:** The user reiterated that this is “only UI” and expressed concern about disturbing functionality during the prolonged rollout.
+
+**How to apply:** Reuse current APIs and existing actions. Keep booking, availability, pricing, call routing, permissions, Mobile and Admin behavior intact; flag missing functionality rather than implementing it.

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { unsubscribeFromPush } from "@/lib/push-subscription";
-import { ArrowUpRight, Smartphone } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
+import "./platform-access.css";
 
 type PlatformAccess = {
   gateEnabled: boolean;
@@ -89,26 +90,34 @@ export function PlatformAccessGate({ children }: { children: React.ReactNode }) 
 
   const openInApp = appOpenUrl(config!, path);
   return (
-    <main className="min-h-[100dvh] bg-[#FDF6F1] px-6 py-12 text-[#2E2220]">
-      <div className="mx-auto flex min-h-[calc(100dvh-6rem)] w-full max-w-xl flex-col items-center justify-center text-center">
+    <main className="perf-open-app-gate min-h-[100dvh] bg-[#FDF6F1] px-6 py-12 text-[#2E2220]">
+      <div className="perf-open-app-content mx-auto flex min-h-[calc(100dvh-6rem)] w-full max-w-xl flex-col items-center justify-center text-center">
         <img
           src={`${base.replace(/\/$/, "")}/brand/perfusion-logo-full-color.png`}
           alt="Perfusion"
-          className="mb-12 h-auto w-[min(300px,78vw)] object-contain"
+          className="perf-open-app-logo mb-12 h-auto w-[min(300px,78vw)] object-contain"
         />
-        <div className="mb-6 grid h-16 w-16 place-items-center rounded-2xl bg-[#FDE6E0] text-[#C94B33]">
-          <Smartphone className="h-8 w-8" aria-hidden="true" />
+        <div className="perf-open-app-middle">
+          <div className="perf-open-app-icon mb-6 grid h-16 w-16 place-items-center rounded-2xl bg-[#FDE6E0] text-[#C94B33]">
+            <img
+              src={`${base.replace(/\/$/, "")}/brand/perfusion-app-icon.png`}
+              alt=""
+              aria-hidden="true"
+            />
+          </div>
+          <h1 className="perf-open-app-title font-display text-3xl font-bold tracking-tight sm:text-4xl">Open in the Perfusion app</h1>
+          <p className="perf-open-app-lead mt-4 max-w-md text-base leading-7 text-[#8C7A75]">Calls, case files and alerts work best in the Perfusion app.</p>
+          <div className="perf-open-app-actions">
+            <a href={openInApp} className="perf-open-app-primary mt-8 inline-flex h-12 w-full max-w-sm items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#F0654A] to-[#7A2E4D] px-6 font-bold text-white shadow-[0_8px_20px_-8px_rgba(0,0,0,.35)] transition-transform hover:-translate-y-0.5">
+              Open in app <ArrowUpRight className="h-4 w-4" />
+            </a>
+            <div className="perf-open-app-stores mt-4 grid w-full max-w-sm gap-3 sm:grid-cols-2">
+              {config.googlePlayUrl && <a href={config.googlePlayUrl} className="rounded-full border border-[#F0E8E2] bg-white px-5 py-3 text-sm font-semibold hover:bg-[#FFFAF7]">Google Play</a>}
+              {config.appStoreUrl && <a href={config.appStoreUrl} className="rounded-full border border-[#F0E8E2] bg-white px-5 py-3 text-sm font-semibold hover:bg-[#FFFAF7]">App Store</a>}
+            </div>
+          </div>
+          {config.registrationMessage && <p className="perf-open-app-note mt-7 max-w-sm text-xs leading-5 text-[#8C7A75]">{config.registrationMessage}</p>}
         </div>
-        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Open in the Perfusion app</h1>
-        <p className="mt-4 max-w-md text-base leading-7 text-[#8C7A75]">Calls, case files and alerts work best in the Perfusion app.</p>
-        <a href={openInApp} className="mt-8 inline-flex h-12 w-full max-w-sm items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#F0654A] to-[#7A2E4D] px-6 font-bold text-white shadow-[0_8px_20px_-8px_rgba(0,0,0,.35)] transition-transform hover:-translate-y-0.5">
-          Open in app <ArrowUpRight className="h-4 w-4" />
-        </a>
-        <div className="mt-4 grid w-full max-w-sm gap-3 sm:grid-cols-2">
-          {config.googlePlayUrl && <a href={config.googlePlayUrl} className="rounded-full border border-[#F0E8E2] bg-white px-5 py-3 text-sm font-semibold hover:bg-[#FFFAF7]">Google Play</a>}
-          {config.appStoreUrl && <a href={config.appStoreUrl} className="rounded-full border border-[#F0E8E2] bg-white px-5 py-3 text-sm font-semibold hover:bg-[#FFFAF7]">App Store</a>}
-        </div>
-        {config.registrationMessage && <p className="mt-7 max-w-sm text-xs leading-5 text-[#8C7A75]">{config.registrationMessage}</p>}
         <Link href="/admin/login" className="mt-10 text-xs font-semibold text-[#7A2E4D] underline underline-offset-4">Administrator? Sign in here</Link>
       </div>
     </main>

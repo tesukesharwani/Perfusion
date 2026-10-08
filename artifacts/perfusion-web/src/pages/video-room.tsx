@@ -17,6 +17,7 @@ import { StreamCallMedia, type StreamCallCredentials } from "@/components/stream
 import type { Booking } from "@shared/schema";
 
 import { getCallWindow, toISTTimeString, getPostRxStatus } from "@/lib/call-window";
+import "./provider-call.css";
 
 type CallPhase =
   | "precall"
@@ -137,6 +138,8 @@ export default function VideoRoomPage() {
   const isProvider =
     booking?.participantRole === "provider" ||
     (!booking?.participantRole && returnPathSuggestsProvider);
+  const providerConsultationCall = isProvider && booking?.bookingType === "consultation";
+  const providerConsultationCallClass = providerConsultationCall ? "provider-consultation-call " : "";
   const otherParticipantName =
     booking?.otherParticipantName ||
     (isProvider
@@ -619,7 +622,7 @@ export default function VideoRoomPage() {
 
   if (!roomId) {
     return (
-      <div className="flex h-screen items-center justify-center">
+      <div className={`${providerConsultationCallClass}flex h-screen items-center justify-center`}>
         <Card className="max-w-md">
           <CardContent className="py-8 text-center">
             <VideoOff className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
@@ -643,7 +646,7 @@ export default function VideoRoomPage() {
     const win = booking ? getCallWindow(booking as any) : null;
     const isBeforeWindow = win?.reason === "before_window";
     return (
-      <div className="flex h-screen flex-col items-center justify-center bg-background gap-6 px-4">
+      <div className={`${providerConsultationCallClass}flex h-screen flex-col items-center justify-center bg-background gap-6 px-4`}>
         <div className="flex h-24 w-24 items-center justify-center rounded-full bg-muted">
           <Clock className="h-10 w-10 text-muted-foreground" />
         </div>
@@ -681,7 +684,7 @@ export default function VideoRoomPage() {
     const terminalMessage = terminalMessages[phase];
     const canRetry = phase !== "ended";
     return (
-      <div className="flex h-screen items-center justify-center bg-background p-4">
+      <div className={`${providerConsultationCallClass}flex h-screen items-center justify-center bg-background p-4`}>
         <Card className="w-full max-w-md">
           <CardContent className="space-y-5 pt-8 text-center">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
@@ -733,7 +736,7 @@ export default function VideoRoomPage() {
   // ─── Pre-Call Setup (Seeker Only) ─────────────────────────────────────────
   if (phase === "precall") {
     return (
-      <div className="flex h-screen items-center justify-center bg-background p-4">
+      <div className={`${providerConsultationCallClass}flex h-screen items-center justify-center bg-background p-4`}>
         <Card className="w-full max-w-lg">
           <CardContent className="pt-6">
             <div className="mb-6">
@@ -803,7 +806,7 @@ export default function VideoRoomPage() {
     const isSummaryConfirmed = !!(booking as any)?.prescriptionApprovedAt;
 
     return (
-      <div className="flex h-screen flex-col bg-background overflow-hidden">
+      <div className={`${providerConsultationCallClass}flex h-screen flex-col bg-background overflow-hidden`}>
         {/* Header */}
         <header className="flex items-center justify-between border-b px-3 py-2 shrink-0 z-20 bg-background">
           <div className="flex items-center gap-2">
@@ -1162,7 +1165,7 @@ export default function VideoRoomPage() {
   const isSummaryConfirmed = !!(booking as any)?.prescriptionApprovedAt;
 
   return (
-    <div className="flex h-screen flex-col bg-background">
+    <div className={`${providerConsultationCallClass}flex h-screen flex-col bg-background`}>
       <header className="flex items-center justify-between border-b px-4 py-3 shrink-0">
         <div className="flex items-center gap-4">
           <Link href={returnTo}>

@@ -27,6 +27,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ConsultantSlotEditor } from "@/components/consultant-slot-editor";
 import type { SlotSeries } from "@shared/schema";
 import { useAuth } from "@/hooks/use-auth";
+import "./clinical-profile-billing.css";
 
 const personalSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
@@ -832,7 +833,7 @@ export default function ProfilePage() {
     const approvalStatus = consultant?.approvalStatus;
 
     return (
-      <div className="max-w-2xl mx-auto space-y-6">
+      <div className="clinical-profile-consultant mx-auto max-w-2xl space-y-6">
         <div className="seeker-page-banner">
           <h1 className="text-2xl font-semibold tracking-tight">My Profile</h1>
           <p className="text-muted-foreground">Manage your personal and professional details</p>
@@ -1393,7 +1394,7 @@ export default function ProfilePage() {
 
   // ── Hospital / default profile (unchanged) ─────────────────────────────────
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
+    <div className={user?.role === "care_seeker" ? "clinical-profile-seeker mx-auto max-w-2xl space-y-6" : "mx-auto max-w-2xl space-y-6"}>
       <div className="seeker-page-banner">
         <h1 className="text-2xl font-semibold tracking-tight">My Profile</h1>
         <p className="text-muted-foreground">Manage your personal and organization details</p>

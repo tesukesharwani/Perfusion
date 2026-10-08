@@ -13,6 +13,7 @@ import { Separator } from "@/components/ui/separator";
 import { Search, Stethoscope, ArrowUpDown, Briefcase, Calendar, AlertTriangle, Users, Building2, BookOpen, Clock, User } from "lucide-react";
 import type { Consultant } from "@shared/schema";
 import ConsultantAvatar from "@/components/consultant-avatar";
+import "../clinical-consultations.css";
 
 // Availability previews are calculated by the shared API so web and mobile use
 // the same timezone, schedule, and date-override rules.
@@ -135,11 +136,11 @@ export default function ConsultationPage() {
   const [selectedDepartment, setSelectedDepartment] = useState("All Departments");
   const [profileConsultant, setProfileConsultant] = useState<ConsultantWithPrice | null>(null);
 
-  const { data: consultants, isLoading } = useQuery<ConsultantWithPrice[]>({
+  const { data: consultants, isLoading, isError: consultantsError, refetch: refetchConsultants } = useQuery<ConsultantWithPrice[]>({
     queryKey: ["/api/consultants"],
   });
 
-  const { data: emergencyTeams, isLoading: emergencyLoading } = useQuery<any[]>({
+  const { data: emergencyTeams, isLoading: emergencyLoading, isError: emergencyError, refetch: refetchEmergencyTeams } = useQuery<any[]>({
     queryKey: ["/api/emergency-teams"],
     enabled: showEmergency,
   });
@@ -200,7 +201,7 @@ export default function ConsultationPage() {
   }, [emergencyTeams, selectedDepartment]);
 
   return (
-    <div className="space-y-6">
+    <div className="clinical-consultants-page space-y-6">
       <div className="seeker-page-banner">
         <h1 className="text-2xl font-semibold tracking-tight">Consultation</h1>
         <p className="text-muted-foreground">
@@ -269,6 +270,8 @@ export default function ConsultationPage() {
                 </Card>
               ))}
             </div>
+          ) : emergencyError ? (
+            <Card role="alert"><CardContent className="flex flex-col items-center gap-3 py-10 text-center"><p className="text-sm text-muted-foreground">Couldn’t load emergency teams. Nothing has been changed.</p><Button variant="outline" onClick={() => void refetchEmergencyTeams()}>Retry</Button></CardContent></Card>
           ) : filteredEmergencyTeams.length === 0 ? (
             <Card>
               <CardContent className="flex flex-col items-center justify-center py-12 text-center">
@@ -381,6 +384,8 @@ export default function ConsultationPage() {
             </Card>
           ))}
         </div>
+      ) : consultantsError ? (
+        <Card role="alert"><CardContent className="flex flex-col items-center gap-3 py-10 text-center"><p className="text-sm text-muted-foreground">Couldn’t load consultants. Nothing has been changed.</p><Button variant="outline" onClick={() => void refetchConsultants()}>Retry</Button></CardContent></Card>
       ) : filteredConsultants.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">

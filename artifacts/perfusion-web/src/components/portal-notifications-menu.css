@@ -14,7 +14,7 @@
   place-items: center;
   border: 1px solid transparent;
   border-radius: 11px;
-  color: #526d68;
+  color: #8C7A75;
   background: transparent;
   cursor: pointer;
   transition: transform .16s ease, opacity .16s ease;
@@ -26,10 +26,10 @@
   border-radius: 10px;
 }
 
-.pnotif-trigger:hover { background: #edf4f0; }
+.pnotif-trigger:hover { background: #F0EDE9; }
 .pnotif-trigger:active { transform: scale(.96); }
 .pnotif-trigger:focus-visible {
-  outline: 2px solid #5b9b8d;
+  outline: 2px solid #F0654A;
   outline-offset: 2px;
 }
 
@@ -42,10 +42,10 @@
   height: 17px;
   place-items: center;
   padding: 0 4px;
-  border: 2px solid #fbfcfa;
+  border: 2px solid #FDF6F1;
   border-radius: 999px;
   color: #fff;
-  background: #b85642;
+  background: #C94B33;
   font: 700 9px/1 var(--pf-font-body, sans-serif);
 }
 
@@ -55,16 +55,16 @@
   max-height: min(72dvh, 500px);
   overflow-y: auto;
   padding: 8px;
-  border: 1px solid #d8e4dd !important;
+  border: 1px solid #F0E8E2 !important;
   border-radius: 15px !important;
-  color: #173232 !important;
-  background: #fbfcfa !important;
+  color: #2E2220 !important;
+  background: #FFFFFF !important;
   box-shadow: 0 20px 54px rgba(18, 49, 42, .18) !important;
 }
 
 .pnotif-label {
   padding: 8px 10px 10px !important;
-  color: #526d68 !important;
+  color: #8C7A75 !important;
   font: 700 10px/1.3 var(--pf-font-body, sans-serif) !important;
   letter-spacing: .12em;
   text-transform: uppercase;
@@ -73,7 +73,7 @@
 .pnotif-separator {
   height: 1px !important;
   margin: 0 8px 7px !important;
-  background: #e4ece7 !important;
+  background: #F0E8E2 !important;
 }
 
 .pnotif-item {
@@ -83,19 +83,19 @@
   gap: 11px !important;
   padding: 10px !important;
   border-radius: 10px !important;
-  color: #284540 !important;
+  color: #2E2220 !important;
   background: transparent !important;
   cursor: pointer !important;
   transition: none !important;
 }
 
 .pnotif-item[data-highlighted] {
-  color: #173232 !important;
-  background: #edf4f0 !important;
+  color: #2E2220 !important;
+  background: #F0EDE9 !important;
 }
 
 .pnotif-item[data-unread="true"] {
-  background: #f0f6f2 !important;
+  background: #FDE6E0 !important;
 }
 
 .pnotif-icon {
@@ -105,13 +105,13 @@
   flex: none;
   place-items: center;
   border-radius: 9px;
-  color: #246f68;
-  background: #dcefeb;
+  color: #7A2E4D;
+  background: #F1DEE7;
 }
 
 .pnotif-icon[data-kind="missed_call"] {
-  color: #a44d3a;
-  background: #f8e9e4;
+  color: #C94B33;
+  background: #FDE6E0;
 }
 
 .pnotif-copy {
@@ -124,12 +124,12 @@
 }
 
 .pnotif-title {
-  color: #173232;
+  color: #2E2220;
   font: 700 12px/1.35 var(--pf-font-body, sans-serif);
 }
 
 .pnotif-body {
-  color: #526d68;
+  color: #8C7A75;
   font: 400 11px/1.45 var(--pf-font-body, sans-serif);
 }
 
@@ -139,25 +139,25 @@
   justify-content: space-between;
   gap: 8px;
   margin-top: 2px;
-  color: #73847e;
+  color: #8C7A75;
   font: 600 9px/1.3 var(--pf-font-body, sans-serif);
 }
 
 .pnotif-action {
-  color: #176d68;
+  color: #7A2E4D;
   font-weight: 800;
   white-space: nowrap;
 }
 
 .pnotif-state {
-  color: #82908a;
+  color: #B8A9A2;
   white-space: nowrap;
 }
 
 .pnotif-empty,
 .pnotif-error {
   padding: 17px 12px;
-  color: #667a73;
+  color: #8C7A75;
   font: 400 12px/1.5 var(--pf-font-body, sans-serif);
   text-align: center;
 }
@@ -165,30 +165,30 @@
 .pnotif-empty strong {
   display: block;
   margin-bottom: 3px;
-  color: #284540;
+  color: #2E2220;
   font-size: 12px;
 }
 
-.pnotif-error { color: #9b4437; }
+.pnotif-error { color: #B8302A; }
 
 .pnotif-retry {
   margin-top: 9px;
   padding: 6px 9px;
-  border: 1px solid #d5e2db;
+  border: 1px solid #F0E8E2;
   border-radius: 8px;
-  color: #176d68;
-  background: #f4f8f5;
+  color: #7A2E4D;
+  background: #F1DEE7;
   font: 700 11px/1.2 var(--pf-font-body, sans-serif);
   cursor: pointer;
 }
 
-.pnotif-retry:hover { background: #eaf2ed; }
+.pnotif-retry:hover { background: #FDE6E0; }
 
 .pnotif-skeleton {
   height: 56px;
   margin: 5px 4px;
   border-radius: 10px;
-  background: linear-gradient(90deg, #edf2ee, #f6f8f6, #edf2ee);
+  background: linear-gradient(90deg, #F0EDE9, #FFFFFF, #F0EDE9);
   animation: pnotif-pulse 1.25s ease-in-out infinite;
 }
 

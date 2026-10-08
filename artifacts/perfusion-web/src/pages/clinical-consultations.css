@@ -1,0 +1,200 @@
+.perf-shell.perf-clinical :is(
+  .clinical-orders-page,
+  .clinical-provider-bookings-page,
+  .clinical-consultants-page,
+  .clinical-consultation-booking-page
+) {
+  color: var(--pf-ink);
+}
+
+.perf-shell.perf-clinical :is(
+  .clinical-orders-page,
+  .clinical-provider-bookings-page,
+  .clinical-consultants-page,
+  .clinical-consultation-booking-page
+) :is(h1, h2, h3, h4, [data-slot="card-title"]) {
+  font-family: var(--pf-font-display);
+}
+
+.perf-shell.perf-clinical .clinical-orders-page [role="tablist"],
+.perf-shell.perf-clinical .clinical-provider-bookings-page [role="tablist"] {
+  height: auto;
+  padding: 5px;
+  border: 1px solid var(--pf-line);
+  border-radius: 15px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-shadow-card);
+}
+
+.perf-shell.perf-clinical .clinical-orders-page [role="tab"],
+.perf-shell.perf-clinical .clinical-provider-bookings-page [role="tab"] {
+  min-height: 38px;
+  border-radius: 10px;
+  color: var(--pf-muted);
+  font-weight: 650;
+}
+
+.perf-shell.perf-clinical .clinical-orders-page [role="tab"][data-state="active"],
+.perf-shell.perf-clinical .clinical-provider-bookings-page [role="tab"][data-state="active"] {
+  color: var(--pf-plum);
+  background: var(--pf-coral-tint);
+  box-shadow: none;
+}
+
+.perf-shell.perf-clinical .clinical-consultation-order-card,
+.perf-shell.perf-clinical .clinical-consultation-detail-card,
+.perf-shell.perf-clinical .clinical-provider-bookings-page [data-testid^="booking-row-"],
+.perf-shell.perf-clinical .clinical-consultants-page [data-testid^="card-consultant-"],
+.perf-shell.perf-clinical .clinical-consultation-booking-page [data-slot="card"] {
+  overflow: hidden;
+  border-color: var(--pf-line);
+  border-radius: 18px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-shadow-card);
+}
+
+.perf-shell.perf-clinical .clinical-consultation-order-card > button {
+  min-height: 96px;
+}
+
+.perf-shell.perf-clinical .clinical-consultation-order-card > button:hover {
+  background: #fffaf7;
+}
+
+.perf-shell.perf-clinical .clinical-consultation-table {
+  border-color: var(--pf-line);
+  border-radius: 16px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-shadow-card);
+}
+
+.perf-shell.perf-clinical .clinical-consultation-table table {
+  min-width: 830px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.perf-shell.perf-clinical .clinical-consultation-table th {
+  height: 42px;
+  border-bottom: 1px solid var(--pf-line);
+  background: var(--pf-canvas);
+  color: var(--pf-muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.perf-shell.perf-clinical .clinical-consultation-table td {
+  min-height: 54px;
+  border-bottom: 1px solid var(--pf-line);
+  padding-block: 12px;
+  color: var(--pf-ink);
+}
+
+.perf-shell.perf-clinical .clinical-consultation-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.perf-shell.perf-clinical .clinical-consultation-table tbody tr:hover {
+  background: #fffaf7;
+}
+
+.perf-shell.perf-clinical .clinical-consultation-detail-card {
+  position: sticky;
+  top: 18px;
+  max-height: calc(100dvh - 110px);
+  overflow-y: auto;
+}
+
+.perf-shell.perf-clinical .clinical-consultation-detail-card [data-slot="card-header"] {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-bottom: 1px solid var(--pf-line);
+  background: var(--pf-card);
+}
+
+.perf-shell.perf-clinical .clinical-provider-consultation-row {
+  border-radius: 16px;
+  background: var(--pf-card);
+  box-shadow: 0 4px 14px rgba(58, 25, 20, .045);
+}
+
+.perf-shell.perf-clinical .clinical-provider-consultation-row [data-testid^="button-case-file-"] {
+  color: var(--pf-plum);
+  border-color: var(--pf-line);
+  background: var(--pf-plum-tint);
+}
+
+.perf-shell.perf-clinical .clinical-consultants-page > :is(.grid, div):has(> [data-testid^="card-consultant-"]) {
+  align-items: stretch;
+}
+
+.perf-shell.perf-clinical .clinical-consultants-page [data-testid^="card-consultant-"] {
+  transition: transform .16s ease;
+}
+
+.perf-shell.perf-clinical .clinical-consultants-page [data-testid^="card-consultant-"]:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--pf-shadow-raised);
+}
+
+.perf-shell.perf-clinical .clinical-consultants-page [data-testid^="card-consultant-"] [data-testid="button-book-consultant"] {
+  box-shadow: none;
+}
+
+.perf-shell.perf-clinical .clinical-consultation-booking-page [data-slot="card"] {
+  overflow: visible;
+}
+
+.perf-shell.perf-clinical .clinical-consultation-booking-page input,
+.perf-shell.perf-clinical .clinical-consultation-booking-page textarea,
+.perf-shell.perf-clinical .clinical-consultation-booking-page [role="combobox"] {
+  border-color: var(--pf-line);
+  background-color: var(--pf-card);
+}
+
+.perf-shell.perf-clinical .clinical-consultation-booking-page input:focus-visible,
+.perf-shell.perf-clinical .clinical-consultation-booking-page textarea:focus-visible,
+.perf-shell.perf-clinical .clinical-consultation-booking-page [role="combobox"]:focus-visible {
+  border-color: var(--pf-coral);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pf-coral) 25%, transparent);
+}
+
+.perf-shell.perf-clinical .clinical-consultation-booking-page [data-testid^="button-book-consultant-"],
+.perf-shell.perf-clinical .clinical-consultation-booking-page button[type="submit"] {
+  font-family: var(--pf-font-display);
+}
+
+@media (max-width: 1023px) {
+  .perf-shell.perf-clinical .clinical-orders-page > .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .perf-shell.perf-clinical .clinical-consultation-detail-card {
+    position: static;
+    max-height: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .perf-shell.perf-clinical .clinical-orders-page [role="tablist"],
+  .perf-shell.perf-clinical .clinical-provider-bookings-page [role="tablist"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .perf-shell.perf-clinical .clinical-orders-page [role="tab"] {
+    min-width: 0;
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+
+  .perf-shell.perf-clinical .clinical-provider-consultation-row {
+    align-items: stretch;
+  }
+
+  .perf-shell.perf-clinical .clinical-consultants-page [data-testid^="card-consultant-"] .flex.items-start.gap-3 {
+    align-items: center;
+  }
+}

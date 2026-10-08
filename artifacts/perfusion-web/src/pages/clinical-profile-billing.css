@@ -1,0 +1,265 @@
+.perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) {
+  width: 100%;
+  max-width: 880px;
+  color: var(--pf-ink);
+}
+
+.perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) .seeker-page-banner,
+.perf-shell.perf-clinical .clinical-user-billing-page .seeker-page-banner,
+.perf-shell.perf-clinical .clinical-provider-billing-page > div:first-child {
+  position: relative;
+  overflow: hidden;
+  padding: 26px 28px;
+  border: 0;
+  border-radius: 22px;
+  background: linear-gradient(125deg, var(--pf-coral), var(--pf-plum));
+  color: var(--pf-white);
+  box-shadow: var(--pf-shadow-raised);
+}
+
+.perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) .seeker-page-banner::after,
+.perf-shell.perf-clinical .clinical-user-billing-page .seeker-page-banner::after,
+.perf-shell.perf-clinical .clinical-provider-billing-page > div:first-child::after {
+  position: absolute;
+  top: -112px;
+  right: -74px;
+  width: 270px;
+  height: 270px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, .2), transparent 70%);
+  content: "";
+  pointer-events: none;
+}
+
+.perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) .seeker-page-banner > *,
+.perf-shell.perf-clinical .clinical-user-billing-page .seeker-page-banner > *,
+.perf-shell.perf-clinical .clinical-provider-billing-page > div:first-child > * {
+  position: relative;
+  z-index: 1;
+}
+
+.perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) .seeker-page-banner h1,
+.perf-shell.perf-clinical .clinical-user-billing-page .seeker-page-banner h1,
+.perf-shell.perf-clinical .clinical-provider-billing-page > div:first-child h1 {
+  color: var(--pf-white);
+  font-size: clamp(23px, 3vw, 30px);
+  font-weight: 800;
+  letter-spacing: -.035em;
+}
+
+.perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) .seeker-page-banner p,
+.perf-shell.perf-clinical .clinical-user-billing-page .seeker-page-banner p,
+.perf-shell.perf-clinical .clinical-provider-billing-page > div:first-child p {
+  margin-top: 7px;
+  color: var(--pf-white-soft);
+  font-size: 14px;
+}
+
+.perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) .shadcn-card,
+.perf-shell.perf-clinical .clinical-user-billing-page .shadcn-card,
+.perf-shell.perf-clinical .clinical-provider-billing-page .shadcn-card {
+  overflow: hidden;
+  border-color: var(--pf-line);
+  border-radius: 20px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-shadow-card);
+}
+
+.perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) .shadcn-card > .flex.flex-col {
+  padding: 22px 24px 12px;
+}
+
+.perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) .seeker-ui-card-title {
+  color: var(--pf-ink);
+  font-size: 16px;
+  font-weight: 750;
+  letter-spacing: -.015em;
+}
+
+.perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) .seeker-ui-card-title svg {
+  color: var(--pf-plum);
+}
+
+.perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) :is(input:not([type="file"]), textarea, [role="combobox"]) {
+  min-height: 44px;
+  border-color: var(--pf-line);
+  border-radius: 12px;
+  background: var(--pf-card);
+  color: var(--pf-ink);
+}
+
+.perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) textarea {
+  min-height: 96px;
+}
+
+.perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) :is(input, textarea, [role="combobox"]):focus-visible {
+  border-color: var(--pf-coral);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pf-coral) 20%, transparent);
+}
+
+.perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) button[data-testid^="button-save"],
+.perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) button[data-testid="button-save-profile"],
+.perf-shell.perf-clinical .clinical-profile-consultant .clinical-availability-editor button[data-testid="button-save-schedule"] {
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(120deg, var(--pf-coral), var(--pf-plum));
+  color: var(--pf-white);
+  font-weight: 750;
+  box-shadow: 0 6px 14px rgba(122, 46, 77, .16);
+}
+
+.perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) [data-testid^="label-upload"],
+.perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) [data-testid="label-upload-signature"] {
+  border-color: var(--pf-coral);
+  border-radius: 14px;
+  background: var(--pf-coral-tint);
+}
+
+.perf-shell.perf-clinical .clinical-profile-consultant [data-testid="button-profile-logout"],
+.perf-shell.perf-clinical .clinical-profile-seeker [data-testid="button-profile-logout"] {
+  min-height: 40px;
+  border-radius: 999px;
+}
+
+.perf-shell.perf-clinical .clinical-profile-consultant .clinical-availability-editor {
+  border-color: var(--pf-line);
+  border-radius: 16px;
+  background: var(--pf-canvas);
+}
+
+.perf-shell.perf-clinical .clinical-profile-consultant .clinical-availability-editor [role="tablist"] {
+  height: auto;
+  padding: 4px;
+  border: 1px solid var(--pf-line);
+  border-radius: 14px;
+  background: var(--pf-card);
+}
+
+.perf-shell.perf-clinical .clinical-profile-consultant .clinical-availability-editor [role="tab"] {
+  min-height: 38px;
+  border-radius: 10px;
+  color: var(--pf-muted);
+  font-weight: 700;
+}
+
+.perf-shell.perf-clinical .clinical-profile-consultant .clinical-availability-editor [role="tab"][data-state="active"] {
+  background: var(--pf-coral-tint);
+  color: var(--pf-plum);
+}
+
+.perf-shell.perf-clinical .clinical-profile-consultant .clinical-availability-editor [data-testid^="btn-day-"].bg-primary {
+  border-color: var(--pf-coral);
+  background: linear-gradient(120deg, var(--pf-coral), var(--pf-plum));
+  color: var(--pf-white);
+}
+
+.perf-shell.perf-clinical .clinical-profile-consultant .clinical-availability-editor [data-testid^="series-item-"] {
+  border-color: var(--pf-line);
+  border-radius: 12px;
+  background: var(--pf-card);
+}
+
+.perf-shell.perf-clinical .clinical-profile-consultant .clinical-availability-editor [data-testid^="cal-day-"] {
+  border-radius: 10px;
+}
+
+.perf-shell.perf-clinical .clinical-provider-billing-page,
+.perf-shell.perf-clinical .clinical-user-billing-page {
+  color: var(--pf-ink);
+}
+
+.perf-shell.perf-clinical .clinical-provider-billing-page > div:first-child h1 {
+  font-family: var(--pf-font-display);
+}
+
+.perf-shell.perf-clinical :is(.clinical-provider-billing-page, .clinical-user-billing-page) .clinical-billing-summary .shadcn-card,
+.perf-shell.perf-clinical :is(.clinical-provider-billing-page, .clinical-user-billing-page) [data-testid^="card-type-"] {
+  position: relative;
+  border-radius: 18px;
+  transition: transform .16s ease;
+}
+
+.perf-shell.perf-clinical :is(.clinical-provider-billing-page, .clinical-user-billing-page) .clinical-billing-summary [data-slot="card"]:hover,
+.perf-shell.perf-clinical :is(.clinical-provider-billing-page, .clinical-user-billing-page) [data-testid^="card-type-"]:hover {
+  transform: translateY(-2px);
+}
+
+.perf-shell.perf-clinical .clinical-provider-billing-page [data-testid^="card-total-earnings"],
+.perf-shell.perf-clinical .clinical-user-billing-page [data-testid="card-total-billed"] {
+  border-top: 3px solid var(--pf-coral);
+}
+
+.perf-shell.perf-clinical .clinical-provider-billing-page [data-testid="card-paid-earnings"],
+.perf-shell.perf-clinical .clinical-user-billing-page [data-testid="card-total-paid"] {
+  border-top: 3px solid #1fa971;
+}
+
+.perf-shell.perf-clinical .clinical-provider-billing-page [data-testid="card-pending-earnings"],
+.perf-shell.perf-clinical .clinical-user-billing-page [data-testid="card-outstanding"] {
+  border-top: 3px solid #e8a33d;
+}
+
+.perf-shell.perf-clinical .clinical-user-billing-page [data-testid="card-overdue"] {
+  border-top: 3px solid #b8302a;
+}
+
+.perf-shell.perf-clinical .clinical-provider-billing-page .shadcn-card[data-testid="card-total-earnings"] > .p-4 > .flex.items-center.gap-3 > div:first-child,
+.perf-shell.perf-clinical .clinical-user-billing-page .shadcn-card[data-testid="card-total-billed"] > .p-4 > .flex.items-center.gap-3 > div:first-child {
+  background: var(--pf-coral-tint);
+  color: var(--pf-coral);
+}
+
+.perf-shell.perf-clinical .clinical-provider-billing-page .shadcn-card[data-testid="card-paid-earnings"] > .p-4 > .flex.items-center.gap-3 > div:first-child,
+.perf-shell.perf-clinical .clinical-user-billing-page .shadcn-card[data-testid="card-total-paid"] > .p-4 > .flex.items-center.gap-3 > div:first-child {
+  background: #e3f3ea;
+  color: #1fa971;
+}
+
+.perf-shell.perf-clinical .clinical-provider-billing-page .shadcn-card[data-testid="card-pending-earnings"] > .p-4 > .flex.items-center.gap-3 > div:first-child,
+.perf-shell.perf-clinical .clinical-user-billing-page .shadcn-card[data-testid="card-outstanding"] > .p-4 > .flex.items-center.gap-3 > div:first-child {
+  background: #fcf1e3;
+  color: #a96519;
+}
+
+.perf-shell.perf-clinical .clinical-user-billing-page .shadcn-card[data-testid="card-overdue"] > .p-4 > .flex.items-center.gap-3 > div:first-child {
+  background: #f3deda;
+  color: #b8302a;
+}
+
+.perf-shell.perf-clinical :is(.clinical-provider-billing-page, .clinical-user-billing-page) > .space-y-3 > .shadcn-card {
+  border-color: var(--pf-line);
+  border-radius: 18px;
+  transition: transform .16s ease;
+}
+
+.perf-shell.perf-clinical :is(.clinical-provider-billing-page, .clinical-user-billing-page) > .space-y-3 > .shadcn-card:hover {
+  transform: translateY(-1px);
+}
+
+.perf-shell.perf-clinical :is(.clinical-provider-billing-page, .clinical-user-billing-page) input {
+  border-color: var(--pf-line);
+  border-radius: 12px;
+  background: var(--pf-card);
+}
+
+@media (max-width: 639px) {
+  .perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) .seeker-page-banner,
+  .perf-shell.perf-clinical .clinical-user-billing-page .seeker-page-banner,
+  .perf-shell.perf-clinical .clinical-provider-billing-page > div:first-child {
+    padding: 22px 20px;
+    border-radius: 18px;
+  }
+
+  .perf-shell.perf-clinical :is(.clinical-profile-consultant, .clinical-profile-seeker) .shadcn-card > .flex.flex-col {
+    padding-inline: 18px;
+  }
+
+  .perf-shell.perf-clinical :is(.clinical-provider-billing-page, .clinical-user-billing-page) .clinical-billing-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .perf-shell.perf-clinical :is(.clinical-provider-billing-page, .clinical-user-billing-page) input[type="date"] {
+    width: 100%;
+    min-width: 0;
+  }
+}

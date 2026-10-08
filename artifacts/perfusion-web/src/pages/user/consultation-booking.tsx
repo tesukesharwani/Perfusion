@@ -33,6 +33,7 @@ import type { Consultant, ConsultantSlotOverride, SlotSeries } from "@shared/sch
 import { getGetPatientRegistryContextQueryKey, getSearchHospitalPatientsQueryKey, useGetPatientRegistryContext, type RegistryPatient } from "@workspace/api-client-react";
 import { isValidPatientMobile, PatientRegistrySelector } from "@/components/patient-registry-selector";
 import "./booking-details-scroll.css";
+import "../clinical-consultations.css";
 
 const bookingSchema = z.object({
   appointmentSlot: z.string().optional(),
@@ -618,7 +619,7 @@ export default function ConsultationBookingPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
+      <div className="clinical-consultation-booking-page space-y-6">
         <Skeleton className="h-8 w-48" />
         <Card>
           <CardHeader>
@@ -669,7 +670,7 @@ export default function ConsultationBookingPage() {
 
   if (step === "confirmation") {
     return (
-      <div className="mx-auto max-w-2xl space-y-6">
+      <div className="clinical-consultation-booking-page mx-auto max-w-2xl space-y-6">
         <Card>
           <CardContent className="py-12 text-center">
             <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
@@ -1207,7 +1208,7 @@ export default function ConsultationBookingPage() {
 
   return (
     <div
-      className="space-y-6"
+      className="clinical-consultation-booking-page space-y-6"
       data-booking-details-scroll={step === "details" ? "true" : undefined}
     >
       <div className="flex items-center gap-4">

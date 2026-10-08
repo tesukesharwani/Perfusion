@@ -190,6 +190,13 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
   const isProvider = user?.role === "provider" && isConsultantProvider;
   const isSeeker = user?.role === "care_seeker";
   const returnPath = isProvider ? "/provider/bookings" : "/user/orders";
+  const rawBookingId = useMemo(() => {
+    try {
+      return decodeURIComponent(bookingId);
+    } catch {
+      return bookingId;
+    }
+  }, [bookingId]);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -291,8 +298,8 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
   );
   const patientRecord = patientRecordQuery.data?.pages[0];
   const consultations = useMemo(
-    () => (patientRecordQuery.data?.pages.flatMap((page) => page.consultations) ?? []).filter((record) => record.id !== bookingId),
-    [patientRecordQuery.data, bookingId],
+    () => (patientRecordQuery.data?.pages.flatMap((page) => page.consultations) ?? []).filter((record) => record.id !== rawBookingId),
+    [patientRecordQuery.data, rawBookingId],
   );
   const caseMessages = useMemo(() => {
     const all = messagePages?.pages.flatMap((page) => page.messages) ?? [];
@@ -359,7 +366,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
 
   useCallEvents(
     (event: CallEvent) => {
-      if (event.bookingId !== bookingId) return;
+      if (event.bookingId !== rawBookingId) return;
       if (event.type === "document_uploaded" || event.type === "case_file_updated") {
         queryClient.invalidateQueries({ queryKey: getGetCaseFileQueryKey(bookingId) });
         queryClient.invalidateQueries({ queryKey: getGetCaseFileMessagesQueryKey(bookingId) });
@@ -390,7 +397,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
     return (
       <div className="clinical-case-file min-h-[100dvh] px-4 py-12">
         <div className="cf-panel mx-auto max-w-lg p-7 text-center">
-          <AlertCircle className="mx-auto mb-3 text-[#a34634]" size={24} />
+          <AlertCircle className="mx-auto mb-3 text-[#C94B33]" size={24} />
           <h1 className="cf-error-title">Case File unavailable</h1>
           <p className="mt-2 text-sm text-muted-foreground">The Case File could not be loaded. Nothing was changed or lost by opening this screen. Retry to check again.</p>
           <button className="cf-primary-button mx-auto mt-5" type="button" onClick={() => void caseFileQuery.refetch()}><RefreshCw size={14} /> Try again</button>
@@ -439,7 +446,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
     setCallStarting(true);
     try {
       // The voice ring is started here once; video-room sees initiated=true and skips a second ring POST.
-      await apiRequest("POST", `/api/call/ring/${encodeURIComponent(bookingId)}`, { callType: type });
+      await apiRequest("POST", `/api/call/ring/${bookingId}`, { callType: type });
       navigate(`/video/${encodeURIComponent(roomId)}?returnTo=/case-file/${encodeURIComponent(bookingId)}&voice=true&initiated=true`);
     } catch (error) {
       toast({ title: "Could not start call", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" });
@@ -589,8 +596,8 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
       <header className="cf-topbar">
         <div className="flex min-w-0 items-center gap-8">
           <Link href={returnPath} className="cf-brand" aria-label="Back to consultations">
-            <span className="cf-mark" aria-hidden="true">P</span>
-            <span className="cf-brand-copy"><strong>Perfusion</strong><span>Clinical workspace</span></span>
+            <img className="cf-brand-image" src={`${import.meta.env.BASE_URL}brand/perfusion-logo-full-color.png`} alt="Perfusion" />
+            <span className="cf-brand-copy"><span>Clinical workspace</span></span>
           </Link>
           <button className="cf-icon-button hidden md:inline-grid" type="button" onClick={() => navigate(returnPath)} aria-label="Back to consultations">
             <ArrowLeft size={17} />
@@ -598,7 +605,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
         </div>
         <div className="cf-top-actions">
           <span className="cf-eyebrow hidden sm:inline">Case File</span>
-          <PortalNotificationsMenu bookingId={bookingId} compact />
+          <PortalNotificationsMenu bookingId={rawBookingId} compact />
           <Link href={returnPath} className="cf-back-button md:hidden" aria-label="Back to consultations"><ArrowLeft size={17} /></Link>
         </div>
       </header>
@@ -650,7 +657,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
         {isSeeker && !readOnly && (
           <section className="cf-callback" data-due={callbackDevice?.due ? "true" : "false"} data-testid="clinical-callback-device">
             <div className="cf-callback-copy">
-              <Phone size={16} className="shrink-0 text-[#176d68]" aria-hidden="true" />
+              <Phone size={16} className="shrink-0 text-[#7A2E4D]" aria-hidden="true" />
               <span>
                 <strong>Call-back device · {callbackDevice?.deviceId ? `${callbackDevice.staffName?.trim() || "Staff name missing"} · ${callbackDevice.deviceName || "Device name missing"}` : "Not selected"}</strong>
                 <small>{callbackDevice?.due ? "Confirmation due — check the assigned staff device." : "Used by the care team to reach this consultation."}</small>
@@ -669,7 +676,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
 
         <section className="cf-safety" aria-label="Safety information">
           <button type="button" className="cf-safety-panel text-left" onClick={() => setDialog("summary")}>
-            <span className="cf-safety-title"><AlertCircle size={13} className="text-[#bd533e]" /> Allergies</span>
+            <span className="cf-safety-title"><AlertCircle size={13} className="text-[#C94B33]" /> Allergies</span>
             <span className="cf-chip-row">
               {allergies.length ? allergies.map((entry, index) => <span className="cf-chip cf-chip--allergy" key={`${entry}-${index}`}>{entry}</span>) : <span className="cf-chip cf-chip--empty">{caseFile.booking.patientAllergyNotSpecified ? "Not specified" : "No allergies recorded"}</span>}
             </span>
@@ -687,7 +694,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
             <span className="cf-eyebrow">Presenting complaint</span>
             <p>{caseFile.summary.presentingComplaint?.trim() || "No presenting complaint recorded for this consultation."}</p>
           </span>
-          <ChevronRight size={17} className="shrink-0 text-[#52776b]" aria-hidden="true" />
+          <ChevronRight size={17} className="shrink-0 text-[#8C7A75]" aria-hidden="true" />
         </button>
 
         <section className="cf-vitals-dock" aria-label="Latest observations">
@@ -741,8 +748,8 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
                 </div>
               ) : feedItems.length === 0 ? (
                 <div className="cf-empty m-auto max-w-sm text-center">
-                  <MessageSquareText size={24} className="mx-auto mb-2 text-[#7d9b8e]" />
-                  <strong className="text-[#173232]">No entries yet</strong>
+                  <MessageSquareText size={24} className="mx-auto mb-2 text-[#B8A9A2]" />
+                  <strong className="text-[#2E2220]">No entries yet</strong>
                   <p className="mb-0 mt-1">Shared messages, reports and advisories will appear here.</p>
                 </div>
               ) : (
@@ -752,10 +759,10 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
                     <p>{item.advisory.narrative}</p>
                     {!!item.advisory.documentAttachments?.length && (
                       <div className="mt-2 grid justify-items-start gap-1">
-                        {item.advisory.documentAttachments.map((file) => <PrivateAttachmentButton key={file.id} bookingId={bookingId} attachmentId={file.id} filename={file.originalFilename} />)}
+                        {item.advisory.documentAttachments.map((file) => <PrivateAttachmentButton key={file.id} bookingId={rawBookingId} attachmentId={file.id} filename={file.originalFilename} />)}
                       </div>
                     )}
-                    <div className="mt-3 flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[.12em] text-[#627b70]"><LockKeyhole size={11} /> Immutable record</div>
+                    <div className="mt-3 flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[.12em] text-[#8C7A75]"><LockKeyhole size={11} /> Immutable record</div>
                   </article>
                 ) : (
                   <div className="cf-feed-row" data-own={item.message.senderUserId === user?.id} key={item.id}>
@@ -763,7 +770,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
                     <article className="cf-message">
                       <div className="cf-message-meta"><span>{item.message.senderUserId === user?.id ? "You" : item.message.senderRole === "provider" ? "Consultant" : "Care team"}</span><time>{formatDate(item.message.createdAt, "time")}</time></div>
                       {item.message.body && <p>{item.message.body}</p>}
-                      {item.message.attachment && <PrivateAttachmentButton bookingId={bookingId} attachmentId={item.message.attachment.id} filename={item.message.attachment.originalFilename || "Open secure attachment"} />}
+                      {item.message.attachment && <PrivateAttachmentButton bookingId={rawBookingId} attachmentId={item.message.attachment.id} filename={item.message.attachment.originalFilename || "Open secure attachment"} />}
                     </article>
                   </div>
                 ))
@@ -799,7 +806,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
                 </div>
               </form>
             ) : (
-              <div className="cf-compose text-xs text-[#627b70]">
+              <div className="cf-compose text-xs text-[#8C7A75]">
                 <span className="inline-flex items-center gap-2"><LockKeyhole size={14} /> {readOnly ? "This consultation is closed. The Case File remains available as read-only history." : "Messaging is not enabled for this participant."}</span>
               </div>
             )}
@@ -807,7 +814,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
 
           <aside className="cf-aside-stack">
             <section className="cf-panel">
-              <div className="cf-panel-head"><div><h2>Patient profile</h2><p>Longitudinal record linked to this identity.</p></div><UserRound size={17} className="text-[#58776b]" /></div>
+              <div className="cf-panel-head"><div><h2>Patient profile</h2><p>Longitudinal record linked to this identity.</p></div><UserRound size={17} className="text-[#7A2E4D]" /></div>
               <div className="cf-history-list">
                 {consultations.length === 0 && !patientRecordQuery.isLoading && !patientRecordQuery.isError && (
                   <div className="cf-empty">No past linked consultations were returned.</div>
@@ -839,7 +846,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
                         ))}
                       </div>
                     )}
-                    <span className="inline-flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[.1em] text-[#71847b]"><LockKeyhole size={10} /> Read-only history</span>
+                    <span className="inline-flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[.1em] text-[#8C7A75]"><LockKeyhole size={10} /> Read-only history</span>
                   </article>
                 ))}
                 {patientRecordQuery.hasNextPage && <button className="cf-load-more my-3" type="button" onClick={() => void patientRecordQuery.fetchNextPage()} disabled={patientRecordQuery.isFetchingNextPage}>{patientRecordQuery.isFetchingNextPage ? "Loading…" : "Load more records"}</button>}
@@ -850,15 +857,15 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
               </button>
             </section>
             <section className="cf-panel">
-              <div className="cf-panel-head"><div><h2>Clinical Advisory trail</h2><p>Permanent, signed entries for this consultation.</p></div><ShieldCheck size={17} className="text-[#176d68]" /></div>
+              <div className="cf-panel-head"><div><h2>Clinical Advisory trail</h2><p>Permanent, signed entries for this consultation.</p></div><ShieldCheck size={17} className="text-[#7A2E4D]" /></div>
               {advisoriesQuery.isLoading ? <div className="grid gap-3 p-4"><div className="cf-skeleton-line w-2/3" /><div className="cf-skeleton-line w-1/2" /></div> :
                 advisoriesQuery.isError ? <div className="cf-inline-error" role="alert">Advisory trail unavailable.<br /><button className="cf-retry" type="button" onClick={() => void advisoriesQuery.refetch()}>Retry trail</button></div> :
                   caseAdvisories.length === 0 ? <div className="cf-empty">No Clinical Advisories recorded.</div> :
                     [...caseAdvisories].sort((a, b) => new Date(a.authoredAt).getTime() - new Date(b.authoredAt).getTime()).map((advisory) => (
-                      <article className="border-b border-[#e8eeea] px-4 py-3 last:border-0" key={advisory.id}>
-                        <div className="flex items-center justify-between gap-2 text-[10px] font-bold text-[#176d68]"><span>Signed · {formatDate(advisory.authoredAt)}</span><LockKeyhole size={12} /></div>
-                        <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-[#284540]">{advisory.narrative}</p>
-                        {advisory.documentAttachments?.map((file) => <PrivateAttachmentButton key={file.id} bookingId={bookingId} attachmentId={file.id} filename={file.originalFilename} />)}
+                      <article className="border-b border-[#F0E8E2] px-4 py-3 last:border-0" key={advisory.id}>
+                        <div className="flex items-center justify-between gap-2 text-[10px] font-bold text-[#7A2E4D]"><span>Signed · {formatDate(advisory.authoredAt)}</span><LockKeyhole size={12} /></div>
+                        <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-[#2E2220]">{advisory.narrative}</p>
+                        {advisory.documentAttachments?.map((file) => <PrivateAttachmentButton key={file.id} bookingId={rawBookingId} attachmentId={file.id} filename={file.originalFilename} />)}
                       </article>
                     ))}
             </section>
@@ -934,7 +941,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
                 ) : vitalsQuery.isLoading ? (
                   <div className="grid gap-3"><div className="cf-skeleton-line w-full" /><div className="cf-skeleton-line w-4/5" /></div>
                 ) : caseVitals.length === 0 ? (
-                  <div className="cf-empty rounded-xl bg-[#f5f8f5] text-center">No observations recorded for this consultation.</div>
+                  <div className="cf-empty rounded-xl bg-[#F0EDE9] text-center">No observations recorded for this consultation.</div>
                 ) : (
                   <div className="cf-vitals-table-wrap">
                     <table className="cf-vitals-table">
@@ -977,7 +984,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
             {dialog === "advisory" && (
               <div className="cf-modal-body">
                 <p className="cf-dialog-note">Free-text clinical narrative only. Published entries and their signed PDFs become immutable records.</p>
-                <textarea className="min-h-40 w-full resize-y rounded-xl border border-[#d7e2dd] bg-white p-3 text-sm leading-relaxed text-[#173232] outline-none focus:border-[#82b3a7]" value={advisoryDraft} onChange={(event) => setAdvisoryDraft(event.target.value)} maxLength={20000} placeholder="Write the clinical advisory…" aria-label="Clinical Advisory narrative" />
+                <textarea className="min-h-40 w-full resize-y rounded-xl border border-[#F0E8E2] bg-white p-3 text-sm leading-relaxed text-[#2E2220] outline-none focus:border-[#F0654A]" value={advisoryDraft} onChange={(event) => setAdvisoryDraft(event.target.value)} maxLength={20000} placeholder="Write the clinical advisory…" aria-label="Clinical Advisory narrative" />
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                   <label className="cf-secondary-button cursor-pointer"><Paperclip size={14} /> {advisoryPdf ? advisoryPdf.name : "Attach signed PDF"}
                     <input className="hidden" type="file" accept="application/pdf,.pdf" onChange={(event) => {
@@ -989,7 +996,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
                       setAdvisoryPdf(file);
                     }} />
                   </label>
-                  {advisoryPdf && <button className="text-xs font-semibold text-[#9a4438] underline" type="button" onClick={() => setAdvisoryPdf(null)}>Remove PDF</button>}
+                  {advisoryPdf && <button className="text-xs font-semibold text-[#7A2E4D] underline" type="button" onClick={() => setAdvisoryPdf(null)}>Remove PDF</button>}
                 </div>
                 {advisoryMutation.isError && <p className="mt-3 text-xs text-destructive" role="alert">The advisory was not published. Your text remains here; please retry.</p>}
                 <div className="cf-modal-actions">
@@ -1007,13 +1014,13 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
                 ) : callbackDevicesQuery.isLoading ? (
                   <div className="grid gap-3"><div className="cf-skeleton-line w-full" /><div className="cf-skeleton-line w-3/4" /></div>
                 ) : eligibleCallbackDevices.length === 0 ? (
-                  <div className="cf-empty rounded-xl bg-[#f5f8f5]">No eligible call-back devices are registered for this hospital.</div>
+                  <div className="cf-empty rounded-xl bg-[#F0EDE9]">No eligible call-back devices are registered for this hospital.</div>
                 ) : (
                   <div className="grid gap-2">
                     {eligibleCallbackDevices.map((device) => (
-                      <label key={device.id} className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#dfe9e3] bg-[#f8faf8] p-3 text-sm">
-                        <input type="radio" name="callback-device" checked={selectedDeviceId === device.id} onChange={() => setSelectedDeviceId(device.id)} className="mt-1 accent-[#176d68]" />
-                        <span><strong className="block text-[#173232]">{device.staffName}</strong><span className="text-xs text-[#647775]">{device.deviceName || "Unnamed device"}</span></span>
+                      <label key={device.id} className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#F0E8E2] bg-[#FDF6F1] p-3 text-sm">
+                        <input type="radio" name="callback-device" checked={selectedDeviceId === device.id} onChange={() => setSelectedDeviceId(device.id)} className="mt-1 accent-[#7A2E4D]" />
+                        <span><strong className="block text-[#2E2220]">{device.staffName}</strong><span className="text-xs text-[#8C7A75]">{device.deviceName || "Unnamed device"}</span></span>
                       </label>
                     ))}
                   </div>

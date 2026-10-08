@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { IndianRupee, TrendingUp, Clock, CheckCircle, FileText, Calendar } from "lucide-react";
 import type { Booking } from "@shared/schema";
+import "../clinical-profile-billing.css";
 
 export default function ProviderBillingPage() {
   const [startDate, setStartDate] = useState("");
@@ -37,13 +38,13 @@ export default function ProviderBillingPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="clinical-provider-billing-page space-y-6">
       <div>
         <h1 className="text-2xl font-bold" data-testid="text-provider-billing-title">Billing</h1>
         <p className="text-muted-foreground">Your earnings and payment status</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="clinical-billing-summary grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card data-testid="card-total-earnings">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">

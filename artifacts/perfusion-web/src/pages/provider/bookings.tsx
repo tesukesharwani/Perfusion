@@ -18,6 +18,7 @@ import { getCallWindow, callWindowLabel, toISTTimeString, getPostRxStatus } from
 import { Link } from "wouter";
 import type { Booking, BookingStatus, BookingType, Provider, PrescriptionReview } from "@shared/schema";
 import { format } from "date-fns";
+import "../clinical-consultations.css";
 
 function docFileExt(url: string): string {
   return (url.split(".").pop() ?? "").toLowerCase().split("?")[0];
@@ -232,7 +233,7 @@ export default function ProviderBookingsPage() {
     ? (bookingTypesByProviderType[provider.type] ?? allBookingTypes)
     : allBookingTypes;
 
-  const { data: bookings, isLoading, refetch } = useQuery<Booking[]>({
+  const { data: bookings, isLoading, isError, refetch } = useQuery<Booking[]>({
     queryKey: ["/api/provider/bookings"],
   });
 
@@ -508,7 +509,7 @@ export default function ProviderBookingsPage() {
     return (
     <div
       key={key}
-      className="flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"
+       className={`flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between ${booking.bookingType === "consultation" ? "clinical-provider-consultation-row" : ""}`}
       data-testid={`booking-row-${booking.id}`}
     >
       <div className="min-w-0 flex-1">
@@ -761,7 +762,7 @@ export default function ProviderBookingsPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className={provider?.type === "consultant" ? "clinical-provider-bookings-page space-y-6" : "space-y-6"}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Booking Requests</h1>
@@ -806,6 +807,8 @@ export default function ProviderBookingsPage() {
                     <Skeleton className="h-4 w-1/2" />
                   </div>
                 ))
+              ) : isError ? (
+                <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center"><p className="text-sm text-muted-foreground">{provider?.type === "consultant" ? "Couldn’t load consultations." : "Couldn’t load bookings."} Nothing has been changed.</p><Button variant="outline" onClick={() => void refetch()}><RefreshCw className="mr-2 h-4 w-4" />Retry</Button></div>
               ) : pendingBookings.length === 0 ? (
                 <EmptyState message="No pending bookings" />
               ) : (
@@ -828,6 +831,8 @@ export default function ProviderBookingsPage() {
                     <Skeleton className="h-4 w-1/2" />
                   </div>
                 ))
+              ) : isError ? (
+                <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center"><p className="text-sm text-muted-foreground">{provider?.type === "consultant" ? "Couldn’t load consultations." : "Couldn’t load bookings."} Nothing has been changed.</p><Button variant="outline" onClick={() => void refetch()}><RefreshCw className="mr-2 h-4 w-4" />Retry</Button></div>
               ) : activeBookings.length === 0 ? (
                 <EmptyState message="No active bookings" />
               ) : (
@@ -850,6 +855,8 @@ export default function ProviderBookingsPage() {
                     <Skeleton className="h-4 w-1/2" />
                   </div>
                 ))
+              ) : isError ? (
+                <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center"><p className="text-sm text-muted-foreground">{provider?.type === "consultant" ? "Couldn’t load consultations." : "Couldn’t load bookings."} Nothing has been changed.</p><Button variant="outline" onClick={() => void refetch()}><RefreshCw className="mr-2 h-4 w-4" />Retry</Button></div>
               ) : completedBookings.length === 0 ? (
                 <EmptyState message="No completed bookings" />
               ) : (

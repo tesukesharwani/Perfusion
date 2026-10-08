@@ -22,6 +22,7 @@ import { useLocation } from "wouter";
 import { useEffect, useRef } from "react";
 import { ExternalLink, Image as ImageIcon, Maximize2 } from "lucide-react";
 import { MobilePdfViewer } from "@/components/mobile-pdf-viewer";
+import "../clinical-consultations.css";
 
 const typeIcons: Record<BookingType, typeof FlaskConical> = {
   lab: FlaskConical,
@@ -227,7 +228,7 @@ export default function OrdersPage() {
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const { toast } = useToast();
 
-  const { data: bookings, isLoading } = useQuery<(Booking & Pick<import("@workspace/api-client-react").BookingCallInfo, "consultationCategory">)[]>({
+  const { data: bookings, isLoading, isError, refetch } = useQuery<(Booking & Pick<import("@workspace/api-client-react").BookingCallInfo, "consultationCategory">)[]>({
     queryKey: ["/api/bookings"],
   });
 
@@ -325,7 +326,7 @@ export default function OrdersPage() {
     const isExpanded = expandedBookingIds.has(booking.id);
 
     return (
-      <div key={key} className="flex flex-col border rounded-lg bg-card shadow-sm transition-all overflow-hidden" data-testid={`card-booking-${booking.id}`}>
+      <div key={key} className={`flex flex-col border rounded-lg bg-card shadow-sm transition-all overflow-hidden ${booking.bookingType === "consultation" ? "clinical-consultation-order-card" : ""}`} data-testid={`card-booking-${booking.id}`}>
         <button
           onClick={() => {
             if (booking.bookingType === "consultation") {
@@ -511,7 +512,7 @@ export default function OrdersPage() {
     }
 
     return (
-    <Card>
+    <Card className={booking.bookingType === "consultation" ? "clinical-consultation-detail-card" : undefined}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 flex-wrap">
           {typeLabels[booking.bookingType as BookingType]} Details
@@ -775,7 +776,7 @@ export default function OrdersPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="clinical-orders-page space-y-6">
       <div className="seeker-page-banner">
         <h1 className="text-2xl font-semibold tracking-tight">Your Orders</h1>
         <p className="text-muted-foreground">
@@ -817,6 +818,8 @@ export default function OrdersPage() {
                     </CardContent>
                   </Card>
                 ))
+              ) : isError ? (
+                <Card role="alert"><CardContent className="flex flex-col items-center gap-3 py-10 text-center"><p className="text-sm text-muted-foreground">Couldn’t load your bookings. Nothing has been changed.</p><Button variant="outline" onClick={() => void refetch()}><RefreshCw className="mr-2 h-4 w-4" />Retry</Button></CardContent></Card>
               ) : !bookings?.length ? (
                 <EmptyState type="All" />
               ) : (
@@ -825,7 +828,9 @@ export default function OrdersPage() {
             </TabsContent>
 
             <TabsContent value="lab" className="space-y-3">
-              {labBookings.length === 0 ? (
+              {isLoading ? <div className="grid gap-3">{[1, 2].map((i) => <Card key={i}><CardContent className="space-y-2 p-4"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-3 w-1/2" /></CardContent></Card>)}</div> : isError ? (
+                <Card role="alert"><CardContent className="flex flex-col items-center gap-3 py-10 text-center"><p className="text-sm text-muted-foreground">Couldn’t load lab bookings. Nothing has been changed.</p><Button variant="outline" onClick={() => void refetch()}><RefreshCw className="mr-2 h-4 w-4" />Retry</Button></CardContent></Card>
+              ) : labBookings.length === 0 ? (
                 <EmptyState type="Lab" />
               ) : (
                 <LabRadiologyListView list={labBookings} type="lab" />
@@ -833,7 +838,9 @@ export default function OrdersPage() {
             </TabsContent>
 
             <TabsContent value="consultation" className="space-y-3">
-              {consultationBookings.length === 0 ? (
+              {isLoading ? <div className="grid gap-3">{[1, 2].map((i) => <Card key={i}><CardContent className="space-y-2 p-4"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-3 w-1/2" /></CardContent></Card>)}</div> : isError ? (
+                <Card role="alert"><CardContent className="flex flex-col items-center gap-3 py-10 text-center"><p className="text-sm text-muted-foreground">Couldn’t load consultations. Nothing has been changed.</p><Button variant="outline" onClick={() => void refetch()}><RefreshCw className="mr-2 h-4 w-4" />Retry</Button></CardContent></Card>
+              ) : consultationBookings.length === 0 ? (
                 <EmptyState type="Consultation" />
               ) : (
                 <div className="space-y-3">
@@ -879,7 +886,7 @@ export default function OrdersPage() {
                       <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">No results match your filters</CardContent></Card>
                     ) : (
                       <>
-                        <div className="rounded-md border overflow-x-auto">
+                        <div className="clinical-consultation-table rounded-md border overflow-x-auto">
                           <table className="w-full text-sm">
                             <thead>
                               <tr className="border-b bg-muted/50">
@@ -951,7 +958,9 @@ export default function OrdersPage() {
             </TabsContent>
 
             <TabsContent value="teleradiology" className="space-y-3">
-              {teleradiologyBookings.length === 0 ? (
+              {isLoading ? <div className="grid gap-3">{[1, 2].map((i) => <Card key={i}><CardContent className="space-y-2 p-4"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-3 w-1/2" /></CardContent></Card>)}</div> : isError ? (
+                <Card role="alert"><CardContent className="flex flex-col items-center gap-3 py-10 text-center"><p className="text-sm text-muted-foreground">Couldn’t load radiology bookings. Nothing has been changed.</p><Button variant="outline" onClick={() => void refetch()}><RefreshCw className="mr-2 h-4 w-4" />Retry</Button></CardContent></Card>
+              ) : teleradiologyBookings.length === 0 ? (
                 <EmptyState type="Teleradiology" />
               ) : (
                 <LabRadiologyListView list={teleradiologyBookings} type="teleradiology" />

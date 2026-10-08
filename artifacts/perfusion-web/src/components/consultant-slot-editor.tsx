@@ -238,7 +238,7 @@ export function ConsultantSlotEditor({
   // ── Collapsed summary view ──
   if (!open) {
     return (
-      <div className="flex items-start justify-between gap-3 rounded-lg border bg-muted/30 px-4 py-3">
+      <div className="clinical-availability-editor flex items-start justify-between gap-3 rounded-lg border bg-muted/30 px-4 py-3">
         <div className="flex items-start gap-2 min-w-0">
           <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground mt-0.5" />
           <div className="min-w-0 space-y-0.5">
@@ -273,7 +273,7 @@ export function ConsultantSlotEditor({
 
   // ── Expanded editor ──
   return (
-    <div className="rounded-lg border bg-background">
+    <div className="clinical-availability-editor rounded-lg border bg-background">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b">
         <p className="text-sm font-semibold">Edit Slots{consultantName ? ` — ${consultantName}` : ""}</p>

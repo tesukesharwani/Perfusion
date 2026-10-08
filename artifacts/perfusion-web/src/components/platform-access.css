@@ -1,0 +1,180 @@
+main.perf-open-app-gate {
+  --pf-coral: #f0654a;
+  --pf-coral-dark: #c94b33;
+  --pf-plum: #7a2e4d;
+  --pf-plum-dark: #5c2039;
+  --pf-canvas: #fdf6f1;
+  --pf-card: #fff;
+  --pf-ink: #2e2220;
+  --pf-muted: #8c7a75;
+  --pf-coral-tint: #fde6e0;
+  --pf-line: #f0e8e2;
+  --pf-font-body: "Perfusion Inter", Inter, sans-serif;
+  --pf-font-display: "Perfusion Sora", Sora, sans-serif;
+  min-height: 100dvh;
+  padding: 0;
+  overflow-x: hidden;
+  color-scheme: light;
+  background: linear-gradient(150deg, var(--pf-coral) 0%, var(--pf-plum) 70%, var(--pf-plum-dark) 100%);
+  color: #fff;
+  font-family: var(--pf-font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+main.perf-open-app-gate > .perf-open-app-content {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  max-width: 440px;
+  min-height: 100dvh;
+  align-items: stretch;
+  justify-content: space-between;
+  padding: max(32px, env(safe-area-inset-top)) 24px max(32px, env(safe-area-inset-bottom));
+  text-align: left;
+}
+
+.perf-open-app-content::before {
+  position: fixed;
+  top: -140px;
+  right: -120px;
+  z-index: -1;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, .2), transparent 70%);
+  content: "";
+  pointer-events: none;
+}
+
+main.perf-open-app-gate .perf-open-app-logo {
+  align-self: flex-start;
+  width: auto;
+  height: 44px;
+  margin: 0;
+  object-fit: contain;
+}
+
+.perf-open-app-middle {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  padding: 28px 0;
+}
+
+main.perf-open-app-gate .perf-open-app-icon {
+  width: 84px;
+  height: 84px;
+  margin: 0 0 24px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, .18);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .35);
+  backdrop-filter: blur(8px);
+}
+
+main.perf-open-app-gate .perf-open-app-icon img {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+}
+
+main.perf-open-app-gate .perf-open-app-title {
+  color: #fff;
+  font-family: var(--pf-font-display);
+  font-size: clamp(28px, 8vw, 32px);
+  font-weight: 800;
+  letter-spacing: -.035em;
+  line-height: 1.2;
+}
+
+main.perf-open-app-gate .perf-open-app-lead {
+  margin-top: 14px;
+  color: rgba(255, 255, 255, .92);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+main.perf-open-app-gate .perf-open-app-primary {
+  min-height: 56px;
+  margin-top: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--pf-plum);
+  font-size: 16px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 12px 26px -10px rgba(0, 0, 0, .34);
+  transition: transform .12s ease;
+}
+
+main.perf-open-app-gate .perf-open-app-primary:hover {
+  transform: translateY(-2px);
+}
+
+.perf-open-app-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+main.perf-open-app-gate .perf-open-app-stores {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 0;
+}
+
+main.perf-open-app-gate .perf-open-app-stores:empty {
+  display: none;
+}
+
+main.perf-open-app-gate .perf-open-app-stores > a {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  color: #fff;
+  font-family: var(--pf-font-body);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .35);
+  backdrop-filter: blur(10px);
+}
+
+main.perf-open-app-gate .perf-open-app-stores > a:hover {
+  background: rgba(255, 255, 255, .23);
+}
+
+main.perf-open-app-gate .perf-open-app-note {
+  margin-top: 18px;
+  color: rgba(255, 255, 255, .82);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+main.perf-open-app-gate > .perf-open-app-content > a:last-child {
+  align-self: flex-start;
+  margin-top: 24px;
+  color: rgba(255, 255, 255, .86);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration-color: rgba(255, 255, 255, .5);
+  text-underline-offset: 4px;
+}
+
+main.perf-open-app-gate .perf-open-app-content :is(a, button):focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+  main.perf-open-app-gate > .perf-open-app-content {
+    padding-right: 22px;
+    padding-left: 22px;
+  }
+}

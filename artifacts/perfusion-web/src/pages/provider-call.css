@@ -1,0 +1,256 @@
+.provider-consultation-call {
+  --pf-canvas: #fdf6f1;
+  --pf-card: #fff;
+  --pf-ink: #2e2220;
+  --pf-muted: #8c7a75;
+  --pf-line: #f0e8e2;
+  --pf-coral: #f0654a;
+  --pf-coral-tint: #fde6e0;
+  --pf-plum: #7a2e4d;
+  --pf-plum-tint: #f1dee7;
+  --pf-white: #fff;
+  --pf-font-body: "Perfusion Inter", Inter, sans-serif;
+  --pf-font-display: "Perfusion Sora", Sora, sans-serif;
+  --pf-shadow-raised: 0 16px 36px -12px rgba(58, 25, 20, .28);
+  --background: 25 60% 97%;
+  --foreground: 12 18% 15%;
+  --card: 0 0% 100%;
+  --card-foreground: 12 18% 15%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 12 18% 15%;
+  --primary: 11 84% 62%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 330 38% 91%;
+  --secondary-foreground: 333 45% 32%;
+  --muted: 26 29% 93%;
+  --muted-foreground: 15 9% 50%;
+  --accent: 12 90% 94%;
+  --accent-foreground: 333 45% 32%;
+  --destructive: 2 63% 45%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 26 29% 91%;
+  --input: 26 29% 91%;
+  --ring: 11 84% 62%;
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
+  color-scheme: light;
+  background: var(--pf-canvas);
+  color: var(--pf-ink);
+  font-family: var(--pf-font-body);
+}
+
+.provider-consultation-call :is(h1, h2, h3, h4) {
+  color: var(--pf-ink);
+  font-family: var(--pf-font-display);
+  letter-spacing: -.025em;
+}
+
+.provider-consultation-call .shadcn-card {
+  overflow: hidden;
+  border-color: var(--pf-line);
+  border-radius: 24px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-shadow-raised);
+}
+
+.provider-consultation-call :is(input, textarea, select) {
+  border-color: var(--pf-line);
+  border-radius: 12px;
+  background: var(--pf-card);
+  color: var(--pf-ink);
+}
+
+.provider-consultation-call :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--pf-coral);
+  outline-offset: 2px;
+}
+
+.provider-consultation-call [data-testid="button-enter-room"],
+.provider-consultation-call [data-testid="button-retry-call"] {
+  border-color: transparent;
+  border-radius: 999px;
+  background: #1fa971;
+  color: #fff;
+  font-weight: 750;
+  box-shadow: 0 8px 18px rgba(31, 169, 113, .2);
+}
+
+.provider-consultation-call [data-testid="button-enter-room"]:hover,
+.provider-consultation-call [data-testid="button-retry-call"]:hover {
+  background: #18875a;
+}
+
+.provider-consultation-call [data-testid="button-enter-room"]:disabled,
+.provider-consultation-call [data-testid="button-retry-call"]:disabled {
+  background: #1fa971;
+  opacity: .48;
+}
+
+.provider-consultation-call [class~="dark:bg-amber-950/20"] {
+  background: #fcf1e3 !important;
+}
+
+.provider-consultation-call [class~="dark:text-amber-200"] {
+  color: #a96519 !important;
+}
+
+.provider-consultation-call [class~="dark:text-amber-300"] {
+  color: #955c17 !important;
+}
+
+.provider-consultation-call header {
+  border-color: var(--pf-line);
+  background: var(--pf-card);
+  color: var(--pf-ink);
+}
+
+.provider-consultation-call header h1 {
+  font-weight: 750;
+}
+
+.provider-consultation-call header [class*="text-green-600"][class*="border-green-600"] {
+  border-color: rgba(31, 169, 113, .28);
+  background: #e3f3ea;
+  color: #16794f;
+}
+
+.provider-consultation-call [data-testid="button-write-summary"] {
+  border-color: var(--pf-coral-tint);
+  border-radius: 999px;
+  background: var(--pf-coral-tint);
+  color: var(--pf-plum);
+  font-weight: 700;
+}
+
+.provider-consultation-call [data-testid="button-toggle-panel"],
+.provider-consultation-call [data-testid="button-back"] {
+  border-radius: 12px;
+  color: var(--pf-plum);
+}
+
+.provider-consultation-call > .flex.flex-1.overflow-hidden {
+  min-height: 0;
+}
+
+.provider-consultation-call > .flex.flex-1.overflow-hidden > .relative.flex-1.bg-black {
+  background:
+    radial-gradient(120% 90% at 30% 20%, #6b3a52 0%, #3a2030 45%, #1b1114 100%) !important;
+}
+
+.provider-consultation-call > .flex.flex-1.overflow-hidden > .relative.flex-1.bg-black > .absolute.inset-0.z-10 {
+  background: rgba(27, 17, 20, .82) !important;
+  color: #fff;
+}
+
+.provider-consultation-call > .flex.flex-1.overflow-hidden > .relative.flex-1.bg-black > .absolute.inset-0.z-10 p {
+  color: rgba(255, 255, 255, .76);
+}
+
+.provider-consultation-call > .flex.flex-1.overflow-hidden > .flex.min-h-0.w-full.flex-col {
+  flex: 0 0 min(420px, 42vw);
+  background: var(--pf-canvas);
+}
+
+.provider-consultation-call nav[aria-label="Clinical workspace"] {
+  border-color: var(--pf-line);
+  background: var(--pf-card);
+  padding: 12px;
+}
+
+.provider-consultation-call nav[aria-label="Clinical workspace"] button {
+  min-height: 38px;
+  border-color: var(--pf-line);
+  border-radius: 999px;
+  background: var(--pf-canvas);
+  color: var(--pf-muted);
+  font-weight: 700;
+  transition: transform .14s ease, background .14s ease, color .14s ease;
+}
+
+.provider-consultation-call nav[aria-label="Clinical workspace"] button:hover {
+  transform: translateY(-1px);
+  background: var(--pf-plum-tint);
+  color: var(--pf-plum);
+}
+
+.provider-consultation-call nav[aria-label="Clinical workspace"] button[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--pf-coral-tint);
+  color: var(--pf-plum);
+}
+
+.provider-consultation-call footer {
+  border-color: var(--pf-line);
+  background: var(--pf-card);
+}
+
+.provider-consultation-call [data-testid="button-hangup"] {
+  border-radius: 999px;
+  box-shadow: 0 8px 18px rgba(184, 48, 42, .2);
+}
+
+.provider-consultation-call [data-testid="button-mobile-panel-video"] svg {
+  color: #2f6fed;
+}
+
+.provider-consultation-call [data-testid="button-mobile-panel-docs"] svg {
+  color: var(--pf-coral);
+}
+
+.provider-consultation-call [data-testid="button-mobile-panel-summary"] svg {
+  color: var(--pf-plum);
+}
+
+body:has(.provider-consultation-call) [data-perfusion-call-alerts] {
+  --pf-card: #fff;
+  --pf-coral-tint: #fde6e0;
+  --pf-line: #f0e8e2;
+  --pf-coral: #f0654a;
+  --pf-muted: #8c7a75;
+  --pf-ink: #2e2220;
+  --pf-shadow-raised: 0 16px 36px -12px rgba(58, 25, 20, .28);
+  border-color: var(--pf-coral-tint) !important;
+  border-radius: 20px !important;
+  background: var(--pf-coral-tint) !important;
+  color: var(--pf-ink) !important;
+  box-shadow: var(--pf-shadow-raised) !important;
+}
+
+body:has(.provider-consultation-call) [data-perfusion-call-alerts] > span {
+  background: var(--pf-card) !important;
+  color: var(--pf-coral) !important;
+}
+
+body:has(.provider-consultation-call) [data-perfusion-call-alerts] p {
+  color: var(--pf-muted) !important;
+}
+
+body:has(.provider-consultation-call) [data-perfusion-call-alerts] button {
+  --pf-coral: #f0654a;
+  --pf-plum: #7a2e4d;
+  --pf-white: #fff;
+  min-height: 40px;
+  border-radius: 999px !important;
+  background: linear-gradient(120deg, var(--pf-coral), var(--pf-plum)) !important;
+  color: var(--pf-white) !important;
+}
+
+@media (max-width: 767px) {
+  .provider-consultation-call > .flex.flex-1.overflow-hidden > .flex.min-h-0.w-full.flex-col {
+    flex-basis: auto;
+  }
+
+  .provider-consultation-call header {
+    min-height: 56px;
+  }
+
+  .provider-consultation-call footer {
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+
+  .provider-consultation-call [data-testid="button-hangup"] {
+    min-width: 48px;
+    min-height: 48px;
+  }
+}

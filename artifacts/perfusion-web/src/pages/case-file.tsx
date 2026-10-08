@@ -108,7 +108,7 @@ export default function CaseFilePage() {
       || (!clinicalBooking.data && clinicalBooking.isError)
     )
   ) {
-    return <ClinicalCaseFile bookingId={bookingId} isConsultantProvider={providerQuery.data?.type === "consultant"} />;
+    return <ClinicalCaseFile key={bookingId} bookingId={bookingId} isConsultantProvider={providerQuery.data?.type === "consultant"} />;
   }
 
   return <LegacyCaseFilePage />;

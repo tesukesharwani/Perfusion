@@ -10,8 +10,9 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
-import { Eye, EyeOff, Heart, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { SiGoogle } from "react-icons/si";
+import "./public-login.css";
 
 const loginSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -109,19 +110,24 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <div className="flex justify-center mb-4">
-            <div className="flex items-center gap-2">
-              <Heart className="h-8 w-8 text-primary" />
-              <span className="text-2xl font-bold">Perfusion</span>
-            </div>
-          </div>
+    <div className="perf-public-login min-h-screen flex items-center justify-center bg-background p-4">
+      <section className="public-login-brand" aria-label="Perfusion">
+        <div>
+          <img src={`${import.meta.env.BASE_URL}brand/perfusion-logo-full-color.png`} alt="Perfusion" />
+          <p>Log in to continue to your consultations.</p>
+        </div>
+      </section>
+      <Card className="public-login-card w-full max-w-md">
+        <CardHeader className="public-login-header text-center">
+          <img
+            className="public-login-mobile-logo"
+            src={`${import.meta.env.BASE_URL}brand/perfusion-logo-full-color.png`}
+            alt="Perfusion"
+          />
           <CardTitle>Welcome Back</CardTitle>
           <CardDescription>Sign in to your account to continue</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="public-login-content space-y-4">
           <Button
             variant="outline"
             className="w-full"
@@ -209,7 +215,7 @@ export default function LoginPage() {
             </form>
           </Form>
         </CardContent>
-        <CardFooter className="flex flex-col gap-4">
+        <CardFooter className="public-login-footer flex flex-col gap-4">
           <p className="text-sm text-muted-foreground text-center">
             Don't have an account?{" "}
             <Link href="/register" className="text-primary hover:underline" data-testid="link-register">

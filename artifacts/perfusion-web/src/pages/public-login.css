@@ -1,0 +1,282 @@
+div.perf-public-login {
+  --pf-canvas: #fdf6f1;
+  --pf-card: #fff;
+  --pf-ink: #2e2220;
+  --pf-muted: #8c7a75;
+  --pf-line: #f0e8e2;
+  --pf-coral: #f0654a;
+  --pf-coral-dark: #c94b33;
+  --pf-coral-tint: #fde6e0;
+  --pf-plum: #7a2e4d;
+  --pf-plum-dark: #5c2039;
+  --pf-plum-tint: #f1dee7;
+  --pf-font-body: "Perfusion Inter", Inter, sans-serif;
+  --pf-font-display: "Perfusion Sora", Sora, sans-serif;
+  --background: 25 60% 97%;
+  --foreground: 12 18% 15%;
+  --card: 0 0% 100%;
+  --card-foreground: 12 18% 15%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 12 18% 15%;
+  --primary: 11 84% 62%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 330 38% 91%;
+  --secondary-foreground: 333 45% 32%;
+  --muted: 26 29% 93%;
+  --muted-foreground: 15 9% 50%;
+  --accent: 12 90% 94%;
+  --accent-foreground: 333 45% 32%;
+  --destructive: 2 63% 45%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 26 29% 91%;
+  --input: 26 29% 91%;
+  --ring: 11 84% 62%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  min-height: 100dvh;
+  padding: 0;
+  color-scheme: light;
+  background: var(--pf-canvas);
+  color: var(--pf-ink);
+  font-family: var(--pf-font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.perf-public-login .public-login-brand {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  place-items: center;
+  padding: 56px 48px;
+  background: linear-gradient(150deg, var(--pf-coral) 0%, var(--pf-plum) 62%, var(--pf-plum-dark) 100%);
+  color: #fff;
+  text-align: center;
+}
+
+.perf-public-login .public-login-brand::before,
+.perf-public-login .public-login-brand::after {
+  position: absolute;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+}
+
+.perf-public-login .public-login-brand::before {
+  top: -160px;
+  right: -140px;
+  background: radial-gradient(circle, rgba(255, 255, 255, .18), transparent 70%);
+}
+
+.perf-public-login .public-login-brand::after {
+  bottom: -200px;
+  left: -160px;
+  background: radial-gradient(circle, rgba(232, 163, 61, .25), transparent 70%);
+}
+
+.perf-public-login .public-login-brand > div {
+  position: relative;
+  z-index: 1;
+}
+
+.perf-public-login .public-login-brand img {
+  display: block;
+  width: min(440px, 70%);
+  height: auto;
+  margin-inline: auto;
+}
+
+.perf-public-login .public-login-brand p {
+  margin-top: 28px;
+  color: rgba(255, 255, 255, .92);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: .01em;
+}
+
+.perf-public-login .public-login-card {
+  display: flex;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  padding: 48px clamp(28px, 5vw, 76px);
+  border: 0;
+  border-radius: 0;
+  background: var(--pf-canvas);
+  color: var(--pf-ink);
+  box-shadow: none;
+}
+
+.perf-public-login :is(.public-login-header, .public-login-content, .public-login-footer) {
+  width: min(100%, 400px);
+  margin-inline: auto;
+}
+
+.perf-public-login .public-login-header {
+  align-items: flex-start;
+  padding: 0 0 28px;
+  text-align: left;
+}
+
+.perf-public-login .public-login-header .seeker-ui-card-title {
+  color: var(--pf-ink);
+  font-family: var(--pf-font-display);
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -.04em;
+}
+
+.perf-public-login .public-login-header .text-muted-foreground {
+  margin-top: 8px;
+  color: var(--pf-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.perf-public-login .public-login-mobile-logo {
+  display: none;
+}
+
+.perf-public-login .public-login-content {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 0;
+}
+
+.perf-public-login .public-login-content > * {
+  margin: 0;
+}
+
+.perf-public-login .public-login-card button[data-testid="button-google-login"] {
+  min-height: 52px;
+  border-color: var(--pf-line);
+  border-radius: 14px;
+  background: var(--pf-card);
+  color: var(--pf-ink);
+  font-weight: 650;
+}
+
+.perf-public-login .public-login-card button[data-testid="button-google-login"]:hover {
+  background: #fffbf8;
+}
+
+.perf-public-login .public-login-content .relative > span {
+  background: var(--pf-canvas);
+  color: var(--pf-muted);
+}
+
+.perf-public-login .public-login-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.perf-public-login .public-login-card form > * {
+  margin: 0;
+}
+
+.perf-public-login .public-login-card label {
+  color: var(--pf-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.perf-public-login .public-login-card input {
+  min-height: 52px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--pf-card);
+  color: var(--pf-ink);
+  box-shadow: inset 0 0 0 1px var(--pf-line);
+}
+
+.perf-public-login .public-login-card input:focus-visible {
+  outline: 0;
+  box-shadow: inset 0 0 0 2px var(--pf-coral);
+}
+
+.perf-public-login .public-login-card button[aria-label^="Show password"],
+.perf-public-login .public-login-card button[aria-label^="Hide password"] {
+  min-height: 40px;
+  min-width: 40px;
+  border-radius: 50%;
+  color: var(--pf-muted);
+}
+
+.perf-public-login .public-login-card button[data-testid="button-login"] {
+  min-height: 52px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--pf-coral), var(--pf-plum));
+  color: #fff;
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.perf-public-login .public-login-card button[data-testid="button-login"]:disabled {
+  opacity: .55;
+}
+
+.perf-public-login .public-login-footer {
+  align-items: center;
+  padding: 28px 0 0;
+  color: var(--pf-muted);
+  text-align: center;
+}
+
+.perf-public-login .public-login-footer a {
+  color: var(--pf-coral-dark);
+  font-weight: 700;
+}
+
+.perf-public-login :is(a, button, input):focus-visible {
+  outline: 2px solid var(--pf-coral);
+  outline-offset: 2px;
+}
+
+@media (max-width: 960px) {
+  div.perf-public-login {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    padding: 0 24px;
+  }
+
+  .perf-public-login .public-login-brand {
+    display: none;
+  }
+
+  .perf-public-login .public-login-card {
+    width: min(100%, 440px);
+    padding: 40px 0;
+  }
+
+  .perf-public-login .public-login-header {
+    padding-bottom: 30px;
+  }
+
+  .perf-public-login .public-login-mobile-logo {
+    display: block;
+    width: auto;
+    height: 40px;
+    margin: 0 0 32px;
+  }
+}
+
+@media (max-width: 420px) {
+  div.perf-public-login {
+    padding-inline: 20px;
+  }
+
+  .perf-public-login .public-login-card {
+    padding-block: 30px;
+  }
+
+  .perf-public-login .public-login-header .seeker-ui-card-title {
+    font-size: 26px;
+  }
+}

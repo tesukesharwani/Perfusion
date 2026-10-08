@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useRazorpay } from "@/hooks/use-razorpay";
 import { queryClient } from "@/lib/queryClient";
 import type { Booking } from "@shared/schema";
+import "../clinical-profile-billing.css";
 
 function getPaymentBadge(status: string | null) {
   switch (status) {
@@ -102,13 +103,13 @@ export default function UserBillingPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="clinical-user-billing-page space-y-6">
       <div className="seeker-page-banner">
         <h1 className="text-2xl font-bold" data-testid="text-billing-title">Billing</h1>
         <p className="text-muted-foreground">View your invoices and payment status</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="clinical-billing-summary grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card data-testid="card-total-billed">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
