@@ -5,6 +5,102 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type PortalNotificationKind = typeof PortalNotificationKind[keyof typeof PortalNotificationKind];
+
+
+export const PortalNotificationKind = {
+  missed_call: 'missed_call',
+  callback_device_reminder: 'callback_device_reminder',
+} as const;
+
+export interface PortalNotification {
+  id: string;
+  kind: PortalNotificationKind;
+  bookingId: string;
+  title: string;
+  body: string;
+  /** @nullable */
+  createdAt: string | null;
+  /** @nullable */
+  readAt: string | null;
+  canMarkRead: boolean;
+  requiresAction: boolean;
+}
+
+export interface PortalNotificationList {
+  items: PortalNotification[];
+  /** @minimum 0 */
+  unreadCount: number;
+}
+
+export interface PortalNotificationReadResult {
+  success: boolean;
+}
+
+export interface BookingPatientIdentity {
+  /** @nullable */
+  id: string | null;
+  /** @nullable */
+  perfusionPatientId: string | null;
+  /** @nullable */
+  fullName: string | null;
+  /** @nullable */
+  age: number | null;
+  /** @nullable */
+  sex: string | null;
+  mobileNumbers: string[];
+}
+
+export interface CaseFileAdvisoryDocumentAttachment {
+  id: string;
+  originalFilename: string;
+  mimeType: string;
+  byteSize: number;
+}
+
+export interface CaseFileAdvisory {
+  id: string;
+  bookingId: string;
+  authorUserId: string;
+  narrative: string;
+  /** @nullable */
+  attachmentIds?: string[] | null;
+  documentAttachments?: CaseFileAdvisoryDocumentAttachment[];
+  authoredAt: string;
+}
+
+export interface BookingPatientConsultation {
+  id: string;
+  /** @nullable */
+  consultationId: string | null;
+  serviceName: string;
+  /** @nullable */
+  providerName: string | null;
+  /** @nullable */
+  appointmentSlot: string | null;
+  status: string;
+  /** @nullable */
+  createdAt: string | null;
+  advisories: CaseFileAdvisory[];
+}
+
+export type BookingPatientRecordScope = typeof BookingPatientRecordScope[keyof typeof BookingPatientRecordScope];
+
+
+export const BookingPatientRecordScope = {
+  hospital: 'hospital',
+  'provider-participant': 'provider-participant',
+  'legacy-booking': 'legacy-booking',
+} as const;
+
+export interface BookingPatientRecord {
+  patient: BookingPatientIdentity;
+  consultations: BookingPatientConsultation[];
+  /** @nullable */
+  nextCursor: string | null;
+  scope: BookingPatientRecordScope;
+}
+
 export interface PatientPricingTarget {
   id: string;
   name: string;
@@ -699,24 +795,6 @@ export interface CaseFileVitalInput {
   gcs?: number | null;
 }
 
-export interface CaseFileAdvisoryDocumentAttachment {
-  id: string;
-  originalFilename: string;
-  mimeType: string;
-  byteSize: number;
-}
-
-export interface CaseFileAdvisory {
-  id: string;
-  bookingId: string;
-  authorUserId: string;
-  narrative: string;
-  /** @nullable */
-  attachmentIds?: string[] | null;
-  documentAttachments?: CaseFileAdvisoryDocumentAttachment[];
-  authoredAt: string;
-}
-
 export interface CaseFileAdvisoryInput {
   /**
      * @minLength 1
@@ -984,6 +1062,20 @@ export interface ConsultantAvailabilityUpdate {
   status?: ConsultantAvailabilityUpdateStatus;
   [key: string]: unknown;
  }
+
+export type GetPortalNotificationsParams = {
+/**
+ * @maxLength 100
+ */
+bookingId?: string;
+};
+
+export type GetBookingPatientRecordParams = {
+/**
+ * @maxLength 512
+ */
+cursor?: string;
+};
 
 export type GetPatientPricingQuoteParams = {
 hospitalAccountId?: string;

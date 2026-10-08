@@ -1,0 +1,200 @@
+.portal-notifications-menu {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.pnotif-trigger {
+  position: relative;
+  display: inline-grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  color: #526d68;
+  background: transparent;
+  cursor: pointer;
+  transition: transform .16s ease, opacity .16s ease;
+}
+
+.pnotif-trigger[data-compact="true"] {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.pnotif-trigger:hover { background: #edf4f0; }
+.pnotif-trigger:active { transform: scale(.96); }
+.pnotif-trigger:focus-visible {
+  outline: 2px solid #5b9b8d;
+  outline-offset: 2px;
+}
+
+.pnotif-count {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  display: grid;
+  min-width: 17px;
+  height: 17px;
+  place-items: center;
+  padding: 0 4px;
+  border: 2px solid #fbfcfa;
+  border-radius: 999px;
+  color: #fff;
+  background: #b85642;
+  font: 700 9px/1 var(--pf-font-body, sans-serif);
+}
+
+.pnotif-content {
+  z-index: 80;
+  width: min(390px, calc(100vw - 24px));
+  max-height: min(72dvh, 500px);
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid #d8e4dd !important;
+  border-radius: 15px !important;
+  color: #173232 !important;
+  background: #fbfcfa !important;
+  box-shadow: 0 20px 54px rgba(18, 49, 42, .18) !important;
+}
+
+.pnotif-label {
+  padding: 8px 10px 10px !important;
+  color: #526d68 !important;
+  font: 700 10px/1.3 var(--pf-font-body, sans-serif) !important;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.pnotif-separator {
+  height: 1px !important;
+  margin: 0 8px 7px !important;
+  background: #e4ece7 !important;
+}
+
+.pnotif-item {
+  display: flex !important;
+  min-height: 62px;
+  align-items: flex-start !important;
+  gap: 11px !important;
+  padding: 10px !important;
+  border-radius: 10px !important;
+  color: #284540 !important;
+  background: transparent !important;
+  cursor: pointer !important;
+  transition: none !important;
+}
+
+.pnotif-item[data-highlighted] {
+  color: #173232 !important;
+  background: #edf4f0 !important;
+}
+
+.pnotif-item[data-unread="true"] {
+  background: #f0f6f2 !important;
+}
+
+.pnotif-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border-radius: 9px;
+  color: #246f68;
+  background: #dcefeb;
+}
+
+.pnotif-icon[data-kind="missed_call"] {
+  color: #a44d3a;
+  background: #f8e9e4;
+}
+
+.pnotif-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  white-space: normal;
+}
+
+.pnotif-title {
+  color: #173232;
+  font: 700 12px/1.35 var(--pf-font-body, sans-serif);
+}
+
+.pnotif-body {
+  color: #526d68;
+  font: 400 11px/1.45 var(--pf-font-body, sans-serif);
+}
+
+.pnotif-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  color: #73847e;
+  font: 600 9px/1.3 var(--pf-font-body, sans-serif);
+}
+
+.pnotif-action {
+  color: #176d68;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pnotif-state {
+  color: #82908a;
+  white-space: nowrap;
+}
+
+.pnotif-empty,
+.pnotif-error {
+  padding: 17px 12px;
+  color: #667a73;
+  font: 400 12px/1.5 var(--pf-font-body, sans-serif);
+  text-align: center;
+}
+
+.pnotif-empty strong {
+  display: block;
+  margin-bottom: 3px;
+  color: #284540;
+  font-size: 12px;
+}
+
+.pnotif-error { color: #9b4437; }
+
+.pnotif-retry {
+  margin-top: 9px;
+  padding: 6px 9px;
+  border: 1px solid #d5e2db;
+  border-radius: 8px;
+  color: #176d68;
+  background: #f4f8f5;
+  font: 700 11px/1.2 var(--pf-font-body, sans-serif);
+  cursor: pointer;
+}
+
+.pnotif-retry:hover { background: #eaf2ed; }
+
+.pnotif-skeleton {
+  height: 56px;
+  margin: 5px 4px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #edf2ee, #f6f8f6, #edf2ee);
+  animation: pnotif-pulse 1.25s ease-in-out infinite;
+}
+
+@keyframes pnotif-pulse { 50% { opacity: .55; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pnotif-trigger { transition: none; }
+  .pnotif-skeleton { animation: none; }
+}

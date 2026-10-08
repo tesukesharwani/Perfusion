@@ -12,6 +12,7 @@ import {
 import { getListCallbackDeviceRemindersQueryKey, useListCallbackDeviceReminders } from "@workspace/api-client-react";
 import { getGetPatientRegistryContextQueryKey, useGetPatientRegistryContext } from "@workspace/api-client-react";
 import { MissedCallsMenu } from "@/components/missed-calls-menu";
+import { PortalNotificationsMenu } from "@/components/portal-notifications-menu";
 import {
   Home, FlaskConical, Stethoscope, ScanLine, ClipboardList, IndianRupee,
   LogOut, User, Phone, Bell, Users,
@@ -35,7 +36,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
   const { data: callbackReminders = [], isError: callbackRemindersError } = useListCallbackDeviceReminders({
     query: {
       queryKey: [...getListCallbackDeviceRemindersQueryKey(), user?.id],
-      enabled: user?.role === "care_seeker",
+      enabled: user?.role === "care_seeker" && !clinicalPortal,
       refetchInterval: 60000,
       refetchOnWindowFocus: true,
       staleTime: 15000,
@@ -151,8 +152,8 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
               <img src={assetUrl("perfusion-app-icon.png")} alt="" /><span>Perfusion</span>
             </Link>
             <div className="perf-top-actions">
-              <MissedCallsMenu />
-              {user?.role === "care_seeker" && (
+              {clinicalPortal ? <PortalNotificationsMenu /> : <MissedCallsMenu />}
+              {user?.role === "care_seeker" && !clinicalPortal && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button type="button" className="perf-header-action" aria-label="Call-back reminders" data-testid="button-callback-reminders">

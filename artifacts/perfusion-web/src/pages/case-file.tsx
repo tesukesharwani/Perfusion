@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { useParams, Link, useLocation } from "wouter";
-import { useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
+import { useQueryClient, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
   useGetCaseFile, getGetCaseFileQueryKey,
   getCaseFileMessages, getGetCaseFileMessagesQueryKey,
@@ -38,6 +38,7 @@ import {
 import { format } from "date-fns";
 import { apiRequest } from "@/lib/queryClient";
 import { getCallWindow, getPostRxStatus } from "@/lib/call-window";
+import ClinicalCaseFile from "@/pages/clinical-case-file";
 
 function getComorbidityEntries(value: string | null | undefined): string[] {
   return (value || "")
@@ -71,6 +72,49 @@ function videoDuration(file: File): Promise<number> {
 }
 
 export default function CaseFilePage() {
+  const { bookingId } = useParams();
+  const { user } = useAuth();
+  const providerQuery = useQuery<{ type?: string }>({
+    queryKey: ["/api/providers/me"],
+    enabled: user?.role === "provider",
+    retry: false,
+  });
+  const requestedHistory = typeof window !== "undefined"
+    && new URLSearchParams(window.location.search).get("history") === "1";
+  const clinicalParticipant = user?.role === "care_seeker"
+    || (user?.role === "provider" && providerQuery.data?.type === "consultant");
+  const clinicalBooking = useGetCaseFile(bookingId || "", {
+    query: {
+      enabled: !!bookingId && clinicalParticipant && !requestedHistory,
+      queryKey: getGetCaseFileQueryKey(bookingId || ""),
+      refetchInterval: 15000,
+      refetchOnWindowFocus: true,
+    },
+  });
+
+  if (!requestedHistory && user?.role === "provider" && providerQuery.isLoading) {
+    return <CaseFileSkeleton />;
+  }
+  if (!requestedHistory && clinicalParticipant && clinicalBooking.isLoading) {
+    return <CaseFileSkeleton />;
+  }
+
+  if (
+    !requestedHistory
+    && clinicalParticipant
+    && bookingId
+    && (
+      clinicalBooking.data?.booking.bookingType === "consultation"
+      || (!clinicalBooking.data && clinicalBooking.isError)
+    )
+  ) {
+    return <ClinicalCaseFile bookingId={bookingId} isConsultantProvider={providerQuery.data?.type === "consultant"} />;
+  }
+
+  return <LegacyCaseFilePage />;
+}
+
+function LegacyCaseFilePage() {
   const { bookingId: paramBookingId } = useParams();
   const queryClient = useQueryClient();
   const { user } = useAuth();

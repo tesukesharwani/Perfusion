@@ -8,6 +8,102 @@
 import * as zod from 'zod';
 
 
+/**
+ * @summary Existing missed calls, plus action-required reminders scoped to an opened Case File
+ */
+export const getPortalNotificationsQueryBookingIdMax = 100;
+
+
+
+export const GetPortalNotificationsQueryParams = zod.object({
+  "bookingId": zod.coerce.string().max(getPortalNotificationsQueryBookingIdMax).optional()
+})
+
+export const getPortalNotificationsResponseUnreadCountMin = 0;
+
+
+
+export const GetPortalNotificationsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['missed_call', 'callback_device_reminder']),
+  "bookingId": zod.string(),
+  "title": zod.string(),
+  "body": zod.string(),
+  "createdAt": zod.coerce.date().nullable(),
+  "readAt": zod.coerce.date().nullable(),
+  "canMarkRead": zod.boolean(),
+  "requiresAction": zod.boolean()
+})),
+  "unreadCount": zod.number().min(getPortalNotificationsResponseUnreadCountMin)
+})
+
+
+export const markPortalNotificationReadPathIdMax = 180;
+
+
+
+export const MarkPortalNotificationReadParams = zod.object({
+  "id": zod.coerce.string().max(markPortalNotificationReadPathIdMax)
+})
+
+export const MarkPortalNotificationReadResponse = zod.object({
+  "success": zod.boolean()
+})
+
+
+/**
+ * @summary Read linked patient records within existing participant permissions
+ */
+export const GetBookingPatientRecordParams = zod.object({
+  "bookingId": zod.coerce.string()
+})
+
+export const getBookingPatientRecordQueryCursorMax = 512;
+
+
+
+export const GetBookingPatientRecordQueryParams = zod.object({
+  "cursor": zod.coerce.string().max(getBookingPatientRecordQueryCursorMax).optional()
+})
+
+export const GetBookingPatientRecordResponse = zod.object({
+  "patient": zod.object({
+  "id": zod.string().nullable(),
+  "perfusionPatientId": zod.string().nullable(),
+  "fullName": zod.string().nullable(),
+  "age": zod.number().nullable(),
+  "sex": zod.string().nullable(),
+  "mobileNumbers": zod.array(zod.string())
+}),
+  "consultations": zod.array(zod.object({
+  "id": zod.string(),
+  "consultationId": zod.string().nullable(),
+  "serviceName": zod.string(),
+  "providerName": zod.string().nullable(),
+  "appointmentSlot": zod.string().nullable(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date().nullable(),
+  "advisories": zod.array(zod.object({
+  "id": zod.string(),
+  "bookingId": zod.string(),
+  "authorUserId": zod.string(),
+  "narrative": zod.string(),
+  "attachmentIds": zod.array(zod.string()).nullish(),
+  "documentAttachments": zod.array(zod.object({
+  "id": zod.string(),
+  "originalFilename": zod.string(),
+  "mimeType": zod.string(),
+  "byteSize": zod.number()
+})).optional(),
+  "authoredAt": zod.coerce.date()
+}))
+})),
+  "nextCursor": zod.string().nullable(),
+  "scope": zod.enum(['hospital', 'provider-participant', 'legacy-booking'])
+})
+
+
 export const ListPatientPricingTargetsResponse = zod.object({
   "hospitals": zod.array(zod.object({
   "id": zod.string(),

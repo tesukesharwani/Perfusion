@@ -2,6 +2,9 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "../storage";
 import patientsRouter from "./patients";
+import portalNotificationsRouter from "./portal-notifications";
+import { getBookingPatientRecord } from "../services/booking-patient-record";
+import { GetBookingPatientRecordParams, GetBookingPatientRecordQueryParams, GetBookingPatientRecordResponse } from "@workspace/api-zod";
 import patientFinanceRouter from "./patient-finance";
 import { PatientFoundationError } from "../services/patient-access";
 import {
@@ -519,6 +522,7 @@ export async function registerRoutes(
   registerAuthRoutes(app);
   app.use("/api", patientFinanceRouter);
   app.use("/api", patientsRouter);
+  app.use("/api", portalNotificationsRouter);
 
   // User Role Management
   app.patch("/api/users/me/role", isAuthenticated, async (req: any, res) => {
@@ -1706,6 +1710,30 @@ export async function registerRoutes(
 
   // ─── Case File API ─────────────────────────────────────────────────────────
   // The Case File is participant-authorized, append-only clinical history.
+  app.get("/api/bookings/:bookingId/patient-record", isAuthenticated, async (req: any, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    const params = GetBookingPatientRecordParams.safeParse(req.params);
+    const query = GetBookingPatientRecordQueryParams.safeParse(req.query);
+    if (!params.success || !query.success) {
+      res.status(400).json({ message: "Invalid record request" }); return;
+    }
+    try {
+      const { bookingId } = params.data;
+      const { cursor } = query.data;
+      const access = await getCaseFileParticipant(bookingId, req.user);
+      if (!access.booking) { res.status(404).json({ message: "Booking not found" }); return; }
+      if (!access.allowed) { res.status(403).json({ message: "Access denied" }); return; }
+      const result = await getBookingPatientRecord({ ...access, booking: access.booking }, req.user.id, cursor);
+      res.json(GetBookingPatientRecordResponse.parse(result));
+    } catch (error) {
+      if (error instanceof PatientFoundationError) {
+        res.status(error.status).json({ message: error.message, code: error.code }); return;
+      }
+      req.log.error({ err: error }, "Patient record could not be loaded");
+      res.status(500).json({ message: "Could not load patient records. Nothing was changed." });
+    }
+  });
+
   app.get("/api/bookings/:bookingId/case-file", isAuthenticated, async (req: any, res) => {
     try {
       const access = await getCaseFileParticipant(req.params.bookingId, req.user);

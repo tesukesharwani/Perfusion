@@ -26,3 +26,9 @@ For the approved portal rebuild, specification-defined Web behavior may be imple
 **Why:** The user approved the audited functional Web build in batches A–F, while reserving shared-backend changes and unresolved product decisions for separate approval.
 
 **How to apply:** Do not preserve obsolete clinical-portal controls merely because they existed in the visual-only rollout. Conversely, do not introduce HTML demo features, modify unrelated service screens, or silently resolve open policy questions.
+
+Additive backend support for booking-authorized patient history, server-calculated Provider billing summaries, and notifications/read status is approved for the Web rebuild. This does not authorize expanded record access, repricing, new payout workflows, changes to existing Mobile API responses, or edits to Admin.
+
+**Why:** The user separately approved these audited backend gaps after the frontend approval.
+
+**How to apply:** Add only the necessary new interfaces and metadata, reuse existing authoritative records and participant permissions, and report any further data or policy gap rather than inventing a result.

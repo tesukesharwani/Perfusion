@@ -23,6 +23,7 @@ import type {
   AdminBookingCallbackDevice,
   AdminConsultationCallbackDevice,
   BookingCallInfo,
+  BookingPatientRecord,
   CallStatus,
   CallbackDevice,
   CallbackDeviceInput,
@@ -46,6 +47,7 @@ import type {
   ConsultationDevice,
   ConsultationDeviceInput,
   ConsultationDeviceUpdate,
+  GetBookingPatientRecordParams,
   GetCaseFileAttachmentSignedUrl200,
   GetCaseFileAttachmentSignedUrlParams,
   GetCaseFileMessagesParams,
@@ -55,6 +57,7 @@ import type {
   GetHospitalPatientParams,
   GetPatientPricingQuoteParams,
   GetPatientRegistryContextParams,
+  GetPortalNotificationsParams,
   GetProviderRegistrationDocumentSignedUrl200,
   HealthStatus,
   ListHospitalPatientConsultations200,
@@ -80,6 +83,8 @@ import type {
   PatientPricingQuote,
   PatientPricingTargets,
   PatientRegistryContext,
+  PortalNotificationList,
+  PortalNotificationReadResult,
   RegistryPatient,
   SearchHospitalPatientsParams,
   SelectProviderRingingDevice200,
@@ -100,6 +105,243 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+export const getGetPortalNotificationsUrl = (params?: GetPortalNotificationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/notifications?${stringifiedParams}` : `/api/notifications`
+}
+
+/**
+ * @summary Existing missed calls, plus action-required reminders scoped to an opened Case File
+ */
+export const getPortalNotifications = async (params?: GetPortalNotificationsParams, options?: RequestInit): Promise<PortalNotificationList> => {
+
+  return customFetch<PortalNotificationList>(getGetPortalNotificationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPortalNotificationsQueryKey = (params?: GetPortalNotificationsParams,) => {
+    return [
+    `/api/notifications`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetPortalNotificationsQueryOptions = <TData = Awaited<ReturnType<typeof getPortalNotifications>>, TError = ErrorType<void>>(params?: GetPortalNotificationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPortalNotifications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPortalNotificationsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPortalNotifications>>> = ({ signal }) => getPortalNotifications(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPortalNotifications>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPortalNotificationsQueryResult = NonNullable<Awaited<ReturnType<typeof getPortalNotifications>>>
+export type GetPortalNotificationsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Existing missed calls, plus action-required reminders scoped to an opened Case File
+ */
+
+export function useGetPortalNotifications<TData = Awaited<ReturnType<typeof getPortalNotifications>>, TError = ErrorType<void>>(
+ params?: GetPortalNotificationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPortalNotifications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPortalNotificationsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getMarkPortalNotificationReadUrl = (id: string,) => {
+
+
+
+
+  return `/api/notifications/${id}/read`
+}
+
+export const markPortalNotificationRead = async (id: string, options?: RequestInit): Promise<PortalNotificationReadResult> => {
+
+  return customFetch<PortalNotificationReadResult>(getMarkPortalNotificationReadUrl(id),
+  {
+    ...options,
+    method: 'PATCH'
+
+
+  }
+);}
+
+
+
+
+export const getMarkPortalNotificationReadMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markPortalNotificationRead>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markPortalNotificationRead>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['markPortalNotificationRead'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markPortalNotificationRead>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  markPortalNotificationRead(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkPortalNotificationReadMutationResult = NonNullable<Awaited<ReturnType<typeof markPortalNotificationRead>>>
+
+    export type MarkPortalNotificationReadMutationError = ErrorType<void>
+
+    export const useMarkPortalNotificationRead = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markPortalNotificationRead>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markPortalNotificationRead>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getMarkPortalNotificationReadMutationOptions(options));
+    }
+
+export const getGetBookingPatientRecordUrl = (bookingId: string,
+    params?: GetBookingPatientRecordParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/bookings/${bookingId}/patient-record?${stringifiedParams}` : `/api/bookings/${bookingId}/patient-record`
+}
+
+/**
+ * @summary Read linked patient records within existing participant permissions
+ */
+export const getBookingPatientRecord = async (bookingId: string,
+    params?: GetBookingPatientRecordParams, options?: RequestInit): Promise<BookingPatientRecord> => {
+
+  return customFetch<BookingPatientRecord>(getGetBookingPatientRecordUrl(bookingId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBookingPatientRecordQueryKey = (bookingId: string,
+    params?: GetBookingPatientRecordParams,) => {
+    return [
+    `/api/bookings/${bookingId}/patient-record`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetBookingPatientRecordQueryOptions = <TData = Awaited<ReturnType<typeof getBookingPatientRecord>>, TError = ErrorType<void>>(bookingId: string,
+    params?: GetBookingPatientRecordParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBookingPatientRecord>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBookingPatientRecordQueryKey(bookingId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBookingPatientRecord>>> = ({ signal }) => getBookingPatientRecord(bookingId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(bookingId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBookingPatientRecord>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetBookingPatientRecordQueryResult = NonNullable<Awaited<ReturnType<typeof getBookingPatientRecord>>>
+export type GetBookingPatientRecordQueryError = ErrorType<void>
+
+
+/**
+ * @summary Read linked patient records within existing participant permissions
+ */
+
+export function useGetBookingPatientRecord<TData = Awaited<ReturnType<typeof getBookingPatientRecord>>, TError = ErrorType<void>>(
+ bookingId: string,
+    params?: GetBookingPatientRecordParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBookingPatientRecord>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetBookingPatientRecordQueryOptions(bookingId,params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
 
 
 

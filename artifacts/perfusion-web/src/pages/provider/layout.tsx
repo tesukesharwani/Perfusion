@@ -7,6 +7,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { MissedCallsMenu } from "@/components/missed-calls-menu";
+import { PortalNotificationsMenu } from "@/components/portal-notifications-menu";
 import {
   LayoutDashboard, ClipboardList, Settings, IndianRupee, LogOut, User, Phone,
 } from "lucide-react";
@@ -116,7 +117,7 @@ export default function ProviderLayout({ children }: { children: React.ReactNode
               <img src={assetUrl("perfusion-app-icon.png")} alt="" /><span>Perfusion</span>
             </Link>
             <div className="perf-top-actions">
-              <MissedCallsMenu />
+              {clinicalPortal ? <PortalNotificationsMenu /> : <MissedCallsMenu />}
               <a href="tel:6268564602" className="perf-icon-link perf-support-link" title="Customer care 62685 64602" aria-label="Contact customer care" data-testid="link-provider-customer-care"><Phone /><span>62685 64602</span></a>
               {!clinicalPortal && <ThemeToggle />}
               {!clinicalPortal && <button type="button" className="perf-logout" onClick={() => logout()} data-testid="button-provider-logout"><LogOut className="mr-2 h-4 w-4" /><span>Logout</span></button>}
