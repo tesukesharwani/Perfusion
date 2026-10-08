@@ -1,0 +1,23 @@
+Attach Perfusion_UIUX_Design_System.docx, perfusion-web-dashboard.html, perfusion-logo-full-color.png, perfusion-logo-all-white.png, and perfusion-app-icon-1024-HD.png.
+
+Phase 1: restyle the web shell and Dashboard. Visual changes only. No new features, and nothing is removed.
+
+Sources. Perfusion_UIUX_Design_System.docx: Sections 2–6 and 9 give the brand rules, and Section 11 gives the web layout. perfusion-web-dashboard.html is an interactive reference, so open it and resize the window.
+
+What to take from the HTML: colors, fonts, spacing, radii, shadows, the shell structure (sidebar, top bar, banner, list card), hover/focus/tooltip behavior, and the breakpoints. What to ignore: the sample names, hospitals, times and counts, and the floating Provider/Seeker/state switcher at the bottom. They are scaffolding, not features.
+
+Keep every existing action, field and route. Map the web app's current Dashboard actions onto the new column layout rather than adding or removing any. The reference shows the target set after the calling and Case File work. If a Dashboard action exists today and isn't in the reference, keep it and tell me. If the reference shows something the app can't do yet, don't build it here. That includes the "Turn on call alerts" bar, the incoming-call card, and Case File itself.
+
+One behavior change, only after Case File exists on web: clicking a row opens that consultation's Case File. Until then, leave row clicks as they are today.
+
+Build:
+
+A design-tokens file (colors, type scale, spacing, radii, shadows) as the single source of truth for the web app. If the audit found that web and mobile can share a package, use that.
+Fonts: bundle Sora and Inter as local assets, self-hosted. On mobile a font install silently fell back to Inter, so confirm in a screenshot that Sora actually renders on the greeting, page titles and patient names.
+The shell: sidebar, top bar, the banner, section header, and list card with the columns for each role, per Section 11.
+The breakpoints at 1180px and 860px exactly as in the document.
+Loading skeleton, empty and error states for the Dashboard list.
+
+Light mode only. Set color-scheme: light and add no prefers-color-scheme rules, so a computer set to dark mode can't repeat the leak we fixed on mobile. Check this explicitly with the OS set to dark.
+
+Out of scope: every screen other than the shell and Dashboard, Admin, the mobile app, and any backend change.
