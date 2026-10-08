@@ -14,3 +14,9 @@ Web shell/Dashboard styling must remain light regardless of OS or saved appearan
 **Why:** The user reported previous dark-mode leakage and a font installation that silently rendered Inter instead of Sora.
 
 **How to apply:** Scope the light styles to the requested Web surfaces rather than changing global or Admin themes. Use no OS-dark media rules for these surfaces. Verify the loaded typeface and screenshots with dark OS appearance; shared token data must not automatically change Mobile consumers.
+
+The current portal-screen rebuild targets the existing Perfusion website only. Uploaded documents titled “Mobile” supply functional reference and decision precedence; they are not permission to modify the mobile app.
+
+**Why:** The user explicitly reiterated that everything in this portal-screen request is for the website, not Mobile.
+
+**How to apply:** Complete the requested audit and wait for approval before implementation. Then report between Web batches A–F. Keep Mobile, Admin and paused Twilio untouched; report shared-backend gaps before any separately approved additive work.
