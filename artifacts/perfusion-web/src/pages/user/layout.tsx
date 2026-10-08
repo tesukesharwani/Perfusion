@@ -28,6 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { getListCallbackDeviceRemindersQueryKey, useListCallbackDeviceReminders } from "@workspace/api-client-react";
+import { getGetPatientRegistryContextQueryKey, useGetPatientRegistryContext } from "@workspace/api-client-react";
 import { MissedCallsMenu } from "@/components/missed-calls-menu";
 import {
   Home,
@@ -40,19 +41,10 @@ import {
   User,
   Phone,
   Bell,
+  Users,
 } from "lucide-react";
 import logoImage from "@assets/Perfusion_website_logo_1766464970393.png";
 import "./seeker-theme.css";
-
-const menuItems = [
-  { title: "Dashboard", url: "/user", icon: Home },
-  { title: "Consultation", url: "/user/consultation", icon: Stethoscope },
-  { title: "Labs", url: "/user/labs", icon: FlaskConical },
-  { title: "Teleradiology", url: "/user/teleradiology", icon: ScanLine },
-  { title: "My Orders", url: "/user/orders", icon: ClipboardList },
-  { title: "Billing", url: "/user/billing", icon: IndianRupee },
-  { title: "My Profile", url: "/user/profile", icon: User },
-];
 
 export default function UserLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading, isAuthenticated, logout } = useAuth();
@@ -66,6 +58,25 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
       staleTime: 15000,
     },
   });
+  const registryContext = useGetPatientRegistryContext(undefined, {
+    query: {
+      enabled: user?.role === "care_seeker" && !!user?.id,
+      queryKey: getGetPatientRegistryContextQueryKey({ hospitalAccountId: user?.id }),
+      staleTime: 20_000,
+      refetchOnMount: "always",
+      refetchOnWindowFocus: true,
+    },
+  });
+  const menuItems = [
+    { title: "Dashboard", url: "/user", icon: Home },
+    { title: "Consultation", url: "/user/consultation", icon: Stethoscope },
+    ...(user?.role === "care_seeker" && registryContext.data?.enabled && registryContext.data.ready ? [{ title: "Patients", url: "/patients", icon: Users }] : []),
+    { title: "Labs", url: "/user/labs", icon: FlaskConical },
+    { title: "Teleradiology", url: "/user/teleradiology", icon: ScanLine },
+    { title: "My Orders", url: "/user/orders", icon: ClipboardList },
+    { title: "Billing", url: "/user/billing", icon: IndianRupee },
+    { title: "My Profile", url: "/user/profile", icon: User },
+  ];
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {

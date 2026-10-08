@@ -57,6 +57,10 @@ import type {
   GetPatientRegistryContextParams,
   GetProviderRegistrationDocumentSignedUrl200,
   HealthStatus,
+  ListHospitalPatientConsultations200,
+  ListHospitalPatientConsultationsParams,
+  ListHospitalPatientDirectory200,
+  ListHospitalPatientDirectoryParams,
   ListMissedCallsParams,
   ListProviderRingingDevices200,
   MarkMissedCallRead200,
@@ -677,6 +681,179 @@ export function useSearchHospitalPatients<TData = Awaited<ReturnType<typeof sear
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getSearchHospitalPatientsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListHospitalPatientDirectoryUrl = (params?: ListHospitalPatientDirectoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/patients/directory?${stringifiedParams}` : `/api/patients/directory`
+}
+
+/**
+ * @summary Page through this hospital's permanent patient directory
+ */
+export const listHospitalPatientDirectory = async (params?: ListHospitalPatientDirectoryParams, options?: RequestInit): Promise<ListHospitalPatientDirectory200> => {
+
+  return customFetch<ListHospitalPatientDirectory200>(getListHospitalPatientDirectoryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListHospitalPatientDirectoryQueryKey = (params?: ListHospitalPatientDirectoryParams,) => {
+    return [
+    `/api/patients/directory`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListHospitalPatientDirectoryQueryOptions = <TData = Awaited<ReturnType<typeof listHospitalPatientDirectory>>, TError = ErrorType<void>>(params?: ListHospitalPatientDirectoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listHospitalPatientDirectory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListHospitalPatientDirectoryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listHospitalPatientDirectory>>> = ({ signal }) => listHospitalPatientDirectory(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listHospitalPatientDirectory>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListHospitalPatientDirectoryQueryResult = NonNullable<Awaited<ReturnType<typeof listHospitalPatientDirectory>>>
+export type ListHospitalPatientDirectoryQueryError = ErrorType<void>
+
+
+/**
+ * @summary Page through this hospital's permanent patient directory
+ */
+
+export function useListHospitalPatientDirectory<TData = Awaited<ReturnType<typeof listHospitalPatientDirectory>>, TError = ErrorType<void>>(
+ params?: ListHospitalPatientDirectoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listHospitalPatientDirectory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListHospitalPatientDirectoryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListHospitalPatientConsultationsUrl = (patientId: string,
+    params?: ListHospitalPatientConsultationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/patients/${patientId}/consultations?${stringifiedParams}` : `/api/patients/${patientId}/consultations`
+}
+
+/**
+ * @summary Read this hospital patient's linked consultation history
+ */
+export const listHospitalPatientConsultations = async (patientId: string,
+    params?: ListHospitalPatientConsultationsParams, options?: RequestInit): Promise<ListHospitalPatientConsultations200> => {
+
+  return customFetch<ListHospitalPatientConsultations200>(getListHospitalPatientConsultationsUrl(patientId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListHospitalPatientConsultationsQueryKey = (patientId: string,
+    params?: ListHospitalPatientConsultationsParams,) => {
+    return [
+    `/api/patients/${patientId}/consultations`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListHospitalPatientConsultationsQueryOptions = <TData = Awaited<ReturnType<typeof listHospitalPatientConsultations>>, TError = ErrorType<void>>(patientId: string,
+    params?: ListHospitalPatientConsultationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listHospitalPatientConsultations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListHospitalPatientConsultationsQueryKey(patientId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listHospitalPatientConsultations>>> = ({ signal }) => listHospitalPatientConsultations(patientId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(patientId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listHospitalPatientConsultations>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListHospitalPatientConsultationsQueryResult = NonNullable<Awaited<ReturnType<typeof listHospitalPatientConsultations>>>
+export type ListHospitalPatientConsultationsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Read this hospital patient's linked consultation history
+ */
+
+export function useListHospitalPatientConsultations<TData = Awaited<ReturnType<typeof listHospitalPatientConsultations>>, TError = ErrorType<void>>(
+ patientId: string,
+    params?: ListHospitalPatientConsultationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listHospitalPatientConsultations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListHospitalPatientConsultationsQueryOptions(patientId,params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

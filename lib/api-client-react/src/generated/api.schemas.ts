@@ -1007,6 +1007,55 @@ q?: string;
 hospitalAccountId?: string;
 };
 
+export type ListHospitalPatientDirectoryParams = {
+hospitalAccountId?: string;
+/**
+ * @maxLength 255
+ */
+q?: string;
+/**
+ * @maxLength 512
+ */
+cursor?: string;
+};
+
+export type ListHospitalPatientDirectory200 = {
+  patients: RegistryPatient[];
+  nextCursor: string | null;
+};
+
+export type ListHospitalPatientConsultationsParams = {
+hospitalAccountId?: string;
+/**
+ * @maxLength 512
+ */
+cursor?: string;
+};
+
+export type ListHospitalPatientConsultations200ConsultationsItemCategory = typeof ListHospitalPatientConsultations200ConsultationsItemCategory[keyof typeof ListHospitalPatientConsultations200ConsultationsItemCategory] | null;
+
+
+export const ListHospitalPatientConsultations200ConsultationsItemCategory = {
+  first: 'first',
+  follow_up: 'follow_up',
+} as const;
+
+export type ListHospitalPatientConsultations200ConsultationsItem = {
+  id: string;
+  serviceName: string;
+  providerName: string | null;
+  appointmentSlot: string | null;
+  status: string;
+  category: ListHospitalPatientConsultations200ConsultationsItemCategory;
+  amount: string;
+  createdAt: string | null;
+};
+
+export type ListHospitalPatientConsultations200 = {
+  consultations: ListHospitalPatientConsultations200ConsultationsItem[];
+  nextCursor: string | null;
+};
+
 export type GetHospitalPatientParams = {
 hospitalAccountId?: string;
 };

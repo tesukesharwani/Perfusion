@@ -443,6 +443,14 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
           options={{ headerShown: false }}
         />
         <Stack.Screen
+          name="patients/index"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="patients/[patientId]"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
           name="new-consultation"
           options={{ headerShown: false }}
         />

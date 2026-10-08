@@ -56,6 +56,7 @@ import AdminAgreementsPage from "@/pages/admin/agreements";
 import AdminAppointmentsPage from "@/pages/admin/appointments";
 import { AgreementGate } from "@/components/agreement-gate";
 import CaseFilePage from "@/pages/case-file";
+import PatientsPage from "@/pages/patients";
 
 function withUserLayout(Component: React.ComponentType) {
   return function WrappedComponent() {
@@ -136,6 +137,10 @@ function Router() {
       <Route path="/admin/agreements" component={withAdminLayout(AdminAgreementsPage)} />
       <Route path="/admin/appointments" component={withAdminLayout(AdminAppointmentsPage)} />
       <Route path="/case-file/:bookingId" component={CaseFilePage} />
+      <Route path="/patients" component={withUserLayout(PatientsPage)} />
+      <Route path="/patients/:patientId" component={withUserLayout(PatientsPage)} />
+      <Route path="/admin/patients" component={withAdminLayout(() => <PatientsPage admin />)} />
+      <Route path="/admin/patients/:patientId" component={withAdminLayout(() => <PatientsPage admin />)} />
       
       <Route component={NotFound} />
     </Switch>

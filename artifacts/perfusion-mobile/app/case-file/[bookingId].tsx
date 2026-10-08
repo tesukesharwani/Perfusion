@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
+import type { Href } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { File as ExpoFile, Paths } from "expo-file-system";
@@ -90,7 +91,12 @@ function getComorbidityEntries(value: string | null | undefined): string[] {
 }
 
 export default function CaseFileScreen() {
-  const { bookingId, focus } = useLocalSearchParams<{ bookingId: string; focus?: string }>();
+  const { bookingId, focus, history, patientId, hospitalAccountId } = useLocalSearchParams<{ bookingId: string; focus?: string; history?: string; patientId?: string; hospitalAccountId?: string }>();
+  const historyMode = history === "1";
+  const historyReturnPath = patientId
+    ? `/patients/${encodeURIComponent(patientId)}${hospitalAccountId ? `?hospitalAccountId=${encodeURIComponent(hospitalAccountId)}` : ""}`
+    : "/patients";
+  const returnToPatientHistory = () => router.replace(historyReturnPath as Href);
   const palette = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -114,7 +120,7 @@ export default function CaseFileScreen() {
   const [callbackPickerOpen, setCallbackPickerOpen] = useState(false);
   const callbackDevices = useQuery<SeekerStaffDevice[]>({
     queryKey: ["mobile-callback-devices"],
-    enabled: seeker,
+    enabled: seeker && !historyMode,
     queryFn: async () => {
       const result = await requestJson("/api/profile/callback-devices");
       if (!Array.isArray(result)) throw new Error("Callback device directory is invalid.");
@@ -230,6 +236,21 @@ export default function CaseFileScreen() {
       queryKey: getGetCaseFileQueryKey(bookingId),
       enabled: !!bookingId && screenActive,
       refetchInterval: screenActive ? 15_000 : false,
+      select: (record) => historyMode ? {
+        ...record,
+        capabilities: {
+          ...record.capabilities,
+          canMessage: false,
+          canAttach: false,
+          canAddVitals: false,
+          canComposeAdvisory: false,
+          canToggleFollowUp: false,
+          canManageCallbackDevice: false,
+          callsEnabled: false,
+          videoEnabled: false,
+          readOnly: true,
+        },
+      } : record,
     },
   });
   const messages = useQuery<{ messages: CaseFileMessage[]; nextCursor?: string | null }>({
@@ -329,7 +350,7 @@ export default function CaseFileScreen() {
         end={{ x: 1, y: 1 }}
         style={[styles.header, { paddingTop: Platform.OS === "web" ? 68 : insets.top + 8 }]}
       >
-        <Pressable onPress={() => router.back()} style={styles.iconButton} accessibilityLabel="Back">
+        <Pressable onPress={() => historyMode ? returnToPatientHistory() : router.back()} style={styles.iconButton} accessibilityLabel={historyMode ? "Return to patient history" : "Back"}>
           <Feather name="arrow-left" size={21} color="#FFFFFF" />
         </Pressable>
         <Pressable style={styles.identity} onPress={() => setSheet("summary")}>
@@ -349,18 +370,25 @@ export default function CaseFileScreen() {
             </View>
           </View>
         </Pressable>
-        <View style={styles.headerActions}>
+        {!historyMode && <View style={styles.headerActions}>
           <Pressable disabled={!capabilities.callsEnabled || !!startingCall} onPress={() => startCall("voice")} accessibilityLabel="Call care team" style={[styles.headerAction, { opacity: capabilities.callsEnabled && !startingCall ? 1 : 0.45 }]}>
             <Feather name="phone" size={18} color="#FFFFFF" />
           </Pressable>
           <Pressable disabled={!capabilities.videoEnabled || !!startingCall} onPress={() => startCall("video")} accessibilityLabel="Video call care team" style={[styles.headerAction, { opacity: capabilities.videoEnabled && !startingCall ? 1 : 0.45 }]}>
             <Feather name="video" size={19} color="#FFFFFF" />
           </Pressable>
-        </View>
+        </View>}
       </LinearGradient>
 
+      {historyMode && <View testID="history-read-only-banner" style={{ backgroundColor: palette.primary + "12", paddingHorizontal: 15, paddingVertical: 10, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <Text style={{ color: palette.primary, fontFamily: "Inter_600SemiBold", fontSize: 12, flex: 1 }}>Consultation history · read only</Text>
+        <Pressable onPress={returnToPatientHistory} accessibilityRole="button" testID="history-return-patient">
+          <Text style={{ color: palette.primary, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>Patient history</Text>
+        </Pressable>
+      </View>}
+
       <View style={{ paddingHorizontal: 12, paddingTop: 9, paddingBottom: 8, backgroundColor: palette.background }}>
-        {seeker && <CallbackDeviceRow
+        {!historyMode && seeker && <CallbackDeviceRow
           assignment={booking.callbackDevice || null}
           canManage={seeker && capabilities.canManageCallbackDevice === true}
           devices={eligibleStaffDevices}

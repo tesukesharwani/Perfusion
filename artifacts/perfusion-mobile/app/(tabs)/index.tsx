@@ -28,6 +28,7 @@ import { useColors } from "@/hooks/useColors";
 import { BRAND_GRADIENT, designTokens } from "@/constants/designTokens";
 import { cardShadow } from "@/constants/nativeShadows";
 import { Booking, isSeekerRole } from "@/lib/mobile-models";
+import { getGetPatientRegistryContextQueryKey, useGetPatientRegistryContext } from "@workspace/api-client-react";
 
 function useConsultations(role?: string, userId?: string, active = true) {
   return useQuery<Booking[]>({
@@ -57,6 +58,15 @@ export default function DashboardScreen() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const seeker = isSeekerRole(user?.role);
+  const registryContext = useGetPatientRegistryContext(undefined, {
+    query: {
+      enabled: seeker && !!user?.id,
+      queryKey: getGetPatientRegistryContextQueryKey({ hospitalAccountId: user?.id }),
+      staleTime: 20_000,
+      refetchOnMount: "always",
+      refetchOnWindowFocus: true,
+    },
+  });
   const screenActive = useScreenActive();
   const missedCalls = useMissedCallInbox(user?.id, screenActive);
   const consultations = useConsultations(user?.role, user?.id, screenActive);
@@ -190,6 +200,23 @@ export default function DashboardScreen() {
         </View>
       ) : null}
 
+      {seeker && registryContext.data?.enabled && registryContext.data.ready && (
+        <Pressable
+          onPress={() => router.push("/patients")}
+          accessibilityRole="button"
+          accessibilityLabel="Open hospital patient directory"
+          testID="dashboard-patient-directory"
+          style={({ pressed }) => [styles.patientDirectory, { backgroundColor: palette.card, borderColor: palette.border, opacity: pressed ? 0.84 : 1 }]}
+        >
+          <View style={[styles.patientDirectoryIcon, { backgroundColor: palette.primary + "18" }]}><Feather name="users" size={18} color={palette.primary} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.patientDirectoryTitle, { color: palette.foreground }]}>Patient directory</Text>
+            <Text style={[styles.patientDirectorySubtitle, { color: palette.mutedForeground }]}>Patient details and consultation history</Text>
+          </View>
+          <Feather name="arrow-right" size={18} color={palette.mutedForeground} />
+        </Pressable>
+      )}
+
       <View style={styles.sectionHeader}>
         <View>
           <Text style={[styles.sectionTitle, { color: palette.foreground }]}>
@@ -315,6 +342,10 @@ const styles = StyleSheet.create({
   newConsultationSubtitle: { color: "rgba(255,255,255,.82)", fontSize: 12, marginTop: 3, fontFamily: "Inter_400Regular" },
   providerLiveBanner: { borderWidth: 1, borderRadius: 16, minHeight: 48, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 9 },
   liveBannerText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  patientDirectory: { minHeight: 68, borderWidth: 1, borderRadius: 16, paddingHorizontal: 15, flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 18 },
+  patientDirectoryIcon: { height: 38, width: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  patientDirectoryTitle: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
+  patientDirectorySubtitle: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 3 },
   sectionHeader: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 11 },
   sectionTitle: { fontSize: 18, fontFamily: "Sora_600SemiBold" },
   sectionMeta: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 3 },

@@ -94,3 +94,9 @@ Consultant-specific category payouts are independent overrides of the applicable
 **Why:** Global/hospital latest-action precedence governs the pricing policy, while the approved consultant-specific payout exceptions are a separate configuration.
 
 **How to apply:** Resolve both from immutable actions, retain their provenance in the booked snapshot, and leave previously booked payouts unchanged except for an explicit audited Admin adjustment.
+
+Patient history reuses the authorized Case File records rather than copying clinical data. History presentation is read-only, but must not change normal operational Case File capabilities or cached data used by other views.
+
+**Why:** The same booking is accessible as both an operational consultation and an archive. Mutating shared query-cache capabilities would accidentally disable valid actions in the operational screen.
+
+**How to apply:** Narrow capabilities only in observer-local history presentation, retain existing booking-scoped authorization and private document downloads, and grant no new cross-hospital or Provider history access.

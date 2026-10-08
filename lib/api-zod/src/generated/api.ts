@@ -183,6 +183,71 @@ export const SearchHospitalPatientsResponseItem = zod.object({
 export const SearchHospitalPatientsResponse = zod.array(SearchHospitalPatientsResponseItem)
 
 
+/**
+ * @summary Page through this hospital's permanent patient directory
+ */
+export const listHospitalPatientDirectoryQueryQMax = 255;
+
+export const listHospitalPatientDirectoryQueryCursorMax = 512;
+
+
+
+export const ListHospitalPatientDirectoryQueryParams = zod.object({
+  "hospitalAccountId": zod.coerce.string().optional(),
+  "q": zod.coerce.string().max(listHospitalPatientDirectoryQueryQMax).optional(),
+  "cursor": zod.coerce.string().max(listHospitalPatientDirectoryQueryCursorMax).optional()
+})
+
+export const listHospitalPatientDirectoryResponsePatientsItemPerfusionPatientIdRegExp = new RegExp('^[A-Z]{6}[0-9]{5}$');
+export const listHospitalPatientDirectoryResponsePatientsItemAgeMin = 0;
+
+
+
+export const ListHospitalPatientDirectoryResponse = zod.object({
+  "patients": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "perfusionPatientId": zod.string().regex(listHospitalPatientDirectoryResponsePatientsItemPerfusionPatientIdRegExp),
+  "fullName": zod.string(),
+  "age": zod.number().min(listHospitalPatientDirectoryResponsePatientsItemAgeMin),
+  "sex": zod.enum(['male', 'female', 'other']),
+  "mobileNumbers": zod.array(zod.string()),
+  "createdAt": zod.coerce.date()
+})),
+  "nextCursor": zod.string().nullable()
+})
+
+
+/**
+ * @summary Read this hospital patient's linked consultation history
+ */
+export const ListHospitalPatientConsultationsParams = zod.object({
+  "patientId": zod.coerce.string().uuid()
+})
+
+export const listHospitalPatientConsultationsQueryCursorMax = 512;
+
+
+
+export const ListHospitalPatientConsultationsQueryParams = zod.object({
+  "hospitalAccountId": zod.coerce.string().optional(),
+  "cursor": zod.coerce.string().max(listHospitalPatientConsultationsQueryCursorMax).optional()
+})
+
+export const ListHospitalPatientConsultationsResponse = zod.object({
+  "consultations": zod.array(zod.object({
+  "id": zod.string(),
+  "serviceName": zod.string(),
+  "providerName": zod.string().nullable(),
+  "appointmentSlot": zod.string().nullable(),
+  "status": zod.string(),
+  "category": zod.enum(['first', 'follow_up']).nullable(),
+  "amount": zod.string(),
+  "createdAt": zod.coerce.date().nullable()
+})),
+  "nextCursor": zod.string().nullable()
+})
+
+
 export const GetHospitalPatientParams = zod.object({
   "patientId": zod.coerce.string().uuid()
 })

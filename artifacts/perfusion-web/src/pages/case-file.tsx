@@ -75,6 +75,12 @@ export default function CaseFilePage() {
   const { toast } = useToast();
 
   const bookingId = paramBookingId || "";
+  const historyParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
+  const historyMode = historyParams.get("history") === "1";
+  const historyPatientId = historyParams.get("patientId");
+  const historyHospitalId = historyParams.get("hospitalAccountId");
+  const historyBasePath = user?.role === "admin" ? "/admin/patients" : "/patients";
+  const historyReturnPath = `${historyBasePath}${historyPatientId ? `/${encodeURIComponent(historyPatientId)}` : ""}${historyHospitalId ? `?hospitalAccountId=${encodeURIComponent(historyHospitalId)}` : ""}`;
 
   // Queries
   const { data: caseFile, isLoading: loadingCaseFile } = useGetCaseFile(bookingId, {
@@ -82,7 +88,22 @@ export default function CaseFilePage() {
       enabled: !!bookingId,
       queryKey: getGetCaseFileQueryKey(bookingId),
       refetchInterval: 15000,
-      refetchOnWindowFocus: true
+      refetchOnWindowFocus: true,
+      select: (record) => historyMode ? {
+        ...record,
+        capabilities: {
+          ...record.capabilities,
+          canMessage: false,
+          canAttach: false,
+          canAddVitals: false,
+          canComposeAdvisory: false,
+          canToggleFollowUp: false,
+          canManageCallbackDevice: false,
+          callsEnabled: false,
+          videoEnabled: false,
+          readOnly: true,
+        },
+      } : record,
     }
   });
 
@@ -123,7 +144,7 @@ export default function CaseFilePage() {
   const { data: callbackDevices, isLoading: callbackDevicesLoading, isError: callbackDevicesError, error: callbackDevicesErrorDetails } = useListConsultationDevices({
     query: {
       queryKey: [...getListConsultationDevicesQueryKey(), user?.id],
-      enabled: !!caseFile?.capabilities.canManageCallbackDevice,
+      enabled: !historyMode && !!caseFile?.capabilities.canManageCallbackDevice,
       refetchOnWindowFocus: true,
       refetchInterval: 60000,
       staleTime: 0,
@@ -408,7 +429,7 @@ export default function CaseFilePage() {
       {/* Header */}
       <header className="flex-none bg-card border-b px-4 h-16 flex items-center justify-between z-10 shadow-sm">
         <div className="flex items-center gap-4 min-w-0">
-          <Link href={returnPath}>
+          <Link href={historyMode ? historyReturnPath : returnPath}>
             <Button variant="ghost" size="icon" className="shrink-0 -ml-2 text-muted-foreground hover:text-foreground">
               <ArrowLeft className="h-5 w-5" />
             </Button>
@@ -457,7 +478,8 @@ export default function CaseFilePage() {
         </div>
       </header>
 
-      {user?.role === "care_seeker" && caseFile.booking.bookingType === "consultation" && <section className="flex-none border-b bg-card px-4 py-2" data-testid="case-file-callback-device">
+      {historyMode && <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-primary/5 px-4 py-2.5 text-sm" data-testid="history-read-only-banner"><span className="font-medium text-primary">Viewing consultation history · read only</span><Link href={historyReturnPath} className="font-semibold text-primary underline underline-offset-2">Return to patient history</Link></div>}
+      {!historyMode && user?.role === "care_seeker" && caseFile.booking.bookingType === "consultation" && <section className="flex-none border-b bg-card px-4 py-2" data-testid="case-file-callback-device">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <PhoneCall className="h-4 w-4 shrink-0 text-primary" />

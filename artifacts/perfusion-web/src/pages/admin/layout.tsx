@@ -53,6 +53,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const menuItems = [
     { href: "/admin", icon: LayoutDashboard, label: "Dashboard" },
     { href: "/admin/appointments", icon: CalendarDays, label: "Appointments" },
+    { href: "/admin/patients", icon: Users, label: "Patients" },
     { href: "/admin/billing", icon: IndianRupee, label: "Billing" },
     { href: "/admin/analytics", icon: BarChart3, label: "Analytics" },
     { href: "/admin/bookings", icon: ClipboardList, label: "All Bookings" },

@@ -97,6 +97,79 @@ paths:
         "400": { description: Invalid search }
         "401": { description: Not authenticated }
         "403": { description: Hospital access denied or workflow inactive }
+  /patients/directory:
+    get:
+      operationId: listHospitalPatientDirectory
+      tags: [patients]
+      summary: Page through this hospital's permanent patient directory
+      parameters:
+        - in: query
+          name: hospitalAccountId
+          schema: { type: string }
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 255 }
+        - in: query
+          name: cursor
+          schema: { type: string, maxLength: 512 }
+      responses:
+        "200":
+          description: Hospital-owned directory page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [patients, nextCursor]
+                properties:
+                  patients: { type: array, items: { $ref: "#/components/schemas/RegistryPatient" } }
+                  nextCursor: { type: string, nullable: true }
+        "400": { description: Invalid search or cursor }
+        "401": { description: Not authenticated }
+        "403": { description: Unauthorized or inactive hospital workflow }
+  /patients/{patientId}/consultations:
+    get:
+      operationId: listHospitalPatientConsultations
+      tags: [patients]
+      summary: Read this hospital patient's linked consultation history
+      parameters:
+        - in: path
+          name: patientId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: query
+          name: hospitalAccountId
+          schema: { type: string }
+        - in: query
+          name: cursor
+          schema: { type: string, maxLength: 512 }
+      responses:
+        "200":
+          description: Read-only linked consultation page; existing operational permissions remain unchanged
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [consultations, nextCursor]
+                properties:
+                  consultations:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, serviceName, providerName, appointmentSlot, status, category, amount, createdAt]
+                      properties:
+                        id: { type: string }
+                        serviceName: { type: string }
+                        providerName: { type: string, nullable: true }
+                        appointmentSlot: { type: string, nullable: true }
+                        status: { type: string }
+                        category: { type: string, enum: [first, follow_up], nullable: true }
+                        amount: { type: string }
+                        createdAt: { type: string, format: date-time, nullable: true }
+                  nextCursor: { type: string, nullable: true }
+        "400": { description: Invalid patient key or cursor }
+        "401": { description: Not authenticated }
+        "403": { description: Unauthorized or inactive hospital workflow }
+        "404": { description: Patient not found in this hospital }
   /patients/{patientId}:
     get:
       operationId: getHospitalPatient
