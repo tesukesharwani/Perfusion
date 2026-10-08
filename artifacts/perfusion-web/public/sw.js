@@ -115,6 +115,8 @@ self.addEventListener("push", (event) => {
   }
 
   if (type === "incoming_call") {
+    // Old Seeker browser subscriptions must never display incoming call UI.
+    if (recipientRole !== "provider") return;
     if (!bookingId || !sessionGeneration) {
       console.warn("[SW] Ignoring incoming call without a session generation");
       return;
@@ -289,6 +291,22 @@ self.addEventListener("notificationclick", (event) => {
         }
       }
       if (clients.openWindow) return clients.openWindow(targetUrl);
+    })());
+    return;
+  }
+
+  if (!event.action && event.notification.data?.type === "incoming_call") {
+    // A notification-body click only opens/focuses the incoming-call card.
+    // Only the explicit Accept action below is allowed to answer.
+    event.waitUntil((async () => {
+      const windows = await clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of windows) {
+        if (new URL(client.url).origin === self.location.origin && "focus" in client) {
+          client.postMessage({ type: "FOCUS_INCOMING_CALL", bookingId, sessionGeneration });
+          return client.focus();
+        }
+      }
+      return clients.openWindow(new URL("provider", self.registration.scope).href);
     })());
     return;
   }

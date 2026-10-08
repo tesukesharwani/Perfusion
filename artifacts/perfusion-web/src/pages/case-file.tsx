@@ -249,6 +249,20 @@ export default function CaseFilePage() {
     }
     return "overview";
   });
+  useEffect(() => {
+    if (window.name !== "perfusion-clinical-workspace") return;
+    const switchWorkspace = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== window.parent
+          || event.data?.type !== "PERFUSION_CLINICAL_TAB") return;
+      if (event.data.tab === "overview" || event.data.tab === "advisories") setActiveTab(event.data.tab);
+      if (event.data.tab === "chat") {
+        window.requestAnimationFrame(() => document.getElementById("case-file-chat")?.scrollIntoView({ block: "start" }));
+      }
+    };
+    window.addEventListener("message", switchWorkspace);
+    window.parent.postMessage({ type: "PERFUSION_CLINICAL_READY" }, window.location.origin);
+    return () => window.removeEventListener("message", switchWorkspace);
+  }, []);
 
   // Dialog States
   const [showAttachDialog, setShowAttachDialog] = useState(false);
@@ -424,29 +438,29 @@ export default function CaseFilePage() {
   const hasAssignedCallbackDevice = !!callbackDevice?.deviceId;
   const callDisabledReason = !hasAssignedCallbackDevice
     ? "No call-back device is assigned to this consultation."
-    : caseFile.booking.prescriptionApprovedAt
-      ? postRxState.callsEnabled ? "" : "The consultation call window is closed."
+    : (caseFile.booking as any).prescriptionApprovedAt
+      ? postRxState.inWindow && postRxState.callsEnabled ? "" : "The consultation call window is closed."
       : bookingWindow.open ? "" : "The consultation call window is closed.";
   const videoDisabledReason = !hasAssignedCallbackDevice
     ? "No call-back device is assigned to this consultation."
-    : caseFile.booking.prescriptionApprovedAt
-      ? postRxState.videoEnabled ? "" : "The consultation video window is closed."
+    : (caseFile.booking as any).prescriptionApprovedAt
+      ? postRxState.inWindow && postRxState.videoEnabled ? "" : "The consultation video window is closed."
       : bookingWindow.open ? "" : "The consultation video window is closed.";
   const startProviderCall = async (callType: "voice" | "video") => {
     if (!hasAssignedCallbackDevice || (callType === "video" ? videoDisabledReason : callDisabledReason) || callStarting) return;
     if (callType === "video") {
-      const roomId = caseFile.booking.videoRoomId;
+      const roomId = (caseFile.booking as any).videoRoomId;
       if (!roomId) {
         toast({ title: "Call unavailable", description: "This consultation has no video room.", variant: "destructive" });
         return;
       }
-      navigate(`/video/${encodeURIComponent(roomId)}?returnTo=/case-file/${encodeURIComponent(bookingId)}&${callType === "voice" ? "voice=true&" : ""}initiated=true`);
+      navigate(`/video/${encodeURIComponent(roomId)}?returnTo=/case-file/${encodeURIComponent(bookingId)}&initiated=true`);
       return;
     }
     setCallStarting(true);
     try {
       await apiRequest("POST", `/api/call/ring/${bookingId}`, { callType });
-      const roomId = caseFile.booking.videoRoomId;
+      const roomId = (caseFile.booking as any).videoRoomId;
       if (!roomId) throw new Error("This consultation has no video room.");
       navigate(`/video/${encodeURIComponent(roomId)}?returnTo=/case-file/${encodeURIComponent(bookingId)}&voice=true&initiated=true`);
     } catch (error) {
@@ -592,7 +606,7 @@ export default function CaseFilePage() {
             type="button"
             size="sm"
             onClick={() => void startProviderCall("video")}
-            disabled={!!videoDisabledReason || !caseFile.booking.videoRoomId}
+            disabled={!!videoDisabledReason || !(caseFile.booking as any).videoRoomId}
             title={videoDisabledReason || "Start video consultation"}
           >
             <Video className="mr-2 h-4 w-4" />Video

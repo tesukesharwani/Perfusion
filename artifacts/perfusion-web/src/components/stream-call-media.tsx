@@ -23,6 +23,14 @@ type Props = {
   voiceCall: boolean;
 };
 
+function mediaErrorMessage(error: unknown, fallback: string) {
+  const name = error instanceof DOMException ? error.name : "";
+  const message = error instanceof Error ? error.message : "";
+  return name === "NotAllowedError" || /permission|denied|notallowed/i.test(message)
+    ? "Microphone or camera access was denied. Allow access in your browser’s site settings, then rejoin the consultation."
+    : message || fallback;
+}
+
 export function StreamCallMedia({ credentials, voiceCall }: Props) {
   const [client, setClient] = useState<StreamVideoClient | null>(null);
   const [call, setCall] = useState<any>(null);
@@ -62,11 +70,7 @@ export function StreamCallMedia({ credentials, voiceCall }: Props) {
         setCall(streamCall);
       } catch (connectError) {
         if (!cancelled) {
-          const name = connectError instanceof DOMException ? connectError.name : "";
-          const message = connectError instanceof Error ? connectError.message : "";
-          setError(name === "NotAllowedError" || /permission|denied|notallowed/i.test(message)
-            ? "Microphone or camera access was denied. Allow access in your browser’s site settings, then rejoin the consultation."
-            : message || "Could not join the Stream video room.");
+          setError(mediaErrorMessage(connectError, "Could not join the Stream video room."));
         }
         if (streamCall) {
           try { await streamCall.leave(); } catch {}
@@ -107,7 +111,7 @@ export function StreamCallMedia({ credentials, voiceCall }: Props) {
       else await call.microphone.enable();
       setMicEnabled(!micEnabled);
     } catch (toggleError) {
-      setError(toggleError instanceof Error ? toggleError.message : "Could not change microphone state.");
+      setError(mediaErrorMessage(toggleError, "Could not change microphone state."));
     }
   };
 
@@ -118,7 +122,7 @@ export function StreamCallMedia({ credentials, voiceCall }: Props) {
       else await call.camera.enable();
       setCameraEnabled(!cameraEnabled);
     } catch (toggleError) {
-      setError(toggleError instanceof Error ? toggleError.message : "Could not change camera state.");
+      setError(mediaErrorMessage(toggleError, "Could not change camera state."));
     }
   };
 
@@ -165,6 +169,7 @@ export function StreamCallMedia({ credentials, voiceCall }: Props) {
             <button
               type="button"
               onClick={() => void toggleMicrophone()}
+              tabIndex={controlsVisible ? 0 : -1}
               aria-label={micEnabled ? "Mute microphone" : "Enable microphone"}
               className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
             >
@@ -174,6 +179,7 @@ export function StreamCallMedia({ credentials, voiceCall }: Props) {
               <button
                 type="button"
                 onClick={() => void toggleCamera()}
+                tabIndex={controlsVisible ? 0 : -1}
                 aria-label={cameraEnabled ? "Turn camera off" : "Turn camera on"}
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
               >

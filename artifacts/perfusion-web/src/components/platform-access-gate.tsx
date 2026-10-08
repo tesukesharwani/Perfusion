@@ -21,12 +21,14 @@ function appOpenUrl(config: PlatformAccess, path: string) {
   const target = new URL(root, window.location.origin);
   const caseMatch = path.match(/^\/case-file\/([^/]+)$/);
   if (caseMatch) {
-    const bookingId = decodeURIComponent(caseMatch[1]);
-    if (bookingId && /^[A-Za-z0-9_-]+$/.test(bookingId)) {
-      target.pathname = `${target.pathname.replace(/\/$/, "")}/case-file`;
-      target.searchParams.set("bookingId", bookingId);
-      return target.toString();
-    }
+    try {
+      const bookingId = decodeURIComponent(caseMatch[1]);
+      if (bookingId && /^[A-Za-z0-9_-]+$/.test(bookingId)) {
+        target.pathname = `${target.pathname.replace(/\/$/, "")}/case-file`;
+        target.searchParams.set("bookingId", bookingId);
+        return target.toString();
+      }
+    } catch { /* malformed/unknown paths open the dashboard */ }
   }
   target.pathname = `${target.pathname.replace(/\/$/, "")}/dashboard`;
   target.search = "";
@@ -64,14 +66,22 @@ export function PlatformAccessGate({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     if (!config?.appStoreId) return;
     let tag = document.querySelector<HTMLMetaElement>('meta[name="apple-itunes-app"]');
+    const existed = !!tag;
+    const previousContent = tag?.content;
     if (!tag) { tag = document.createElement("meta"); tag.name = "apple-itunes-app"; document.head.appendChild(tag); }
     tag.content = `app-id=${config.appStoreId}`;
-    return () => { tag?.remove(); };
+    return () => {
+      if (!tag) return;
+      if (existed) tag.content = previousContent || "";
+      else tag.remove();
+    };
   }, [config?.appStoreId]);
 
   const marketing = path === "/" || ["/home", "/consultants", "/lab-tests"].includes(path);
   const exempt = marketing || path.startsWith("/verify/") || path === "/verify-email" ||
-    path.startsWith("/password-reset") || path.startsWith("/recover") || path.startsWith("/email-verification");
+    path.startsWith("/password-reset") || path.startsWith("/forgot-password") ||
+    path.startsWith("/reset-password") || path.startsWith("/recover") ||
+    path.startsWith("/email-verification");
   const adminLogin = path === "/admin/login" && !user;
   const shouldGate = !!config?.gateEnabled && !!config.configured && touch && !exempt &&
     user?.role !== "admin" && !adminLogin;

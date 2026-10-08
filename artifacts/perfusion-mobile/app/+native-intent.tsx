@@ -3,7 +3,7 @@ export function redirectSystemPath({ path }: { path: string; initial: boolean })
   try {
     const url = new URL(path, "https://perfusionhealth.com");
     if (url.protocol === "https:" && url.hostname !== "perfusionhealth.com") return "/";
-    if (url.pathname === "/open-app" || url.pathname === "/open-app/") {
+    if (/^\/open-app(?:\/(?:dashboard|case-file))?\/?$/.test(url.pathname)) {
       const bookingId = url.searchParams.get("bookingId");
       return bookingId && /^[a-zA-Z0-9_-]{1,120}$/.test(bookingId)
         ? `/case-file/${encodeURIComponent(bookingId)}` : "/";

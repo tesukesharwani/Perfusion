@@ -1,0 +1,88 @@
+PERFUSION PLATFORM/CALLING CHANGE — DEVELOPMENT STATUS
+
+Nothing has been published. The touch-device gate remains OFF.
+
+IMPLEMENTED
+- Client type is recorded in the authenticated session; an existing Web session
+  cannot promote itself to native by changing a call request header.
+- Seeker Web signalling, incoming events, media credentials, Web push subscribe
+  and callback registration are refused. Web directory updates are rename only.
+- Clinical Case File updates use a separate, clinical-only stream.
+- Provider calls target the consultation's assigned Seeker installation.
+- Seeker native calls no longer use the old single-Provider-device preference.
+- Accept/Decline retain generation-specific guarded database transitions;
+  competing answers receive "Answered on another device."
+- An accepted call dismisses other Android incoming-call interfaces without
+  sending the cleanup signal to the winning installation.
+- Provider Web incoming card, manual alerts bar, generated ringtone, title flash,
+  notifications, tab coordination and handled-call suppression are implemented.
+- Notification-body clicks focus/open the call card; only explicit Accept
+  answers. Closing a notification does not decline.
+- Seeker Web call/video controls and device registration are removed.
+- Web consultation booking requires an explicit callback choice; lab bookings
+  are excluded from this rule.
+- In-call Chat/Case File/Advise reuse the existing clinical page in a side-panel
+  frame. Reports and the clinical page stay mounted when changing workspace views.
+  The embedded page does not run a second global ringing controller.
+- Native request identity headers, HTTPS link configuration and routing are added.
+  Native visible UI and paused Twilio code are not redesigned or activated.
+
+CHECKS THAT ACTUALLY RAN
+- Nine focused policy/configuration checks: PASS.
+- Three native URL-routing checks: PASS (Dashboard, Case File query link, direct
+  Case File link).
+- Latest edited calling/clinical modules: syntax transpilation PASS.
+- Updated API and Web workflows restarted and are serving.
+- Development GET /api/platform-access: HTTP 200, gateEnabled=false,
+  configured=false and store links unset.
+- Development Android association endpoint: HTTP 503 with an explicit missing
+  signing-fingerprint error, not guessed association data.
+- Web implementation build before final side-panel refinements: PASS.
+- Final full Web build attempt: timed out; completion is not confirmed.
+  The later side-panel/controller changes passed syntax checks, not a complete
+  production-build check.
+- Authenticated browser check: BLOCKED. The browser reached the public access
+  screen, and GET /api/auth/user returned 401. No real calls or app writes were
+  performed. The API header implementation was inspected.
+
+REQUIRED TEST MATRIX — NOT VERIFIED
+- Chrome/Edge/Safari/Firefox: Provider calls with visible tab, hidden tab and
+  browser closed.
+- Two real devices ringing; answering one stops the other; two near-simultaneous
+  Accepts connect only the winner.
+- Real authenticated Seeker Web call-route requests returning 403 without call
+  side effects. Policy checks passed, but this HTTP/session journey did not run.
+- Two-tab ringing leadership under real notification/audio permissions.
+- Gate ON: iPhone Safari/Chrome, Android Chrome, WhatsApp browser, iPad desktop
+  mode and phone desktop mode, app installed/uninstalled, touch-laptop exclusion.
+- Verification/recovery links and Admin mobile access with the gate active.
+- End-to-end website call ringing a real phone.
+- Authenticated in-call clinical side-panel interaction and draft preservation.
+
+ACTIVATION PREREQUISITES
+- GOOGLE_PLAY_URL and APP_STORE_URL (gate cannot enable without both).
+- APP_STORE_ID for the optional iOS Smart App Banner.
+- IOS_APP_TEAM_ID for the Apple association file.
+- ANDROID_APP_LINK_SHA256_FINGERPRINTS for Android association.
+  Use Play App Signing's app-signing certificate for Play-installed builds.
+  For sideloaded APKs use the certificate that actually signed that APK, which
+  may be the EAS keystore. The upload certificate is not automatically the
+  certificate used by Play-installed applications. Multiple actual distribution
+  certificates may be configured.
+- Publish association routes with real values and confirm HTTPS JSON responses
+  without redirects, then rebuild/install Android and iOS native apps.
+- The existing portal shares perfusionhealth.com with marketing/login/API.
+  Moving the portal to a separate subdomain requires domain/auth-origin work;
+  no domain move was made.
+- Legacy unclassified desktop push subscriptions need call alerts enabled again
+  before receiving new incoming-call push. Current touch browsers unsubscribe
+  their own subscription; unidentified historical devices are not blindly deleted.
+
+LIMITS
+- Web is best-effort. An asleep/offline laptop cannot ring. Closed-browser push
+  depends on browser/OS support and permission; no continuous Web Audio playback
+  while the browser is closed is promised.
+- Capability queries cannot prove a physical device category in every possible
+  input configuration; hardware checks remain necessary.
+- Existing already-in-call behavior was not changed: the server prevents a
+  second active call for the same booking, not an account-wide busy policy.

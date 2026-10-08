@@ -7,7 +7,7 @@ Maintain an account-level directory of user/device pairs and persist the assigne
 
 The active/default callback device is a preference for future bookings only. Changing it must never reassign any existing consultation or alter its callback confirmation/reminder timestamps. Each consultation retains its explicitly assigned callback device, and a Seeker can select a different registered device when booking.
 
-Admin-created consultations require an explicit, current callback-device choice belonging to the selected Seeker. Never preselect or silently inherit the Seeker's default, an earlier booking's device, or a ward/cellular number. Keep the Seeker's own booking-default behavior unchanged.
+Admin-created consultations require an explicit, current callback-device choice belonging to the selected Seeker. Never preselect or silently inherit the Seeker's default, an earlier booking's device, or a ward/cellular number. Web Seeker consultation bookings now also require an explicit choice; the existing native booking UI remains outside that Web change.
 
 **Why:** The user requires Admin to deliberately choose who receives each consultation rather than relying on a saved destination.
 
@@ -17,7 +17,7 @@ Admin-created consultations require an explicit, current callback-device choice 
 
 **How to apply:** Keep installation identity distinct from the future-booking default: never regenerate an installation ID to bypass duplicate protection. Another phone's directory entry can be added without linking this phone's ID, then linked on the actual phone. A default change must not unlink an installation still assigned to active consultations; reject such a registration move rather than silently moving cases. Keep existing Provider routing, consultation-specific assignment handlers and reminder-call logic unchanged. The four-hour due state belongs to each booking. Surface existing confirmation reminders in the Dashboard bell and push notifications, never a second blinking Dashboard body card. Do not repurpose ward/cellular callback numbers; saving a contact number alone does not activate a telephone bridge.
 
-Seeker Profile's Staff & Devices registration must remain available. A new staff/device pair is not automatically a new physical installation: retries for the same pair should reuse its existing registration, while changed contact details belong in the edit flow.
+Native Seeker Profile's Staff & Devices registration must remain available. A new staff/device pair is not automatically a new physical installation: retries for the same pair should reuse its existing registration, while changed contact details belong in the edit flow. Web registration is now forbidden; Web allows rename/delete only.
 
 **Why:** The user later explicitly asked for Profile → Staff & Devices → Add Device to be reliable, superseding the earlier UI-only restriction. Duplicate installation errors during this flow were blocking legitimate retries.
 
@@ -29,19 +29,16 @@ Treat cross-account installation claims as a security boundary. Existing shared 
 
 **How to apply:** Prevent new cross-account claims atomically while keeping account-owned lists and existing bookings intact. Investigate any historical overlap with the affected account owners before deciding how to resolve it.
 
-Provider ringing preference is different: the provider Dashboard bell selects
-one registered mobile push installation account-wide. Do not turn this into a
-second seeker contact directory or overwrite consultation-owned seeker choices.
+Provider single-device ringing preferences are superseded by the current
+[platform calling split](platform-calling-split.md): Seeker native calls ring all
+Provider native installations and desktop sessions. Historical preference
+records must not silently restrict new incoming calls.
 
-**Why:** The user explicitly requires the doctor's bell to choose which phone
-rings. The older implementation broadcast provider calls to all installations;
-seeker calls already used a booking-owned target.
+**Why:** The user explicitly replaced the previous callback/ringing model.
 
-**How to apply:** Reuse the real registered push installations and server target
-routing. Persist the provider choice independently of token lifetime. Once
-selected, an unavailable target must fail explicitly, not fall back to ringing
-other phones. Preserve legacy account-wide behavior only for providers that have
-never made a choice. Keep missed-call history out of the global Dashboard overlay.
+**How to apply:** Preserve consultation-owned Seeker targets and native
+registration while applying the new Provider broadcast policy. Keep missed-call
+history in the Dashboard bell.
 
 Keep the existing device directory visible during login setup, so returning users can choose their named device instead of re-entering details. Show a compact form beneath it with only "Your name", "Your device name", and "Your number". Use "user" or "name" in customer-visible callback-device wording, not "staff"; doctors may be the registered users and do not want to be called staff.
 

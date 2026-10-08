@@ -215,3 +215,17 @@ mtime_ms = 1791149205496
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/cfaf23e2-1db3-4f71-ab2d-8f2f74da84e1/df6af5fa-6cb0-478a-9ec0-18e14fe83db2"
 storage_version_token = "1791149323364478"
 content_type = "image/png"
+
+[[outputs]]
+id = "50NTIyPe9lFByqFqlxuEU"
+uri = "file://reports/perfusion-platform-calling-status.txt"
+type = "text"
+title = "Platform calling status and verification report"
+description = "Implemented changes, actual checks, blocked device/browser tests and the public configuration required before activation."
+logical_id = "a8036ed8-3043-4376-ac4e-19f705293c7d"
+content_hash = "sha256:aeb565ac669899b0f7e7bad8bbf55089dbf87028549ebb297be10368c45e7b8a"
+size = 5330
+mtime_ms = 1791456632338
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/a8036ed8-3043-4376-ac4e-19f705293c7d/ee7c2e77-1c6c-4e5a-b5b9-49e51832355a"
+storage_version_token = "1791456828042832"
+content_type = "text/plain"

@@ -311,7 +311,7 @@ function CallSeekerButton({ booking }: { booking: ActiveConsultation }) {
   const callDevice = (booking as any).callbackDevice || (booking as any).assignedCallbackDevice;
   const hasAssignedCallbackDevice = !!((booking as any).callbackDeviceId || callDevice?.deviceId || callDevice?.id);
   const canCall = prescriptionApprovedAt
-    ? rxStatus.callsEnabled && hasAssignedCallbackDevice
+    ? rxStatus.inWindow && rxStatus.callsEnabled && hasAssignedCallbackDevice
     : (booking as any).status === "booked" && win.open && hasAssignedCallbackDevice;
   const disabledReason = !hasAssignedCallbackDevice
     ? "No call-back device is assigned to this consultation"
@@ -544,7 +544,7 @@ function ActiveConsultationCard({
               const rxStatus = getPostRxStatus(booking as any);
               const win = getCallWindow(booking as any);
               const assigned = !!((booking as any).callbackDeviceId || (booking as any).callbackDevice?.deviceId || (booking as any).callbackDevice?.id || (booking as any).assignedCallbackDevice?.deviceId || (booking as any).assignedCallbackDevice?.id);
-              const videoOpen = assigned && (prescriptionApprovedAt ? rxStatus.videoEnabled : win.open);
+              const videoOpen = assigned && (prescriptionApprovedAt ? rxStatus.inWindow && rxStatus.videoEnabled : win.open);
               if (videoOpen) {
                 return (
                   <TooltipProvider>

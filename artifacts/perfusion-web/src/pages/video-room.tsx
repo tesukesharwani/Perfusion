@@ -38,15 +38,47 @@ type VideoRoomBooking = Booking & {
   otherParticipantName?: string | null;
 };
 
-function InCallWorkspaceLinks({ bookingId }: { bookingId: string }) {
+function InCallWorkspaceLinks({ bookingId, children }: { bookingId: string; children?: React.ReactNode }) {
+  const [workspace, setWorkspace] = useState("reports");
+  const [firstClinicalTab, setFirstClinicalTab] = useState<string | null>(null);
+  const clinicalFrame = useRef<HTMLIFrameElement>(null);
   const path = `/case-file/${encodeURIComponent(bookingId)}`;
   const linkClass = "rounded-full border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted";
+  const query = firstClinicalTab === "chat" ? "focus=chat" : `tab=${firstClinicalTab || "overview"}`;
+  const syncClinicalTab = () => clinicalFrame.current?.contentWindow?.postMessage(
+    { type: "PERFUSION_CLINICAL_TAB", tab: workspace }, window.location.origin,
+  );
+  useEffect(syncClinicalTab, [workspace]);
+  useEffect(() => {
+    const ready = (event: MessageEvent) => {
+      if (event.origin === window.location.origin && event.source === clinicalFrame.current?.contentWindow
+          && event.data?.type === "PERFUSION_CLINICAL_READY") syncClinicalTab();
+    };
+    window.addEventListener("message", ready);
+    return () => window.removeEventListener("message", ready);
+  }, [workspace]);
   return (
-    <nav aria-label="Clinical workspace" className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2">
-      <Link href={`${path}?focus=chat#case-file-chat`} target="_blank" rel="noreferrer" className={linkClass}>Chat</Link>
-      <Link href={`${path}?tab=overview`} target="_blank" rel="noreferrer" className={linkClass}>Case File</Link>
-      <Link href={`${path}?tab=advisories`} target="_blank" rel="noreferrer" className={linkClass}>Advise</Link>
-    </nav>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <nav aria-label="Clinical workspace" className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2">
+        {([["reports", "Reports"], ["chat", "Chat"], ["overview", "Case File"], ["advisories", "Advise"]] as const).map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={workspace === value} onClick={() => {
+            if (value !== "reports" && !firstClinicalTab) setFirstClinicalTab(value);
+            setWorkspace(value);
+          }} className={linkClass}>{label}</button>
+        ))}
+      </nav>
+      <div className={workspace === "reports" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>{children}</div>
+      {firstClinicalTab && (
+        <iframe
+          ref={clinicalFrame}
+          onLoad={syncClinicalTab}
+          name="perfusion-clinical-workspace"
+          title={`${workspace === "overview" ? "Case File" : workspace === "chat" ? "Chat" : "Advise"} for this consultation`}
+          src={`${(import.meta.env.BASE_URL || "/").replace(/\/$/, "")}${path}?${query}&clinicalEmbed=1${workspace === "chat" ? "#case-file-chat" : ""}`}
+          className={workspace === "reports" ? "hidden" : "min-h-[420px] w-full flex-1 border-0 bg-background lg:w-96"}
+        />
+      )}
+    </div>
   );
 }
 
@@ -1238,7 +1270,7 @@ export default function VideoRoomPage() {
         {/* Clinical panel */}
         {panelOpen && booking && (
           <div className="flex min-h-0 w-full flex-col lg:w-auto">
-            <InCallWorkspaceLinks bookingId={booking.id} />
+            <InCallWorkspaceLinks bookingId={booking.id}>
             <ClinicalPanel
               booking={booking}
               isProvider={isProvider}
@@ -1249,6 +1281,7 @@ export default function VideoRoomPage() {
                 )
               }
             />
+            </InCallWorkspaceLinks>
           </div>
         )}
       </div>
@@ -1256,12 +1289,14 @@ export default function VideoRoomPage() {
       <footer className="flex items-center justify-center gap-4 border-t bg-muted/30 px-4 py-4 shrink-0">
         <Button
           variant="destructive"
-          size="icon"
           onClick={hangUp}
-          className="h-14 w-14 rounded-full"
+          aria-label="End call"
+          title="End call"
+          className="h-14 gap-2 rounded-full px-6 font-bold shadow-md"
           data-testid="button-hangup"
         >
           <Phone className="h-6 w-6 rotate-[135deg]" />
+          End Call
         </Button>
         <Button
           variant="secondary"

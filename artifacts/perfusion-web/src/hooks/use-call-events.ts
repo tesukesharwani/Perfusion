@@ -34,7 +34,7 @@ type CallEventHandler = (event: CallEvent) => void;
 export function useCallEvents(
   onEvent: CallEventHandler,
   onOpen?: () => void,
-  options: { providerOnly?: boolean } = {},
+  options: { providerOnly?: boolean; disabled?: boolean } = {},
 ) {
   const { isAuthenticated, user } = useAuth();
   const eventSourceRef = useRef<EventSource | null>(null);
@@ -53,6 +53,7 @@ export function useCallEvents(
   useEffect(() => {
     if (
       !isAuthenticated ||
+      options.disabled ||
       (options.providerOnly && user?.role !== "provider") ||
       (options.providerOnly && window.matchMedia("(pointer: coarse) and (hover: none)").matches)
     ) return;
@@ -102,5 +103,5 @@ export function useCallEvents(
       eventSourceRef.current?.close();
       eventSourceRef.current = null;
     };
-  }, [isAuthenticated, user?.role, options.providerOnly]);
+  }, [isAuthenticated, user?.role, options.providerOnly, options.disabled]);
 }

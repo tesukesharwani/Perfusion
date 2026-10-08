@@ -50,3 +50,4 @@
 - [Hospital patient registry rules](patient-registry-business-rules.md) — shared hospital login, permanent IDs, scheduled-time follow-ups, Admin-only billing and controlled cross-client rollout.
 - [Expo restart readiness](expo-restart-readiness.md) — an old Metro listener can make a restart appear successful while the new process waits for a port prompt.
 - [Web design rollout](web-design-rollout.md) — visual-only changes preserve current controls; scope Web light styles and verify locally rendered Sora without changing Mobile or Admin.
+- [Platform calling split](platform-calling-split.md) — Seeker calls are native-only; Provider recipients broadcast; Web bookings choose explicitly; touch gate stays off until stores and links are ready.

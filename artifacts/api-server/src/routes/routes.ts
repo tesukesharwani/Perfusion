@@ -2492,6 +2492,23 @@ export async function registerRoutes(
   });
 
   app.post("/api/bookings", isAuthenticated, async (req: any, res) => {
+    if (req.user?.role === "care_seeker" && req.session.clientType === "web"
+        && req.body?.bookingType === "consultation"
+        && (typeof req.body?.callbackDeviceId !== "string" || !req.body.callbackDeviceId.trim())) {
+      const { rows } = await getPool().query(
+        `SELECT id FROM consultation_callback_devices WHERE user_id = $1 AND archived_at IS NULL
+         AND NULLIF(btrim(installation_id), '') IS NOT NULL
+         AND NULLIF(btrim(staff_name), '') IS NOT NULL LIMIT 1`,
+        [req.user.id],
+      );
+      // Web never inherits an account default, even if only one device exists.
+      return res.status(400).json({
+        error: rows.length
+          ? "Choose a registered callback device for this consultation."
+          : "Register your phone or tablet in the Perfusion app to receive calls for this consultation.",
+        code: "CALLBACK_DEVICE_REQUIRED",
+      });
+    }
     let mobileSlotLockClient: any = null;
     let mobileSlotLockConsultantId: string | null = null;
     let callbackDeviceGuardClient: any = null;

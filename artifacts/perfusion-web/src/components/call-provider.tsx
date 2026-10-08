@@ -11,15 +11,13 @@ const CHANNEL = "perfusion-provider-call-coordination";
 const ALERTS_SENTENCE = "For reliable call alerts, install the Perfusion app.";
 
 function freshTabId() {
-  try {
-    let id = sessionStorage.getItem("perfusion-call-tab");
-    if (!id) { id = crypto.randomUUID(); sessionStorage.setItem("perfusion-call-tab", id); }
-    return id;
-  } catch { return `${Date.now()}-${Math.random()}`; }
+  // New tabs can inherit the opener's sessionStorage; never reuse its leader ID.
+  try { return crypto.randomUUID(); } catch { return `${Date.now()}-${Math.random()}`; }
 }
 
 export function CallProvider({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, user } = useAuth();
+  const clinicalEmbed = window.name === "perfusion-clinical-workspace";
   const [incomingCall, setIncomingCall] = useState<CallEvent | null>(null);
   const [alertsEnabled, setAlertsEnabled] = useState(false);
   const [permissionStatus, setPermissionStatus] = useState<NotificationPermission | "unsupported">("default");
@@ -150,15 +148,16 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     }
   }, [clearCall]);
 
-  useCallEvents(handleCallEvent, undefined, { providerOnly: true });
+  useCallEvents(handleCallEvent, undefined, { providerOnly: true, disabled: clinicalEmbed });
 
   useEffect(() => {
-    if (user?.role !== "provider" || !("serviceWorker" in navigator)) return;
+    if (clinicalEmbed || user?.role !== "provider" || !("serviceWorker" in navigator)) return;
     const onWorkerMessage = (message: MessageEvent) => {
       const payload = message.data;
       if (payload?.type === "CALL_ACTION_REJECTED") {
-        if (callRef.current?.bookingId === payload.bookingId &&
-            callRef.current.sessionGeneration === payload.sessionGeneration) clearCall(true);
+        const activeCall = callRef.current;
+        if (activeCall && activeCall.bookingId === payload.bookingId &&
+            activeCall.sessionGeneration === payload.sessionGeneration) clearCall(true);
         return;
       }
       if (payload?.type !== "INCOMING_CALL" || !payload.sessionGeneration) return;
@@ -187,11 +186,30 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   }, [alertsEnabled, permissionStatus, incomingCall, startRinging, stopRinging]);
 
   useEffect(() => {
-    if (!isAuthenticated || user?.role !== "provider") return;
+    if (clinicalEmbed || !isAuthenticated || user?.role !== "provider") return;
     let active = true;
     const tab = tabId.current;
+    const useWebLocks = typeof navigator !== "undefined" && "locks" in navigator;
+    let lockPending = false;
+    let releaseLock: (() => void) | null = null;
     const claim = () => {
       if (!active) return;
+      if (useWebLocks) {
+        if (lockPending) return;
+        lockPending = true;
+        let release!: () => void;
+        const hold = new Promise<void>((resolve) => { release = resolve; });
+        releaseLock = release;
+        void navigator.locks.request(LEASE_KEY, { mode: "exclusive", ifAvailable: true }, async (lock) => {
+          if (!active || !lock) return;
+          leader.current = true;
+          await hold;
+          leader.current = false;
+        }).catch(() => {
+          leader.current = false;
+        }).finally(() => { lockPending = false; });
+        return;
+      }
       const now = Date.now();
       let elected = false;
       try {
@@ -206,7 +224,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     };
     claim();
     const timer = window.setInterval(claim, 2000);
-    if ("BroadcastChannel" in window) {
+    if (typeof BroadcastChannel !== "undefined") {
       channel.current = new BroadcastChannel(CHANNEL);
       channel.current.onmessage = (event) => {
         if (event.data?.type === "handled" &&
@@ -218,8 +236,9 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         if (event.key === "perfusion-call-handled" && event.newValue) {
           try {
             const data = JSON.parse(event.newValue);
-            if (callRef.current?.bookingId === data.bookingId &&
-                callRef.current.sessionGeneration === data.sessionGeneration) clearCall(false);
+            const activeCall = callRef.current;
+            if (activeCall && activeCall.bookingId === data.bookingId &&
+                activeCall.sessionGeneration === data.sessionGeneration) clearCall(false);
           } catch { /* ignore malformed broadcast */ }
         }
       };
@@ -228,6 +247,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         active = false;
         window.clearInterval(timer);
         if (leader.current) {
+          releaseLock?.();
           try {
             const lease = JSON.parse(localStorage.getItem(LEASE_KEY) || "null");
             if (lease?.id === tab) localStorage.removeItem(LEASE_KEY);
@@ -240,6 +260,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
       window.clearInterval(timer);
+      releaseLock?.();
       if (leader.current) {
         try {
           const lease = JSON.parse(localStorage.getItem(LEASE_KEY) || "null");
@@ -253,7 +274,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   }, [isAuthenticated, user?.role, clearCall]);
 
   useEffect(() => {
-    if (!isAuthenticated || user?.role !== "provider") return;
+    if (clinicalEmbed || !isAuthenticated || user?.role !== "provider") return;
     setPermissionStatus(getNotificationPermission());
   }, [isAuthenticated, user?.role]);
 
@@ -277,7 +298,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
   // Seeker sessions never mount call infrastructure or call-related controls.
   if (user?.role === "care_seeker") return <>{children}</>;
-  if (user?.role !== "provider") return <>{children}</>;
+  if (clinicalEmbed || user?.role !== "provider") return <>{children}</>;
 
   return (
     <>

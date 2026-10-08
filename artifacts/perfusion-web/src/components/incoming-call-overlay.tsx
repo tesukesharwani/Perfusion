@@ -130,7 +130,7 @@ export function IncomingCallOverlay({ callEvent, onDismiss }: Props) {
             <span className="text-sm text-white/70">Accept</span>
           </div>
         </div>
-        <p className="mt-6 text-xs text-white/70">Calls and video are best-effort in the browser. For reliable alerts, install the Perfusion app.</p>
+        <p className="mt-6 text-xs text-white/70">For reliable call alerts, install the Perfusion app.</p>
       </section>
     </div>
   );
