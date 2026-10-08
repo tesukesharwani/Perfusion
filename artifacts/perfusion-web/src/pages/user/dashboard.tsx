@@ -22,6 +22,7 @@ import {
   Loader2,
   Activity,
   ClipboardList,
+  ArrowRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +34,7 @@ import { getCallWindow, callWindowLabel, toISTTimeString, getPostRxStatus } from
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 import type { Booking, PrescriptionReview } from "@shared/schema";
 
 interface ActiveConsultation extends Booking {
@@ -61,7 +63,7 @@ function ReviewDownloads({ bookingId }: { bookingId: string }) {
           <Button
             size="sm"
             variant="outline"
-            className="w-full gap-2 border-indigo-500/30 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-500/5"
+            className="w-full gap-2 border-indigo-500/30 text-indigo-700 hover:bg-indigo-500/5"
           >
             <Download className="h-4 w-4" />
             Review Summary #{r.reviewNumber}
@@ -111,7 +113,7 @@ function DashboardCallButton({ bookingId, videoRoomId, status, appointmentSlot, 
     <Button
       size="sm"
       variant="outline"
-      className="w-full gap-2 border-green-500/30 text-green-700 dark:text-green-400 hover:bg-green-500/5"
+      className="w-full gap-2 border-green-500/30 text-green-700 hover:bg-green-500/5"
       onClick={() => callMutation.mutate()}
       disabled={callMutation.isPending || !canCall}
       title={!canCall ? disabledTitle : undefined}
@@ -158,9 +160,11 @@ function EmptyState({ icon: Icon, message }: { icon: React.ElementType; message:
 }
 
 export default function UserDashboard() {
-  const { data, isLoading } = useQuery<DashboardData>({
+  const { data, isLoading, isError, refetch } = useQuery<DashboardData>({
     queryKey: ["/api/user/dashboard"],
   });
+  const { user } = useAuth();
+  const [, navigate] = useLocation();
 
   const [cleanMode, setCleanMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -244,10 +248,25 @@ export default function UserDashboard() {
   }
 
   const hasAnyCards = activeConsultations.length > 0 || readyReports.length > 0;
+  const openCaseFile = (bookingId: string) => navigate(`/case-file/${encodeURIComponent(bookingId)}`);
 
   return (
-    <div className="min-h-full bg-background">
+    <div className="min-h-full bg-background perf-user-dashboard">
       <div className="max-w-6xl mx-auto px-6 py-8 space-y-10">
+        <section className="dashboard-intro" aria-label="Dashboard greeting">
+          <div className="intro-kicker">Care coordination</div>
+          <h1>{user?.firstName ? `Good to see you, ${user.firstName}` : "Dashboard overview"}</h1>
+          <p>Your consultations, reports and care team — together in one place.</p>
+          <Link href="/user/consultation" className="intro-cta" data-testid="button-new-consultation">
+            New Consultation <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </section>
+        {isError && (
+          <div className="perf-error" role="alert" data-testid="dashboard-error">
+            <span>{data ? "Showing your last loaded activity. Some updates may be delayed." : "We couldn’t load your dashboard activity yet."}</span>
+            <button type="button" onClick={() => refetch()} data-testid="button-retry-dashboard">Try again</button>
+          </div>
+        )}
 
         {/* ── New Booking ───────────────────────────────────── */}
         <section>
@@ -385,30 +404,52 @@ export default function UserDashboard() {
                 <BookingCardSkeleton />
                 <BookingCardSkeleton />
               </div>
+            ) : isError && !data ? (
+              <EmptyState icon={Stethoscope} message="Consultation activity is temporarily unavailable. Use Try again above to reload." />
             ) : activeConsultations.length === 0 ? (
               <EmptyState
                 icon={Stethoscope}
                 message="No consultations — book a super speciality consultation to get started"
               />
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <>
+                <div className="consultation-column-head seeker-column-head" data-testid="consultation-column-headers">
+                  <span>Consultant</span><span>Patient</span><span>Time</span><span>Status</span><span>Actions</span>
+                </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 consultation-grid">
                 {activeConsultations.map((booking) => {
                   const isSigned = !!(booking as any).prescriptionApprovedAt && !!(booking as any).prescriptionPdfUrl;
                   const isSelected = selectedIds.has(booking.id);
                   return (
                     <div
                       key={booking.id}
-                      className={`rounded-xl border bg-card p-5 space-y-4 transition-colors ${
+                      className={`rounded-xl border bg-card p-5 transition-colors perf-consultation-row ${
                         cleanMode
                           ? isSelected
                             ? "border-destructive/50 bg-destructive/5"
                             : "border-border cursor-pointer hover:border-muted-foreground/30"
                           : "hover:border-primary/30"
                       }`}
-                      onClick={cleanMode ? () => toggleSelect(booking.id) : undefined}
+                      role={cleanMode ? "checkbox" : "link"}
+                      aria-checked={cleanMode ? isSelected : undefined}
+                      aria-label={cleanMode ? `Select ${booking.patientName} consultation` : `Open Case File for ${booking.patientName}`}
+                      tabIndex={0}
+                      onClick={(event) => {
+                        if (cleanMode) {
+                          if (!(event.target as HTMLElement).closest("button,a,input")) toggleSelect(booking.id);
+                        } else if (!(event.target as HTMLElement).closest("button,a,input")) openCaseFile(booking.id);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+                        event.preventDefault();
+                        if (cleanMode) toggleSelect(booking.id);
+                        else openCaseFile(booking.id);
+                      }}
                       data-testid={`card-consultation-${booking.id}`}
                     >
-                      <div className="flex items-start gap-3">
+                      <div className="seeker-consultant-column">
+                        <span className="field-label">Consultant</span>
+                        <div className="flex items-start gap-3">
                         {/* Checkbox in clean mode */}
                         {cleanMode && (
                           <div className="shrink-0 mt-0.5">
@@ -424,7 +465,7 @@ export default function UserDashboard() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <p className="font-semibold text-sm leading-tight truncate">
+                            <p className="font-semibold text-sm leading-tight truncate perf-person-name">
                               {booking.serviceName}
                               {booking.consultantSpecialization && (
                                 <span className="font-normal text-muted-foreground">
@@ -433,42 +474,40 @@ export default function UserDashboard() {
                               )}
                             </p>
                             {(booking as any).isFollowUp && (
-                              <Badge className="text-xs bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 border-0 shrink-0">
+                              <Badge className="text-xs bg-blue-100 text-blue-700 border-0 shrink-0">
                                 <RefreshCw className="mr-1 h-2.5 w-2.5" />
                                 Follow Up
                               </Badge>
                             )}
                             {isSigned && (
-                              <Badge className="text-xs bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300 border-0 shrink-0">
+                              <Badge className="text-xs bg-green-100 text-green-700 border-0 shrink-0">
                                 <FileText className="mr-1 h-2.5 w-2.5" />
                                 Signed
                               </Badge>
                             )}
                           </div>
-                          <p className="text-xs text-muted-foreground mt-0.5">{booking.providerName}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5 perf-person-name">{booking.providerName}</p>
+                        </div>
                         </div>
                       </div>
 
-                      <div className="border-t" />
-
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2 text-sm">
-                          <User className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                          <span className="text-muted-foreground">Patient:</span>
-                          <span className="font-medium truncate">{booking.patientName}</span>
-                        </div>
-                        <div className="flex items-center gap-2 text-sm">
-                          <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                          <span className="text-muted-foreground">Appointment:</span>
-                          <span className="font-medium">
-                            {formatAppointmentSlot(booking.appointmentSlot)}
-                          </span>
-                        </div>
+                      <div className="seeker-patient-column">
+                        <span className="field-label">Patient</span>
+                        <span className="perf-person-name">{booking.patientName}</span>
+                      </div>
+                      <div className="seeker-time-column">
+                        <span className="field-label">Time</span>
+                        <span>{formatAppointmentSlot(booking.appointmentSlot)}</span>
+                      </div>
+                      <div className="seeker-status-column">
+                        <span className="field-label">Status</span>
+                        <Badge variant="outline" className="w-fit capitalize">{booking.status.replace(/_/g, " ")}</Badge>
                       </div>
 
                       {/* Action buttons — hidden in clean mode so clicks don't conflict */}
                       {!cleanMode && (
-                        <div className="space-y-2">
+                        <div className="space-y-2 seeker-actions-column">
+                          <span className="field-label">Actions</span>
                           {booking.videoRoomId ? (() => {
                             const prescriptionApprovedAt = (booking as any).prescriptionApprovedAt;
                             const rxStatus = getPostRxStatus(booking as any);
@@ -516,7 +555,7 @@ export default function UserDashboard() {
                                     </Button>
                                   </Link>
                                   {win.reason === "extended" && win.extendedUntil && (
-                                    <p className="text-xs text-center text-amber-600 dark:text-amber-400">
+                                    <p className="text-xs text-center text-amber-600">
                                       Extended until {toISTTimeString(win.extendedUntil)}
                                     </p>
                                   )}
@@ -564,7 +603,7 @@ export default function UserDashboard() {
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  className="w-full gap-2 border-blue-500/30 text-blue-700 dark:text-blue-400 hover:bg-blue-500/5"
+                                  className="w-full gap-2 border-blue-500/30 text-blue-700 hover:bg-blue-500/5"
                                   data-testid={`button-download-prescription-${booking.id}`}
                                 >
                                   <Download className="h-4 w-4" />
@@ -623,6 +662,7 @@ export default function UserDashboard() {
                   );
                 })}
               </div>
+              </>
             )}
           </div>
 
@@ -631,7 +671,7 @@ export default function UserDashboard() {
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-semibold text-base">Lab Reports</h3>
               {readyReports.length > 0 && (
-                <span className="text-xs bg-green-500/10 text-green-600 dark:text-green-400 font-medium px-2.5 py-1 rounded-full">
+                <span className="text-xs bg-green-500/10 text-green-600 font-medium px-2.5 py-1 rounded-full">
                   {readyReports.length} ready
                 </span>
               )}
@@ -642,6 +682,8 @@ export default function UserDashboard() {
                 <BookingCardSkeleton />
                 <BookingCardSkeleton />
               </div>
+            ) : isError && !data ? (
+              <EmptyState icon={FileText} message="Lab report activity is temporarily unavailable. Use Try again above to reload." />
             ) : readyReports.length === 0 ? (
               <EmptyState
                 icon={FileText}
@@ -675,7 +717,7 @@ export default function UserDashboard() {
                           </div>
                         )}
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-500/10 mt-0.5">
-                          <FlaskConical className="h-4 w-4 text-green-600 dark:text-green-400" />
+                          <FlaskConical className="h-4 w-4 text-green-600" />
                         </div>
                         <div className="min-w-0">
                           <p className="font-semibold text-sm leading-tight truncate">
@@ -711,7 +753,7 @@ export default function UserDashboard() {
                             <Button
                               size="sm"
                               variant="outline"
-                              className="w-full gap-2 border-green-500/30 text-green-700 dark:text-green-400 hover:bg-green-500/5"
+                              className="w-full gap-2 border-green-500/30 text-green-700 hover:bg-green-500/5"
                               data-testid={`button-download-report-${booking.id}`}
                             >
                               <Download className="h-4 w-4" />

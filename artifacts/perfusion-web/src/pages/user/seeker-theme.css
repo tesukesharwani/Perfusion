@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap");
-
 /* Role-local tokens. Shared component markers are inert everywhere else. */
 .seeker-theme {
   --seek-coral: #f0654a;
@@ -49,7 +47,7 @@
   --ring: 8 84% 62%;
   color: var(--seek-ink);
   background: var(--seek-canvas);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--pf-font-body, "Inter"), system-ui, sans-serif;
   min-height: 0;
 }
 
@@ -92,7 +90,7 @@ body:has(.seeker-theme) {
   --ring: 8 84% 62%;
   background: var(--seek-canvas);
   color: var(--seek-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--pf-font-body, "Inter"), system-ui, sans-serif;
 }
 
 .dark .seeker-theme,
@@ -148,13 +146,13 @@ body:has(.seeker-theme) {
 body:has(.seeker-theme) [role="dialog"],
 body:has(.seeker-theme) [data-radix-popper-content-wrapper] {
   color: var(--seek-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--pf-font-body, "Inter"), system-ui, sans-serif;
 }
 
 .seeker-theme :is(h1, h2, h3, .seeker-ui-card-title),
 body:has(.seeker-theme) [role="dialog"] :is(h1, h2, h3, .seeker-ui-card-title) {
   color: var(--seek-ink);
-  font-family: "Sora", sans-serif;
+  font-family: var(--pf-font-display, "Sora"), sans-serif;
   letter-spacing: -.025em;
 }
 
@@ -347,7 +345,7 @@ body:has(.seeker-theme) [data-mobile="true"] [data-slot="sidebar-menu-button"][d
 body:has(.seeker-theme) .seeker-ui-button {
   min-height: 2.5rem;
   border-radius: 999px;
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--pf-font-body, "Inter"), system-ui, sans-serif;
   font-weight: 600;
 }
 
@@ -479,7 +477,7 @@ body:has(.seeker-theme) .seeker-ui-badge {
   border-radius: 999px;
   background: var(--seek-plum-tint);
   color: var(--seek-plum);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--pf-font-body, "Inter"), system-ui, sans-serif;
 }
 
 .seeker-theme .seeker-ui-badge[class*="bg-blue"],
@@ -587,7 +585,7 @@ body:has(.seeker-theme) .seeker-status-paused {
 .seeker-theme main [data-testid^="card-total-"] [class*="text-xl"],
 .seeker-theme main [data-testid="card-outstanding"] [class*="text-xl"],
 .seeker-theme main [data-testid="card-overdue"] [class*="text-xl"] {
-  font-family: "Sora", sans-serif;
+  font-family: var(--pf-font-display, "Sora"), sans-serif;
   font-weight: 700;
 }
 
@@ -615,7 +613,7 @@ body:has(.seeker-theme) [role="dialog"] {
   border-radius: 1.25rem;
   background: var(--seek-white);
   color: var(--seek-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--pf-font-body, "Inter"), system-ui, sans-serif;
   box-shadow: var(--seek-shadow-raised);
 }
 
@@ -636,7 +634,7 @@ body:has(.seeker-theme) [data-radix-popper-content-wrapper] [role="listbox"] {
   background-color: var(--seek-white);
   color: var(--seek-ink);
   box-shadow: var(--seek-shadow-raised);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--pf-font-body, "Inter"), system-ui, sans-serif;
 }
 
 body:has(.seeker-theme) [data-radix-popper-content-wrapper] [data-highlighted],
@@ -646,7 +644,7 @@ body:has(.seeker-theme) [data-radix-popper-content-wrapper] [data-state="checked
 }
 
 body:has(.seeker-theme) [data-radix-popper-content-wrapper] .seeker-ui-button {
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--pf-font-body, "Inter"), system-ui, sans-serif;
 }
 
 @media (max-width: 767px) {

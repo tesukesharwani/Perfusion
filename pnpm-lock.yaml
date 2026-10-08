@@ -696,6 +696,9 @@ importers:
 
   artifacts/perfusion-web:
     dependencies:
+      '@workspace/perfusion-tokens':
+        specifier: workspace:*
+        version: link:../../lib/perfusion-tokens
       jspdf:
         specifier: ^4.2.1
         version: 4.2.1
@@ -950,6 +953,8 @@ importers:
       drizzle-kit:
         specifier: ^0.31.10
         version: 0.31.10
+
+  lib/perfusion-tokens: {}
 
   scripts:
     devDependencies:

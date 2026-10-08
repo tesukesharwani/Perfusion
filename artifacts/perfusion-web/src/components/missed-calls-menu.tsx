@@ -73,7 +73,7 @@ export function MissedCallsMenu() {
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-h-96 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto">
+      <DropdownMenuContent align="end" className="perf-shell-popup max-h-96 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto">
         <DropdownMenuLabel>Missed calls</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {isError ? (

@@ -45,6 +45,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Switch } from "@/components/ui/switch";
 import type { Booking, PrescriptionReview } from "@shared/schema";
@@ -285,14 +286,14 @@ function RevenueSection({ revenue, isLoading, label = "All earnings" }: { revenu
       </div>
       <div className="rounded-2xl border bg-card p-6 space-y-1 border-green-500/20" data-testid="tile-revenue-paid">
         <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Paid</p>
-        <p className="text-3xl font-bold tracking-tight text-green-600 dark:text-green-400">
+        <p className="text-3xl font-bold tracking-tight text-green-600">
           {formatRupees(revenue.paid)}
         </p>
         <p className="text-xs text-muted-foreground">Cleared payments</p>
       </div>
       <div className="rounded-2xl border bg-card p-6 space-y-1 border-amber-500/20" data-testid="tile-revenue-pending">
         <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Pending</p>
-        <p className="text-3xl font-bold tracking-tight text-amber-600 dark:text-amber-400">
+        <p className="text-3xl font-bold tracking-tight text-amber-600">
           {formatRupees(revenue.pending)}
         </p>
         <p className="text-xs text-muted-foreground">Awaiting payment</p>
@@ -339,17 +340,26 @@ function CallSeekerButton({ booking }: { booking: ActiveConsultation }) {
     },
   });
   return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="perf-action-tooltip-trigger" tabIndex={!canCall || callMutation.isPending ? 0 : undefined} aria-label={disabledReason ? `Call Seeker: ${disabledReason}` : "Call Seeker"}>
     <Button
       variant="outline"
-      className="w-full h-10 gap-2 rounded-xl text-sm overflow-hidden border-green-500/40 text-green-700 dark:text-green-400 hover:bg-green-500/5"
+      className="w-full h-10 gap-2 rounded-xl text-sm overflow-hidden border-green-500/40 text-green-700 hover:bg-green-500/5"
       onClick={() => callMutation.mutate()}
       disabled={callMutation.isPending || !canCall}
-      title={disabledReason}
+      title={disabledReason || "Call Seeker"}
       data-testid={`button-call-seeker-${booking.id}`}
     >
       <Phone className="h-4 w-4 shrink-0" />
       <span className="truncate">{callMutation.isPending ? "Ringing…" : "Call Seeker"}</span>
     </Button>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{disabledReason || (callMutation.isPending ? "Ringing…" : "Call Seeker")}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 
@@ -455,7 +465,7 @@ function ReviewDownloads({ bookingId }: { bookingId: string }) {
           <Button
             size="sm"
             variant="outline"
-            className="w-full gap-2 border-indigo-500/30 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-500/5"
+            className="w-full gap-2 border-indigo-500/30 text-indigo-700 hover:bg-indigo-500/5"
           >
             <Download className="h-4 w-4" />
             Review Summary #{r.reviewNumber}
@@ -483,53 +493,48 @@ function ActiveConsultationCard({
 
   return (
     <div
-      className="rounded-2xl border bg-card flex flex-col"
+      className="rounded-2xl border bg-card flex flex-col perf-consultation-row"
+      role="link"
+      tabIndex={0}
+      aria-label={`Open Case File for ${booking.patientName}`}
+      onClick={(event) => {
+        if (!(event.target as HTMLElement).closest("button,a,input,textarea,[role='dialog']")) navigate(`/case-file/${encodeURIComponent(booking.id)}`);
+      }}
+      onKeyDown={(event) => {
+        if (event.target === event.currentTarget && event.key === "Enter") {
+          event.preventDefault();
+          navigate(`/case-file/${encodeURIComponent(booking.id)}`);
+        }
+      }}
       data-testid={`card-consultation-${booking.id}`}
     >
-      <button
-        onClick={() => setIsExpanded(!isExpanded)}
-        aria-expanded={isExpanded}
-        aria-controls={`actions-${booking.id}`}
-        className="flex items-start justify-between p-4 sm:p-6 w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-2xl"
-      >
-        <div className="space-y-1.5 flex-1 min-w-0 pr-4">
+      <div className="provider-consultation-row">
+        <div className="provider-patient-cell">
+          <span className="field-label">Patient</span>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0">
-            <p className="text-lg sm:text-xl font-bold tracking-tight break-words">{booking.patientName}</p>
+            <p className="text-lg sm:text-xl font-bold tracking-tight break-words perf-person-name">{booking.patientName}</p>
             <div className="flex items-center gap-1.5 shrink-0">
-              {booking.patientAge && (
-                <Badge variant="secondary" className="font-normal text-xs">
-                  {booking.patientAge} yrs
-                </Badge>
-              )}
-              {booking.patientGender && (
-                <Badge variant="outline" className="font-normal capitalize text-xs">
-                  {booking.patientGender}
-                </Badge>
-              )}
+              {booking.patientAge && <Badge variant="secondary" className="font-normal text-xs">{booking.patientAge} yrs</Badge>}
+              {booking.patientGender && <Badge variant="outline" className="font-normal capitalize text-xs">{booking.patientGender}</Badge>}
             </div>
           </div>
           <div className="flex items-start gap-2 text-muted-foreground">
             <Building2 className="h-3.5 w-3.5 shrink-0 mt-0.5" />
             <span className="text-sm leading-snug">{booking.seekerHospitalName}</span>
           </div>
-          <div className="flex items-start gap-2 text-muted-foreground">
-            <Calendar className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-            <span className="text-sm font-medium text-foreground leading-snug">
-              {formatSlot(booking.appointmentSlot)}
-            </span>
-          </div>
         </div>
-        <div className="flex flex-col items-end gap-2 shrink-0">
-          <Badge variant="outline" className="text-xs uppercase bg-muted/30">
-            {booking.status.replace(/_/g, ' ')}
-          </Badge>
-          <ChevronDown className={`h-5 w-5 text-muted-foreground transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+        <div className="provider-time-cell">
+          <span className="field-label">Time</span>
+          <span className="text-sm font-medium">{formatSlot(booking.appointmentSlot)}</span>
         </div>
-      </button>
-
-      {isExpanded && (
-        <div id={`actions-${booking.id}`} className="px-4 pb-4 sm:px-6 sm:pb-6 space-y-4 pt-2 border-t">
-          <div className="grid grid-cols-2 gap-2.5">
+        <div className="provider-status-cell">
+          <span className="field-label">Status</span>
+          <Badge variant="outline" className="text-xs uppercase bg-muted/30">{booking.status.replace(/_/g, " ")}</Badge>
+        </div>
+        <div className="provider-actions-cell">
+          <span className="field-label">Actions</span>
+          <div className="perf-primary-actions" onClick={(event) => event.stopPropagation()}>
+          <CallSeekerButton booking={booking} />
             {booking.videoRoomId ? (() => {
               const prescriptionApprovedAt = (booking as any).prescriptionApprovedAt;
               const rxStatus = getPostRxStatus(booking as any);
@@ -537,33 +542,44 @@ function ActiveConsultationCard({
               const videoOpen = prescriptionApprovedAt ? rxStatus.videoEnabled : win.open;
               if (videoOpen) {
                 return (
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
                   <Button
                     className="w-full h-10 gap-2 rounded-xl text-sm overflow-hidden"
                     onClick={() => navigate(`/video/${encodeURIComponent(booking.videoRoomId!)}?returnTo=/provider`)}
+                    title="Join Video Room"
+                    aria-label="Join Video Room"
                     data-testid={`button-join-call-${booking.id}`}
                   >
                     <Video className="h-4 w-4 shrink-0" />
                     <span className="truncate">Join Video Room</span>
                   </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Join Video Room</TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
                 );
               }
               return (
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
+                      <span tabIndex={0} aria-label="Video consultation unavailable" className="perf-action-tooltip-trigger">
                       <Button
                         className="w-full h-10 gap-2 rounded-xl text-sm overflow-hidden"
                         disabled
                         variant="outline"
                         data-testid={`button-join-call-${booking.id}`}
                       >
-                        <Clock className="h-4 w-4 shrink-0" />
+                        <Video className="h-4 w-4 shrink-0" />
                         <span className="truncate">
                           {prescriptionApprovedAt
                             ? rxStatus.inWindow ? "Video Disabled" : "Consult Ended"
                             : callWindowLabel(win)}
                         </span>
                       </Button>
+                      </span>
                     </TooltipTrigger>
                     <TooltipContent>
                       {prescriptionApprovedAt
@@ -580,56 +596,76 @@ function ActiveConsultationCard({
                 </TooltipProvider>
               );
             })() : (
-              <Button className="w-full h-10 rounded-xl text-sm overflow-hidden" disabled variant="outline">
-                <Video className="h-4 w-4 shrink-0 mr-1.5" />
-                <span className="truncate">No Room Yet</span>
-              </Button>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span tabIndex={0} aria-label="Video consultation unavailable: no room yet" className="perf-action-tooltip-trigger">
+                      <Button className="w-full h-10 rounded-xl text-sm overflow-hidden" disabled variant="outline">
+                        <Video className="h-4 w-4 shrink-0 mr-1.5" />
+                        <span className="truncate">No Room Yet</span>
+                      </Button>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>No Room Yet</TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
             )}
-
-            <Button
-              variant="secondary"
-              className="w-full h-10 gap-2 rounded-xl text-sm overflow-hidden"
-              onClick={() => navigate(`/case-file/${booking.id}`)}
-              data-testid={`button-case-file-${booking.id}`}
-            >
-              <FolderOpen className="h-4 w-4 shrink-0" />
-              <span className="truncate">Case File</span>
-            </Button>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button variant="secondary" size="sm" className="w-full" onClick={() => navigate(`/case-file/${encodeURIComponent(booking.id)}`)} data-testid={`button-case-file-${booking.id}`}>
+                    <FolderOpen className="mr-2 h-4 w-4" />Case File
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent align="end">Case File</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
             <Button
               variant="outline"
               className="w-full h-10 gap-2 rounded-xl text-sm overflow-hidden"
+              title="Advise"
               onClick={() => navigate(`/case-file/${booking.id}?tab=advisories`)}
               data-testid={`button-advise-${booking.id}`}
             >
               <FilePlus className="h-4 w-4 shrink-0" />
               <span className="truncate">Advise</span>
             </Button>
-
-            <Button
-              variant="secondary"
-              className="w-full h-10 gap-2 rounded-xl text-sm overflow-hidden col-span-2"
-              onClick={() => onOpenSummary(booking)}
-              data-testid={`button-generate-summary-${booking.id}`}
-            >
-              <FileText className="h-4 w-4 shrink-0" />
-              <span className="truncate">
-                {(booking as any).prescriptionApprovedAt
-                  ? "View Summary"
-                  : (booking as any).prescriptionGeneratedAt
-                    ? "Edit Draft"
-                    : "Generate Summary"}
-              </span>
-            </Button>
+                </TooltipTrigger>
+                <TooltipContent align="end">Advise</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="w-full justify-between"
+            onClick={() => setIsExpanded(!isExpanded)}
+            aria-expanded={isExpanded}
+            aria-controls={`actions-${booking.id}`}
+            data-testid={`button-more-actions-${booking.id}`}
+          >
+            {isExpanded ? "Hide details" : "More details"}
+            <ChevronDown className={`h-4 w-4 transition-transform ${isExpanded ? "rotate-180" : ""}`} />
+          </Button>
+        </div>
+      </div>
 
-          <CallSeekerButton booking={booking} />
+      {isExpanded && (
+        <div id={`actions-${booking.id}`} className="px-4 pb-4 sm:px-6 sm:pb-6 space-y-4 pt-2 border-t">
+          <Button size="sm" className="w-full" onClick={() => onOpenSummary(booking)} data-testid={`button-generate-summary-${booking.id}`}>
+            <FileText className="mr-2 h-4 w-4" />
+            {(booking as any).prescriptionApprovedAt ? "View Summary" : (booking as any).prescriptionGeneratedAt ? "Edit Draft" : "Generate Summary"}
+          </Button>
           <PostRxToggles booking={booking} />
 
           {(booking as any).prescriptionApprovedAt && getPostRxStatus(booking as any).inWindow && (
             <Button
               size="sm"
               variant="outline"
-              className="w-full gap-2 border-violet-500/30 text-violet-700 dark:text-violet-400 hover:bg-violet-500/5"
+              className="w-full gap-2 border-violet-500/30 text-violet-700 hover:bg-violet-500/5"
               onClick={() => onAddReview(booking)}
               data-testid={`button-add-review-${booking.id}`}
             >
@@ -704,6 +740,25 @@ function ActiveConsultationCard({
   );
 }
 
+function DashboardIntro({ name, role }: { name?: string | null; role: string }) {
+  return (
+    <section className="dashboard-intro" aria-label="Dashboard greeting">
+      <div className="intro-kicker">{role}</div>
+      <h1>{name ? `Good to see you, ${name}` : role}</h1>
+      <p>Your clinical work and care coordination, in one place.</p>
+    </section>
+  );
+}
+
+function DashboardError({ onRetry, hasCachedData = false }: { onRetry: () => void; hasCachedData?: boolean }) {
+  return (
+    <div className="perf-error" role="alert" data-testid="dashboard-error">
+      <span>{hasCachedData ? "Showing the last loaded dashboard. Some updates may be delayed." : "We couldn’t load your dashboard data yet."}</span>
+      <button type="button" onClick={onRetry} data-testid="button-retry-dashboard">Try again</button>
+    </div>
+  );
+}
+
 function ConsultationsSection({
   isLoading,
   activeConsultations,
@@ -745,12 +800,12 @@ function ConsultationsSection({
           </p>
         </div>
       ) : (
-        <div className="space-y-5">
-          {activeConsultations.map((booking) => {
-            const docUrls = (booking.documentUrls ?? []).filter(Boolean);
-            const chartUrls = (booking.treatmentChartUrls ?? []).filter(Boolean);
-
-            return (
+        <>
+          <div className="consultation-column-head provider-column-head" data-testid="consultation-column-headers">
+            <span>Patient</span><span>Time</span><span>Status</span><span>Actions</span>
+          </div>
+          <div className="space-y-5">
+            {activeConsultations.map((booking) => (
               <ActiveConsultationCard
                 key={booking.id}
                 booking={booking}
@@ -758,9 +813,9 @@ function ConsultationsSection({
                 onOpenSummary={onOpenSummary}
                 onAddReview={onAddReview}
               />
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        </>
       )}
     </section>
   );
@@ -853,7 +908,8 @@ function AvailabilityEditor({ consultant }: { consultant: DashboardData["consult
 export default function ProviderDashboard() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
-  const { data, isLoading } = useQuery<DashboardData>({
+  const { user } = useAuth();
+  const { data, isLoading, isError, refetch } = useQuery<DashboardData>({
     queryKey: ["/api/provider/dashboard"],
   });
 
@@ -955,11 +1011,24 @@ export default function ProviderDashboard() {
   const isApproved = !!(summaryBooking as any)?.prescriptionApprovedAt;
   const isBusy = saveDraftMutation.isPending || confirmMutation.isPending;
 
+  if (isError && !data) {
+    return (
+      <div className="min-h-full bg-background perf-provider-dashboard">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+          <DashboardIntro name={user?.firstName} role="Care coordination" />
+          <DashboardError onRetry={() => refetch()} />
+        </div>
+      </div>
+    );
+  }
+
   // ── Lab dashboard ──────────────────────────────────────────────────────────
   if (!isLoading && providerType === "lab") {
     return (
-      <div className="min-h-full bg-background">
+      <div className="min-h-full bg-background perf-provider-dashboard">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-10 sm:space-y-12">
+          <DashboardIntro name={user?.firstName} role="Lab overview" />
+          {isError && <DashboardError onRetry={() => refetch()} hasCachedData={!!data} />}
           <section>
             <div className="flex items-center gap-2 mb-6">
               <FlaskConical className="h-5 w-5 text-primary" />
@@ -993,8 +1062,10 @@ export default function ProviderDashboard() {
   // ── Teleradiology dashboard ────────────────────────────────────────────────
   if (!isLoading && providerType === "teleradiology") {
     return (
-      <div className="min-h-full bg-background">
+      <div className="min-h-full bg-background perf-provider-dashboard">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-10 sm:space-y-12">
+          <DashboardIntro name={user?.firstName} role="Teleradiology overview" />
+          {isError && <DashboardError onRetry={() => refetch()} hasCachedData={!!data} />}
           <section>
             <div className="flex items-center gap-2 mb-6">
               <ScanLine className="h-5 w-5 text-primary" />
@@ -1028,8 +1099,10 @@ export default function ProviderDashboard() {
   // ── Hospital dashboard ─────────────────────────────────────────────────────
   if (!isLoading && providerType === "hospital") {
     return (
-      <div className="min-h-full bg-background">
+      <div className="min-h-full bg-background perf-provider-dashboard">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-10 sm:space-y-12">
+          <DashboardIntro name={user?.firstName} role="Hospital overview" />
+          {isError && <DashboardError onRetry={() => refetch()} hasCachedData={!!data} />}
           <section>
             <div className="flex items-center gap-2 mb-6">
               <TrendingUp className="h-5 w-5 text-primary" />
@@ -1160,8 +1233,10 @@ export default function ProviderDashboard() {
 
   // ── Consultant dashboard (default) ─────────────────────────────────────────
   return (
-    <div className="min-h-full bg-background">
+    <div className="min-h-full bg-background perf-provider-dashboard">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-10 sm:space-y-12">
+        <DashboardIntro name={user?.firstName} role="Consultant dashboard" />
+        {isError && <DashboardError onRetry={() => refetch()} hasCachedData={!!data} />}
 
         {isLoading ? (
           <div className="space-y-5">
@@ -1329,8 +1404,8 @@ function SummaryDialogContent({
       </DialogHeader>
       <div className="space-y-4 overflow-y-auto flex-1 pr-1">
         {isApproved ? (
-          <div className="rounded-lg border border-green-200 bg-green-50 dark:bg-green-900/20 dark:border-green-800 p-4 space-y-3">
-            <div className="flex items-center gap-2 text-green-700 dark:text-green-400 font-medium">
+          <div className="rounded-lg border border-green-200 bg-green-50 p-4 space-y-3">
+            <div className="flex items-center gap-2 text-green-700 font-medium">
               <ShieldCheck className="h-4 w-4" />
               This consultation summary has been digitally confirmed and is permanently locked
             </div>
@@ -1358,7 +1433,7 @@ function SummaryDialogContent({
                 href={(summaryBooking as any).prescriptionPdfUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg border border-green-300 bg-white dark:bg-transparent px-3 py-2 text-sm font-medium text-green-700 dark:text-green-400 hover:bg-green-50 transition-colors"
+                className="inline-flex items-center gap-2 rounded-lg border border-green-300 bg-white px-3 py-2 text-sm font-medium text-green-700 hover:bg-green-50 transition-colors"
                 data-testid="link-summary-pdf-signed"
               >
                 <Download className="h-4 w-4" />
@@ -1368,7 +1443,7 @@ function SummaryDialogContent({
           </div>
         ) : (
           <>
-            <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3 text-sm text-amber-800 dark:text-amber-300">
+            <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">
               <strong>Save Draft</strong> to save changes, or <strong>Confirm &amp; Sign</strong> to permanently lock this consultation summary with a medicolegal audit trail. Signed summaries cannot be edited.
             </div>
             <div className="space-y-2">

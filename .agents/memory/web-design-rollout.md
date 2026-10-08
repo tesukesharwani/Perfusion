@@ -1,0 +1,16 @@
+---
+name: Web design rollout
+description: Boundaries and acceptance rules for Perfusion's source-backed Web visual redesign.
+---
+
+Web visual redesigns must preserve existing actions, fields, routes, permissions and business logic. The interactive design reference can depict future functionality; its sample data, demo controls and unimplemented features are not application requirements.
+
+**Why:** The user explicitly scoped the redesign to visual work and warned that the reference represents a later calling/Case File target. Dropping current controls or implementing reference-only features would change the product rather than restyle it.
+
+**How to apply:** For the shell/Dashboard phase, leave Mobile, Admin, backend and other page contents unchanged. Keep extra current actions even when absent from the reference, and identify them to the user. A Dashboard consultation row may open the existing Web Case File, but cleanup selection and nested action clicks must retain their behavior. Do not apply that navigation to lab-report rows.
+
+Web shell/Dashboard styling must remain light regardless of OS or saved appearance preference. Sora and Inter are self-hosted assets, and Sora must be verified as actually rendered, not merely declared in CSS.
+
+**Why:** The user reported previous dark-mode leakage and a font installation that silently rendered Inter instead of Sora.
+
+**How to apply:** Scope the light styles to the requested Web surfaces rather than changing global or Admin themes. Use no OS-dark media rules for these surfaces. Verify the loaded typeface and screenshots with dark OS appearance; shared token data must not automatically change Mobile consumers.
