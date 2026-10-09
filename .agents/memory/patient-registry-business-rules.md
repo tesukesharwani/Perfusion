@@ -13,6 +13,12 @@ Reuse the existing Seeker Hospital/account representation directly. Do not intro
 
 The permanent profile contains only full name, recorded age, sex, Perfusion Patient ID and multiple mobile numbers. Seekers cannot edit identity/demographics; there is no normal deletion or separate Add Patient workflow. Selecting a patient links the booking; not selecting one creates a patient during booking. New phone numbers are appended. Existing UHID remains case/booking-specific.
 
+Consultation booking must search through the existing Patient Name input, not a separate Hospital Patient field or toggle. Suggestions show stored name, age, sex and Patient ID; matching names alone must never link a record.
+
+**Why:** The user requires one patient-name entry flow and explicit identity selection, including when several patients have the same name.
+
+**How to apply:** Bind only the explicitly selected record. Unselected typed names use the new-patient flow; changing a selected identity must not retain its old record association or autofilled demographics. Keep the hospital directory and server retry protection unchanged.
+
 **Why:** The user requires minimal booking friction without replacing existing case identifiers.
 
 **How to apply:** Do not introduce DOB, address, blood group, automatic identity merging or phone-based identity matching. Historical bookings will not be retrospectively merged into patients; the registry starts with future bookings after activation.

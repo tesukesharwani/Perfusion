@@ -1,0 +1,55 @@
+## TASK: Improve Existing Patient Search During Consultation Booking
+
+### Required behavior
+
+**1. No separate “Hospital Patient” field**
+
+Do not introduce a separate field, toggle, checkbox, or selection for identifying a hospital patient.
+
+When the clinician enters a patient name in the existing patient-name search box:
+
+- Search the hospital's existing patient directory and display matching records as suggestions.
+- If the clinician selects an existing patient, associate the consultation with that exact patient record.
+- If no existing patient matches, allow the clinician to continue entering the name and proceed as a new patient.
+- If matching records exist but the clinician does not select one, do not automatically link the consultation to an existing patient.
+
+**2. Display patient identification details**
+
+Each existing-patient suggestion must display:
+
+- **Patient Name**
+- **Age**
+- **Sex**
+- **Patient ID**
+
+Keep the patient name prominent and the remaining details clearly visible so clinicians can distinguish patients with similar or identical names.
+
+Use actual stored patient details. Do not invent missing values.
+
+**3. Preserve correct patient association**
+
+- Selecting a suggestion must associate the consultation with the exact selected patient record.
+- Entering a new name without selecting an existing record must follow the new-patient flow.
+- Do not automatically select a patient based on name alone.
+- Prevent accidental association with the wrong patient or unintended duplicate patient records.
+
+### Implementation constraints
+
+- First trace the existing booking form, patient search, directory lookup, patient-record association, and relevant API/database logic.
+- Make the smallest targeted change. Do not refactor unrelated code.
+- Preserve existing booking behavior and all unrelated patient-directory functionality.
+- Do not add any consumer-facing messages that I have not explicitly requested.
+
+### Mandatory Mobile ↔ Web impact check
+
+Before implementation, determine whether the patient search, booking components, APIs, backend services, or database logic are shared between mobile and web.
+
+Explicitly tell me:
+1. What you understood and the root cause or affected areas.
+2. What you intend to change.
+3. Whether the change could affect mobile.
+4. How you will isolate the change or protect existing mobile functionality.
+
+**Do not modify code yet. Wait for my confirmation before implementation.**
+
+Do not spend time testing after implementation—I will test it myself.
