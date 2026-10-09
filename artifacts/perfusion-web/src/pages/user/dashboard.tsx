@@ -37,6 +37,9 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import type { Booking, PrescriptionReview } from "@shared/schema";
 
+// Temporary Web-only visibility switch; retain both booking entry points for restoration.
+const SHOW_NEW_BOOKING_SECTION = false;
+
 interface ActiveConsultation extends Booking {
   consultantSpecialization: string | null;
 }
@@ -269,6 +272,7 @@ export default function UserDashboard() {
         )}
 
         {/* ── New Booking ───────────────────────────────────── */}
+        {SHOW_NEW_BOOKING_SECTION && (
         <section>
           <div className="flex items-center gap-2 mb-5">
             <Plus className="h-4 w-4 text-primary" />
@@ -327,6 +331,7 @@ export default function UserDashboard() {
             </Link>
           </div>
         </section>
+        )}
 
         {/* ── Your Activity ─────────────────────────────────── */}
         <section className="space-y-8">
