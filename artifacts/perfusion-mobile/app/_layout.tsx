@@ -185,6 +185,12 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
     "/complete-profile",
     "/account-status",
   ];
+  const providerNeedsAgreement = Boolean(
+    user?.role === "provider" &&
+    !user.needsProfile &&
+    user.approvalStatus === "approved" &&
+    user.requiresAgreement,
+  );
   let redirectHref: Href | null = null;
   if (!loading && !waitingForCallbackDevice) {
     if (!user && !publicPaths.includes(pathname)) {
@@ -204,6 +210,8 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
       pathname !== "/account-status"
     ) {
       redirectHref = "/account-status";
+    } else if (!isRecoveryFlow && providerNeedsAgreement && pathname !== "/agreement") {
+      redirectHref = "/agreement";
     } else if (
       !isRecoveryFlow &&
       seekerNeedsCallbackDevice &&
@@ -222,7 +230,7 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
       !isRecoveryFlow &&
       user &&
       (user.role === "admin" || user.approvalStatus === "approved") &&
-      onboardingPaths.includes(pathname)
+      (onboardingPaths.includes(pathname) || (pathname === "/agreement" && !providerNeedsAgreement))
     ) {
       redirectHref = "/(tabs)";
     }
@@ -233,6 +241,7 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
     user &&
     !user.needsProfile &&
     user.approvalStatus === "approved" &&
+    !providerNeedsAgreement &&
     (user.role !== "care_seeker" || (linkedCurrentInstallation && !callbackDevicesError)) &&
     notificationTarget?.recipientUserId === user?.id &&
     notificationTarget.href &&
@@ -397,6 +406,7 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
           headerTitleStyle: { color: colors.foreground },
         }}
       >
+        <Stack.Screen name="agreement" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
           name="login"

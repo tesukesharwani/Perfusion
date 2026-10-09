@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { apiRequest } from "@/lib/queryClient";
@@ -27,29 +27,69 @@ export default function AgreementPage() {
   const [done, setDone] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const qc = useQueryClient();
-
-  const { data: agreement, isLoading } = useQuery<CurrentAgreement>({
-    queryKey: ["/api/agreements/current"],
+  const { data: user } = useQuery<{ id: string; role: string; requiresAgreement?: boolean }>({
+    queryKey: ["/api/auth/user"],
+    retry: false,
+  });
+  const status = useQuery<{ signed: boolean; version?: string }>({
+    queryKey: ["/api/agreements/check", user?.id],
+    queryFn: async () => (await apiRequest("GET", "/api/agreements/check")).json(),
+    enabled: !!user?.id,
+    staleTime: 0,
+    refetchOnMount: "always",
     retry: false,
   });
 
+  const current = useQuery<CurrentAgreement>({
+    queryKey: ["/api/agreements/current", user?.id],
+    queryFn: async () => (await apiRequest("GET", "/api/agreements/current")).json(),
+    enabled: !!user?.id,
+    staleTime: 0,
+    refetchOnMount: "always",
+    retry: false,
+  });
+  const agreement = current.data;
+  const dashboard = user?.role === "provider" ? "/provider" : user?.role === "care_seeker" ? "/user" : "/home";
+
+  useEffect(() => {
+    if (!user?.id || !status.isFetchedAfterMount || status.isFetching || !status.data?.signed || done) return;
+    let active = true;
+    void qc.cancelQueries({ queryKey: ["/api/auth/user"] }).then(() => {
+      if (!active || qc.getQueryData<typeof user>(["/api/auth/user"])?.id !== user.id) return;
+      qc.setQueryData(["/api/auth/user"], (previous: typeof user) =>
+        previous?.id === user.id ? { ...previous, requiresAgreement: false } : previous,
+      );
+      setLocation(dashboard, { replace: true });
+    });
+    return () => { active = false; };
+  }, [user?.id, status.isFetchedAfterMount, status.isFetching, status.data?.signed, done, qc, dashboard, setLocation]);
+
+  useEffect(() => {
+    if (!done) return;
+    const timer = setTimeout(() => setLocation(dashboard, { replace: true }), 1600);
+    return () => clearTimeout(timer);
+  }, [done, dashboard, setLocation]);
+
   const signMutation = useMutation({
     mutationFn: async () => {
+      await qc.cancelQueries({ queryKey: ["/api/auth/user"] });
       const res = await apiRequest("POST", "/api/agreements/sign", {
         version: agreement?.version,
       });
-      return res.json();
+      const result = await res.json();
+      if (result.signed !== true) throw new Error("Acceptance was not confirmed.");
+      return { ...result, userId: user?.id };
     },
-    onSuccess: () => {
+    onSuccess: async (result) => {
+      // Cancel pre-acceptance requests before publishing the server-confirmed state.
+      await qc.cancelQueries({ queryKey: ["/api/auth/user"] });
+      await qc.cancelQueries({ queryKey: ["/api/agreements/check"] });
+      if (qc.getQueryData<typeof user>(["/api/auth/user"])?.id !== result.userId) return;
+      qc.setQueryData(["/api/auth/user"], (previous: typeof user) =>
+        previous?.id === result.userId ? { ...previous, requiresAgreement: false } : previous,
+      );
+      qc.setQueryData(["/api/agreements/check", result.userId], { signed: true, version: agreement?.version });
       setDone(true);
-      setTimeout(() => {
-        qc.invalidateQueries({ queryKey: ["/api/auth/user"] });
-        qc.invalidateQueries({ queryKey: ["/api/agreements/check"] });
-        const role = agreement?.fields.role;
-        if (role === "provider") setLocation("/provider");
-        else if (role === "care_seeker") setLocation("/user");
-        else setLocation("/home");
-      }, 1600);
     },
   });
 
@@ -66,7 +106,16 @@ export default function AgreementPage() {
     signMutation.mutate();
   };
 
-  if (isLoading || !agreement) {
+  if (status.isError || current.isError) {
+    return (
+      <div className="fixed inset-0 z-50 bg-white flex flex-col items-center justify-center gap-3">
+        <p className="text-sm text-red-600">Could not load your agreement status. Please try again.</p>
+        <Button onClick={() => { void status.refetch(); void current.refetch(); }}>Retry</Button>
+      </div>
+    );
+  }
+
+  if (!status.isFetchedAfterMount || status.isPending || (!done && status.data?.signed) || current.isPending || !agreement) {
     return (
       <div className="fixed inset-0 z-50 bg-white flex flex-col items-center justify-center gap-3">
         <Loader2 className="w-8 h-8 text-red-700 animate-spin" />

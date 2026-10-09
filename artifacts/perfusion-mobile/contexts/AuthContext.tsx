@@ -220,6 +220,8 @@ interface AuthContextType {
   finishPasswordReset: () => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  acceptAgreement: (version: string) => Promise<void>;
+  checkAgreement: () => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -227,6 +229,7 @@ const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const sessionEpoch = useRef(0);
+  const agreementAcceptanceRevision = useRef(0);
   const currentUser = useRef<User | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -311,12 +314,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshUser = async () => {
     const epoch = sessionEpoch.current;
+    const acceptanceRevision = agreementAcceptanceRevision.current;
     try {
       const res = await apiFetch("/api/auth/user");
       if (epoch !== sessionEpoch.current) return;
       if (res.ok) {
         const data = (await res.json()) as Record<string, unknown>;
         if (epoch !== sessionEpoch.current) return;
+        // An older refresh must not restore "pending" after a successful signature.
+        if (acceptanceRevision !== agreementAcceptanceRevision.current && data.id === currentUser.current?.id) {
+          data.requiresAgreement = currentUser.current?.requiresAgreement;
+        }
         await applyAuthenticatedUser(data);
       } else if (res.status === 401) {
         sessionEpoch.current += 1;
@@ -333,6 +341,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setCallbackDevicesLoading(false);
       }
     }
+  };
+
+  const applyAcceptedAgreement = (accountId: string, epoch: number) => {
+    if (epoch !== sessionEpoch.current || currentUser.current?.id !== accountId) {
+      throw new Error("The signed-in account changed. Please sign in again.");
+    }
+    agreementAcceptanceRevision.current += 1;
+    const updated = { ...currentUser.current, requiresAgreement: false };
+    currentUser.current = updated;
+    setUser(updated);
+  };
+
+  const checkAgreement = async (): Promise<boolean> => {
+    const epoch = sessionEpoch.current;
+    const account = currentUser.current;
+    if (!account || account.role !== "provider") throw new Error("Please sign in as a Care Provider.");
+    const response = await apiFetch("/api/agreements/check");
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || typeof result.signed !== "boolean") throw new Error("Could not load your agreement status. Please try again.");
+    if (result.signed) applyAcceptedAgreement(account.id, epoch);
+    return result.signed;
+  };
+
+  const acceptAgreement = async (version: string): Promise<void> => {
+    const epoch = sessionEpoch.current;
+    const account = currentUser.current;
+    if (!account || account.role !== "provider") throw new Error("Please sign in as a Care Provider.");
+    const response = await apiFetch("/api/agreements/sign", {
+      method: "POST",
+      body: JSON.stringify({ version }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.signed !== true) throw new Error(result.message || "Could not record acceptance. Please try again.");
+    applyAcceptedAgreement(account.id, epoch);
   };
 
   useEffect(() => {
@@ -638,7 +680,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider value={{
       user, loading, login, loginWithGoogle, register, completeProfile,
       verifyEmail, resendVerification, verifyPasswordReset,
-      changePasswordAfterRecovery, finishPasswordReset, logout, refreshUser,
+      changePasswordAfterRecovery, finishPasswordReset, logout, refreshUser, acceptAgreement, checkAgreement,
       callbackDevices, callbackDevicesLoading, callbackDevicesError,
       refreshCallbackDevices, createCallbackDevice, updateCallbackDevice, deleteCallbackDevice,
     }}>

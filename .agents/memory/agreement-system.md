@@ -25,6 +25,14 @@ description: Durable design decisions and gotchas for the Perfusion click-wrap a
 
 - **Frontend gate is a redirect guard, not a modal.** Redirects to the dedicated `/agreement` route. The gate and the login onSuccess handler both enforce the redirect.
 
+- **Provider acceptance is account-based, not login- or device-based.** Completed acceptance of the current agreement applies to both Web and Mobile; incomplete acceptance remains pending across sessions.
+  - **Why:** the user explicitly requires one completed declaration, not repeated acceptance on later logins or on the other platform.
+  - **How to apply:** consult the existing server-owned acceptance record. Preserve verification/profile/approval ordering; the approved Mobile declaration scope is Providers only, not new Seeker onboarding.
+
+- **Publish server-confirmed acceptance before protected navigation, and reject older pending responses.**
+  - **Why:** leaving the agreement before refreshing pending status can redirect the user back and require a second acceptance even though the first was saved.
+  - **How to apply:** reconcile account-scoped status immediately after a successful server acknowledgement; reopening the page checks saved acceptance instead of assuming it is unsigned.
+
 ## Migration gotchas (incremental startup migrations)
 
 - Schema changes are applied as a flat sequence of raw `pool.query` calls at startup. A failing query crashes startup — retrofits for pre-existing installs must be safe: backfill nullable→NOT NULL in two steps, dedupe before adding a unique index, and add/validate a retrofit FK inside a try/catch (`NOT VALID` + `VALIDATE CONSTRAINT`) so a legacy orphan row cannot block boot.
