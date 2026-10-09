@@ -89,6 +89,12 @@ Booking retry identity follows the hospital/patient/consultant/slot and clinical
 
 **How to apply:** Keep server/client intent fingerprints aligned, excluding derived financial quotation fields but retaining user choices such as Admin pay-now/pay-later. Capture the returned booking total for success screens rather than continuing to show live quote prices.
 
+Booking confirmation must not require the Seeker to load or approve a billing quote. Remove unsolicited price-lock explanations and price-preview gates from both Web and Mobile booking journeys.
+
+**Why:** The user clarified that billing was the requested feature, not a price-approval prerequisite that disables consultation booking. They explicitly requested an audit of both clients and the shared server before implementation.
+
+**How to apply:** Keep clinical/identity validation, actual availability, callback selection, hospital isolation and duplicate-submission protection separate from billing preview state. Preserving an original financial snapshot is not permission to demand a pre-booking quote. Do not fabricate zero charges, paid states, or a new pending-billing workflow without an explicit approved decision on uncalculated charges.
+
 Original pricing snapshots are immutable history, not the current invoice total after an authorized revision. Billing views use the current revised invoice charge or role-appropriate payout; original values must be explicitly labeled as original.
 
 **Why:** Admin may revise charges and payouts, while configuration changes must never silently reprice an existing invoice. Showing the original snapshot as the current total hides legitimate revisions.
