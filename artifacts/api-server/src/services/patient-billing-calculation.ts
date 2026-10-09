@@ -2,7 +2,7 @@ import type { PoolClient } from "pg";
 import type { Booking } from "@workspace/db";
 import { getPool } from "../db";
 import { logger } from "../lib/logger";
-import { PatientFoundationError, resolvePatientHospitalScope, type PatientHospitalScope } from "./patient-access";
+import { authorizePatientScope, PatientFoundationError, resolvePatientHospitalScope, type PatientHospitalScope } from "./patient-access";
 import { classifyPatientConsultation } from "./patient-consultation-classification";
 import { resolvePatientPrice, requireFinancialAdmin, financialAudit } from "./patient-pricing";
 
@@ -22,8 +22,10 @@ export async function calculatePatientBookingBilling(
   scope: PatientHospitalScope, patientId: string, consultantId: string,
   appointmentSlot: string, client: PoolClient,
   savedContext?: NonNullable<Booking["billingCalculationContext"]>,
+  savedClassification?: Awaited<ReturnType<typeof classifyPatientConsultation>>,
 ) {
   let context = savedContext ?? { appointmentSlot, completedBookingIds: null as string[] | null };
+  let classification: Awaited<ReturnType<typeof classifyPatientConsultation>> | null = null;
   await client.query("SAVEPOINT patient_billing_calculation");
   try {
     const previousTimeout = (await client.query<{ timeout: string }>(
@@ -43,7 +45,13 @@ export async function calculatePatientBookingBilling(
       throw new PatientFoundationError(409, "PATIENT_BILLING_HISTORY_UNAVAILABLE", "The original billing history needs Admin review.");
     }
     // Retry uses the completed consultations that existed at creation, not later completions.
-    const classification = await classifyPatientConsultation(scope, patientId, consultantId,
+    if (savedClassification) {
+      await authorizePatientScope(scope, client, true);
+      if (!consultantId || !(await client.query("SELECT id FROM consultants WHERE id = $1", [consultantId])).rows[0]) {
+        throw new PatientFoundationError(400, "PATIENT_CLASSIFICATION_CONSULTANT_REQUIRED", "Select an individual consultant.");
+      }
+    }
+    classification = savedClassification ?? await classifyPatientConsultation(scope, patientId, consultantId,
       context.appointmentSlot, client, context.completedBookingIds);
     const price = await resolvePatientPrice(scope, consultantId, patientId,
       classification.consultationCategory, classification.classificationScheduledStart, client);
@@ -60,7 +68,7 @@ export async function calculatePatientBookingBilling(
     ].includes(error.code)) throw error;
     logger.warn({ code: error instanceof PatientFoundationError ? error.code : "BILLING_CALCULATION_FAILED" },
       "Consultation billing is pending; clinical booking remains independent");
-    return { classification: null, price: null, context, pending: true as const };
+    return { classification, price: null, context, pending: true as const };
   }
 }
 
@@ -71,14 +79,24 @@ export async function retryPendingPatientBilling(actorId: string, bookingId: str
     await client.query("BEGIN");
     await requireFinancialAdmin(actorId, client);
     const row = (await client.query(
-      `SELECT id, user_id, patient_id, service_id, billing_calculation_status, billing_calculation_context
+      `SELECT id, user_id, patient_id, service_id, billing_calculation_status, billing_calculation_context,
+              consultation_category, follow_up_previous_booking_id, consultation_classified_at,
+              classification_scheduled_start, classification_previous_start
        FROM bookings WHERE id = $1 AND patient_id IS NOT NULL FOR UPDATE`, [bookingId],
     )).rows[0];
     if (!row) throw new PatientFoundationError(404, "PATIENT_INVOICE_NOT_FOUND", "Patient consultation not found.");
     if (row.billing_calculation_status === "pending") {
       const scope = await resolvePatientHospitalScope(actorId, row.user_id);
+      const savedClassification = (row.consultation_category === "first" || row.consultation_category === "follow_up") &&
+        row.classification_scheduled_start && row.consultation_classified_at ? {
+          consultationCategory: row.consultation_category as "first" | "follow_up",
+          followUpPreviousBookingId: row.follow_up_previous_booking_id ?? null,
+          consultationClassifiedAt: new Date(row.consultation_classified_at),
+          classificationScheduledStart: new Date(row.classification_scheduled_start),
+          classificationPreviousStart: row.classification_previous_start ? new Date(row.classification_previous_start) : null,
+        } : undefined;
       const result = await calculatePatientBookingBilling(scope, row.patient_id, row.service_id,
-        row.billing_calculation_context?.appointmentSlot ?? "", client, row.billing_calculation_context);
+        row.billing_calculation_context?.appointmentSlot ?? "", client, row.billing_calculation_context, savedClassification);
       if (result.pending) throw new PatientFoundationError(409, "PATIENT_BILLING_PENDING", "Billing could not be calculated. Correct the pricing or historical schedule and retry; the consultation remains booked.");
       const { classification: c, price: p } = result;
       await client.query(

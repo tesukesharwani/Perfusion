@@ -103,6 +103,12 @@ Booking confirmation must not require the Seeker to load or approve a billing qu
 
 The user approved saving a valid consultation with billing pending when its charge cannot be calculated. Unknown charges are not zero, are not payable, and must not be shown as paid; only Admin resolves the financial record.
 
+First/Follow-up eligibility is independent of charge calculation. Preserve a successfully established category even when pricing fails, and retain that original category when Admin resolves billing later. If eligibility itself cannot be established, leave it unresolved rather than inventing a category.
+
+**Why:** The user explicitly confirmed that selecting an eligible existing patient must still produce a Follow-up consultation, not lose that classification because billing is pending.
+
+**How to apply:** Keep the exact selected patient identity and original scheduled-time classification authoritative. Autocomplete and financial recovery must not change the same-hospital, same-consultant, completed-only 168-hour rule.
+
 **Why:** A billing-calculation failure must not prevent the clinical booking, while invented charges or payment states would corrupt accounting.
 
 **How to apply:** Display pending amounts honestly in both clients and exclude them from calculated totals. Deferred First/Follow-up classification must use consultations completed at the original booking time, never later completions. Preserve saved clinical intent and existing financial history when resolving billing.

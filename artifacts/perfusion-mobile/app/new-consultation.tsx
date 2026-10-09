@@ -551,15 +551,6 @@ export default function NewConsultationScreen() {
           {seeker && patientRegistryContext.data?.enabled && !patientRegistryContext.data.ready ? <Text accessibilityRole="alert" style={{ color: palette.destructive }}>Add your hospital City in Profile before booking. The hospital account must also be approved.</Text> : null}
           {seeker && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready ? (
             <>
-              <PatientRegistrySelector selected={selectedRegistryPatient} cacheScope={user?.id ? String(user.id) : undefined} onSelect={(patient) => {
-                setSelectedRegistryPatient(patient);
-                setAdditionalPatientPhones([]);
-                if (patient) {
-                  setForm((current) => ({ ...current, patientName: patient.fullName, patientAge: String(patient.age), patientGender: patient.sex, patientPhone: patient.mobileNumbers[0] || "" }));
-                } else {
-                  setForm((current) => ({ ...current, patientName: "", patientAge: "", patientGender: "", patientPhone: "" }));
-                }
-              }} />
               {additionalPatientPhones.map((phone, index) => (
                 <View key={index} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                   <View style={{ flex: 1 }}><Input label="Additional patient mobile" value={phone} keyboardType="phone-pad" onChangeText={(value) => setAdditionalPatientPhones((values) => values.map((item, i) => i === index ? value : item))} /></View>
@@ -570,7 +561,23 @@ export default function NewConsultationScreen() {
               {additionalPatientPhones.length < 39 ? <Pressable onPress={() => setAdditionalPatientPhones((values) => values.length < 39 ? [...values, ""] : values)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}><Text style={{ color: palette.primary, fontFamily: "Inter_600SemiBold" }}>Add another mobile number</Text></Pressable> : null}
             </>
           ) : null}
-          <Input label="Patient Name*" value={form.patientName} editable={!selectedRegistryPatient} onChangeText={(value) => update("patientName", value)} />
+          <Input label="Patient Name*" maxLength={255} value={form.patientName} onChangeText={(value) => {
+            if (selectedRegistryPatient && value.trim() !== selectedRegistryPatient.fullName.trim()) {
+              setSelectedRegistryPatient(null);
+              setAdditionalPatientPhones([]);
+              setForm(current => ({ ...current, patientName: value, patientAge: "", patientGender: "", patientPhone: "" }));
+            } else {
+              update("patientName", value);
+            }
+          }} />
+          {seeker && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready ? (
+            <PatientRegistrySelector search={form.patientName} selected={selectedRegistryPatient} cacheScope={user?.id ? String(user.id) : undefined} onSelect={(patient) => {
+              if (!patient) return;
+              setSelectedRegistryPatient(patient);
+              setAdditionalPatientPhones([]);
+              setForm(current => ({ ...current, patientName: patient.fullName, patientAge: String(patient.age), patientGender: patient.sex, patientPhone: patient.mobileNumbers[0] || "" }));
+            }} />
+          ) : null}
           <View style={styles.twoCol}>
             <Input compact label="Age*" value={form.patientAge} editable={!selectedRegistryPatient} keyboardType="numeric" onChangeText={(value) => update("patientAge", value)} />
             {seeker && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready ? (

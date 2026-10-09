@@ -1516,24 +1516,6 @@ export default function ConsultationBookingPage() {
                   )}
                   {!isFollowUpMode && registryHospitalAccountId && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready && (
                     <>
-                      <PatientRegistrySelector
-                        selected={selectedRegistryPatient}
-                        onSelect={(patient) => {
-                          setSelectedRegistryPatient(patient);
-                          setAdditionalPatientPhones([]);
-                          form.setValue("contactNumber", patient?.mobileNumbers[0] || "+91", { shouldValidate: true });
-                          if (patient) {
-                            form.setValue("patientName", patient.fullName, { shouldValidate: true });
-                            form.setValue("patientAge", patient.age, { shouldValidate: true });
-                            form.setValue("patientGender", patient.sex, { shouldValidate: true });
-                          } else {
-                            form.setValue("patientName", "", { shouldValidate: true });
-                            form.setValue("patientAge", "" as unknown as number, { shouldValidate: true });
-                            form.resetField("patientGender");
-                          }
-                        }}
-                        hospitalAccountId={registryHospitalAccountId}
-                      />
                       {additionalPatientPhones.map((phone, index) => (
                         <div key={index} className="flex items-end gap-2">
                           <div className="flex-1 space-y-1">
@@ -1557,10 +1539,36 @@ export default function ConsultationBookingPage() {
                             <Input
                               placeholder="Full name"
                               {...field}
-                              disabled={!!selectedRegistryPatient}
+                              maxLength={255}
+                              onChange={(event) => {
+                                field.onChange(event);
+                                if (selectedRegistryPatient && event.target.value.trim() !== selectedRegistryPatient.fullName.trim()) {
+                                  setSelectedRegistryPatient(null);
+                                  setAdditionalPatientPhones([]);
+                                  form.setValue("patientAge", "" as unknown as number, { shouldValidate: true });
+                                  form.resetField("patientGender");
+                                  form.setValue("contactNumber", "+91", { shouldValidate: true });
+                                }
+                              }}
                               data-testid="input-patient-name"
                             />
                           </FormControl>
+                          {!isFollowUpMode && registryHospitalAccountId && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready && (
+                            <PatientRegistrySelector
+                              search={field.value}
+                              selected={selectedRegistryPatient}
+                              hospitalAccountId={registryHospitalAccountId}
+                              onSelect={(patient) => {
+                                if (!patient) return;
+                                setSelectedRegistryPatient(patient);
+                                setAdditionalPatientPhones([]);
+                                form.setValue("patientName", patient.fullName, { shouldValidate: true });
+                                form.setValue("patientAge", patient.age, { shouldValidate: true });
+                                form.setValue("patientGender", patient.sex, { shouldValidate: true });
+                                form.setValue("contactNumber", patient.mobileNumbers[0] || "+91", { shouldValidate: true });
+                              }}
+                            />
+                          )}
                           <FormMessage />
                         </FormItem>
                       )}

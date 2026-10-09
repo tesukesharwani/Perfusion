@@ -675,17 +675,6 @@ export default function AdminBookingsPage() {
               )}
               {createType === "consultation" && createRegistryContext.data?.enabled && createRegistryContext.data.ready && (
                 <>
-                  <PatientRegistrySelector
-                    selected={createRegistryPatient}
-                    hospitalAccountId={createUserId}
-                    onSelect={(patient) => {
-                      setCreateRegistryPatient(patient);
-                      setCreatePatientName(patient?.fullName || "");
-                      setCreatePatientAge(patient ? String(patient.age) : "");
-                      setCreatePatientGender(patient?.sex || "");
-                      setCreatePatientContact(patient?.mobileNumbers[0] || "");
-                    }}
-                  />
                   <div className="space-y-2">
                     <Label htmlFor="admin-create-patient-gender">Patient sex *</Label>
                     <Select value={createPatientGender} onValueChange={setCreatePatientGender} disabled={!!createRegistryPatient}>
@@ -771,7 +760,32 @@ export default function AdminBookingsPage() {
               </div>
               <div className="space-y-2">
                 <Label>Patient Name</Label>
-                  <Input name="patientName" required placeholder="Full name" value={createPatientName} onChange={(event) => setCreatePatientName(event.target.value)} disabled={!!createRegistryPatient} />
+                <Input name="patientName" required placeholder="Full name" maxLength={255} value={createPatientName} onChange={(event) => {
+                  setCreatePatientName(event.target.value);
+                  if (createRegistryPatient && event.target.value.trim() !== createRegistryPatient.fullName.trim()) {
+                    setCreateRegistryPatient(null);
+                    setCreatePatientAge("");
+                    setCreatePatientGender("");
+                    setCreatePatientContact("");
+                    setCreatePatientPhones([]);
+                  }
+                }} />
+                {createType === "consultation" && createRegistryContext.data?.enabled && createRegistryContext.data.ready && (
+                  <PatientRegistrySelector
+                    search={createPatientName}
+                    selected={createRegistryPatient}
+                    hospitalAccountId={createUserId}
+                    onSelect={(patient) => {
+                      if (!patient) return;
+                      setCreateRegistryPatient(patient);
+                      setCreatePatientPhones([]);
+                      setCreatePatientName(patient.fullName);
+                      setCreatePatientAge(String(patient.age));
+                      setCreatePatientGender(patient.sex);
+                      setCreatePatientContact(patient.mobileNumbers[0] || "");
+                    }}
+                  />
+                )}
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
