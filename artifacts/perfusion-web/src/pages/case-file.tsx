@@ -39,6 +39,7 @@ import { format } from "date-fns";
 import { apiRequest } from "@/lib/queryClient";
 import { getCallWindow, getPostRxStatus } from "@/lib/call-window";
 import ClinicalCaseFile from "@/pages/clinical-case-file";
+import { getWebCaseFileAttachmentAccess } from "@/lib/case-file-attachment-access";
 
 function getComorbidityEntries(value: string | null | undefined): string[] {
   return (value || "")
@@ -1291,20 +1292,22 @@ function LegacyCaseFilePage() {
 }
 
 function AttachmentViewer({ attachment, bookingId }: { attachment: any; bookingId: string }) {
+  const [metadata, setMetadata] = useState<Awaited<ReturnType<typeof getWebCaseFileAttachmentAccess>> | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [openUrl, setOpenUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const endpoint = `/api/bookings/${encodeURIComponent(bookingId)}/case-file/attachments/${encodeURIComponent(attachment.id)}/signed-url`;
   const getUrl = async (disposition: "inline" | "attachment") => {
-    const response = await fetch(`${endpoint}?disposition=${disposition}`, { credentials: "include" });
-    if (!response.ok) throw new Error("Could not retrieve this attachment.");
-    return (await response.json()).url as string;
+    const result = await getWebCaseFileAttachmentAccess(bookingId, attachment.id, disposition);
+    setMetadata(result);
+    return result.url;
   };
-  const isImg = attachment.originalFilename?.match(/\.(jpeg|jpg|gif|png|webp)($|\?)/i) || attachment.mimeType?.startsWith('image/');
-  const isVideo = attachment.mimeType?.startsWith("video/") || /\.(mp4|mov|webm)$/i.test(attachment.originalFilename || "");
+  const filename = metadata?.originalFilename || attachment.originalFilename || "";
+  const mimeType = metadata?.mimeType || attachment.mimeType || "";
+  const isImg = /\.(jpeg|jpg|gif|png|webp|avif|bmp)($|\?)/i.test(filename) || /^image\/(jpeg|png|gif|webp|avif|bmp)$/i.test(mimeType);
+  const isVideo = mimeType.startsWith("video/") || /\.(mp4|mov|webm)$/i.test(filename);
   useEffect(() => {
-    if (!isImg && !isVideo) return;
+    if (!isImg && !isVideo && attachment.originalFilename) return;
     let active = true;
     getUrl("inline").then((url) => { if (active) setPreviewUrl(url); }).catch(() => { if (active) setError("Preview unavailable. Try opening the file."); });
     return () => { active = false; };
@@ -1328,7 +1331,7 @@ function AttachmentViewer({ attachment, bookingId }: { attachment: any; bookingI
       setBusy(false);
     }
   };
-  const mediaLabel = isImg ? "Image" : isVideo ? "Video" : attachment.mimeType === "application/pdf" ? "PDF" : "Document";
+  const mediaLabel = isImg ? "Image" : isVideo ? "Video" : mimeType === "application/pdf" ? "PDF" : "Document";
   const duration = isVideo && attachment.durationSeconds
     ? `${Math.floor(attachment.durationSeconds / 60)}:${String(Math.floor(attachment.durationSeconds % 60)).padStart(2, "0")}`
     : null;

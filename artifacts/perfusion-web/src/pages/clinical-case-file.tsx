@@ -34,6 +34,8 @@ import { useCallEvents, type CallEvent } from "@/hooks/use-call-events";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { getWebCaseFileAttachmentAccess } from "@/lib/case-file-attachment-access";
+import { CaseFileChatMedia } from "@/components/case-file-chat-media";
 import { PortalNotificationsMenu } from "@/components/portal-notifications-menu";
 import { getCallWindow, getPostRxStatus } from "@/lib/call-window";
 import {
@@ -99,10 +101,6 @@ function visibleStatus(status: string) {
   return status.replace(/[_-]/g, " ");
 }
 
-function signedAttachmentUrl(bookingId: string, attachmentId: string) {
-  return `/api/bookings/${encodeURIComponent(bookingId)}/case-file/attachments/${encodeURIComponent(attachmentId)}/signed-url?disposition=attachment`;
-}
-
 function PrivateAttachmentButton({
   bookingId,
   attachmentId,
@@ -110,7 +108,7 @@ function PrivateAttachmentButton({
 }: {
   bookingId: string;
   attachmentId: string;
-  filename: string;
+  filename?: string | null;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -124,10 +122,7 @@ function PrivateAttachmentButton({
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(signedAttachmentUrl(bookingId, attachmentId), { credentials: "include" });
-      if (!response.ok) throw new Error("Private file access is unavailable. Try again.");
-      const result = await response.json() as { url?: string };
-      if (!result.url) throw new Error("The secure download link was not returned.");
+      const result = await getWebCaseFileAttachmentAccess(bookingId, attachmentId, "attachment");
       tab.location.replace(result.url);
     } catch (cause) {
       tab?.close();
@@ -770,7 +765,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
                     <article className="cf-message">
                       <div className="cf-message-meta"><span>{item.message.senderUserId === user?.id ? "You" : item.message.senderRole === "provider" ? "Consultant" : "Care team"}</span><time>{formatDate(item.message.createdAt, "time")}</time></div>
                       {item.message.body && <p>{item.message.body}</p>}
-                      {item.message.attachment && <PrivateAttachmentButton bookingId={rawBookingId} attachmentId={item.message.attachment.id} filename={item.message.attachment.originalFilename || "Open secure attachment"} />}
+                      {item.message.attachment && <CaseFileChatMedia bookingId={rawBookingId} attachment={item.message.attachment} />}
                     </article>
                   </div>
                 ))

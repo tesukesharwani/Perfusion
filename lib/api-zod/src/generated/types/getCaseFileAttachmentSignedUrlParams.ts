@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { GetCaseFileAttachmentSignedUrlClient } from './getCaseFileAttachmentSignedUrlClient';
 import type { GetCaseFileAttachmentSignedUrlDisposition } from './getCaseFileAttachmentSignedUrlDisposition';
 
 export type GetCaseFileAttachmentSignedUrlParams = {
@@ -12,4 +13,8 @@ export type GetCaseFileAttachmentSignedUrlParams = {
  * Whether the short-lived link opens inline or downloads as an attachment
  */
 disposition?: GetCaseFileAttachmentSignedUrlDisposition;
+/**
+ * Web-only legacy fallback and display metadata; omitted by Mobile
+ */
+client?: GetCaseFileAttachmentSignedUrlClient;
 };

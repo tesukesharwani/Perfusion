@@ -7,7 +7,12 @@
  */
 
 export type GetCaseFileAttachmentSignedUrl200 = {
+  /** Signed URL or authenticated same-origin Web legacy endpoint */
   url: string;
   /** Seconds until the URL expires */
   expiresIn: number;
+  /** Resolved display filename returned only for Web delivery */
+  originalFilename?: string;
+  /** Resolved display media type returned only for Web delivery */
+  mimeType?: string;
 };

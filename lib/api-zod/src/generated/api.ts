@@ -1535,6 +1535,13 @@ export const DownloadCaseFileAttachmentParams = zod.object({
   "attachmentId": zod.coerce.string()
 })
 
+export const downloadCaseFileAttachmentQueryDispositionDefault = `inline`;
+
+export const DownloadCaseFileAttachmentQueryParams = zod.object({
+  "client": zod.enum(['web']).optional().describe('Web-only authenticated legacy delivery; omitted by Mobile'),
+  "disposition": zod.enum(['inline', 'attachment']).default(downloadCaseFileAttachmentQueryDispositionDefault).describe('Web delivery disposition; existing callers keep inline behavior')
+})
+
 
 /**
  * @summary Get a short-lived authorized URL for a private Case File attachment
@@ -1547,12 +1554,15 @@ export const GetCaseFileAttachmentSignedUrlParams = zod.object({
 export const getCaseFileAttachmentSignedUrlQueryDispositionDefault = `attachment`;
 
 export const GetCaseFileAttachmentSignedUrlQueryParams = zod.object({
-  "disposition": zod.enum(['inline', 'attachment']).default(getCaseFileAttachmentSignedUrlQueryDispositionDefault).describe('Whether the short-lived link opens inline or downloads as an attachment')
+  "disposition": zod.enum(['inline', 'attachment']).default(getCaseFileAttachmentSignedUrlQueryDispositionDefault).describe('Whether the short-lived link opens inline or downloads as an attachment'),
+  "client": zod.enum(['web']).optional().describe('Web-only legacy fallback and display metadata; omitted by Mobile')
 })
 
 export const GetCaseFileAttachmentSignedUrlResponse = zod.object({
-  "url": zod.string().url(),
-  "expiresIn": zod.number().describe('Seconds until the URL expires')
+  "url": zod.string().describe('Signed URL or authenticated same-origin Web legacy endpoint'),
+  "expiresIn": zod.number().describe('Seconds until the URL expires'),
+  "originalFilename": zod.string().optional().describe('Resolved display filename returned only for Web delivery'),
+  "mimeType": zod.string().optional().describe('Resolved display media type returned only for Web delivery')
 })
 
 

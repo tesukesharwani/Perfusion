@@ -48,6 +48,7 @@ import type {
   ConsultationDevice,
   ConsultationDeviceInput,
   ConsultationDeviceUpdate,
+  DownloadCaseFileAttachmentParams,
   GetBookingPatientRecordParams,
   GetCaseFileAttachmentSignedUrl200,
   GetCaseFileAttachmentSignedUrlParams,
@@ -4603,21 +4604,30 @@ export const useUpdateCaseFileFollowUpAccess = <TError = ErrorType<void>,
     }
 
 export const getDownloadCaseFileAttachmentUrl = (bookingId: string,
-    attachmentId: string,) => {
+    attachmentId: string,
+    params?: DownloadCaseFileAttachmentParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/bookings/${bookingId}/case-file/attachments/${attachmentId}/download`
+  return stringifiedParams.length > 0 ? `/api/bookings/${bookingId}/case-file/attachments/${attachmentId}/download?${stringifiedParams}` : `/api/bookings/${bookingId}/case-file/attachments/${attachmentId}/download`
 }
 
 /**
  * @summary Download an authorized Case File attachment
  */
 export const downloadCaseFileAttachment = async (bookingId: string,
-    attachmentId: string, options?: RequestInit): Promise<Blob> => {
+    attachmentId: string,
+    params?: DownloadCaseFileAttachmentParams, options?: RequestInit): Promise<Blob> => {
 
-  return customFetch<Blob>(getDownloadCaseFileAttachmentUrl(bookingId,attachmentId),
+  return customFetch<Blob>(getDownloadCaseFileAttachmentUrl(bookingId,attachmentId,params),
   {
     ...options,
     method: 'GET'
@@ -4631,24 +4641,26 @@ export const downloadCaseFileAttachment = async (bookingId: string,
 
 
 export const getDownloadCaseFileAttachmentQueryKey = (bookingId: string,
-    attachmentId: string,) => {
+    attachmentId: string,
+    params?: DownloadCaseFileAttachmentParams,) => {
     return [
-    `/api/bookings/${bookingId}/case-file/attachments/${attachmentId}/download`
+    `/api/bookings/${bookingId}/case-file/attachments/${attachmentId}/download`, ...(params ? [params] : [])
     ] as const;
     }
 
 
 export const getDownloadCaseFileAttachmentQueryOptions = <TData = Awaited<ReturnType<typeof downloadCaseFileAttachment>>, TError = ErrorType<void>>(bookingId: string,
-    attachmentId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadCaseFileAttachment>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+    attachmentId: string,
+    params?: DownloadCaseFileAttachmentParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadCaseFileAttachment>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getDownloadCaseFileAttachmentQueryKey(bookingId,attachmentId);
+  const queryKey =  queryOptions?.queryKey ?? getDownloadCaseFileAttachmentQueryKey(bookingId,attachmentId,params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadCaseFileAttachment>>> = ({ signal }) => downloadCaseFileAttachment(bookingId,attachmentId, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadCaseFileAttachment>>> = ({ signal }) => downloadCaseFileAttachment(bookingId,attachmentId,params, { signal, ...requestOptions });
 
 
 
@@ -4667,11 +4679,12 @@ export type DownloadCaseFileAttachmentQueryError = ErrorType<void>
 
 export function useDownloadCaseFileAttachment<TData = Awaited<ReturnType<typeof downloadCaseFileAttachment>>, TError = ErrorType<void>>(
  bookingId: string,
-    attachmentId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadCaseFileAttachment>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+    attachmentId: string,
+    params?: DownloadCaseFileAttachmentParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadCaseFileAttachment>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getDownloadCaseFileAttachmentQueryOptions(bookingId,attachmentId,options)
+  const queryOptions = getDownloadCaseFileAttachmentQueryOptions(bookingId,attachmentId,params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

@@ -1296,11 +1296,41 @@ cursor?: string;
 limit?: number;
 };
 
+export type DownloadCaseFileAttachmentParams = {
+/**
+ * Web-only authenticated legacy delivery; omitted by Mobile
+ */
+client?: DownloadCaseFileAttachmentClient;
+/**
+ * Web delivery disposition; existing callers keep inline behavior
+ */
+disposition?: DownloadCaseFileAttachmentDisposition;
+};
+
+export type DownloadCaseFileAttachmentClient = typeof DownloadCaseFileAttachmentClient[keyof typeof DownloadCaseFileAttachmentClient];
+
+
+export const DownloadCaseFileAttachmentClient = {
+  web: 'web',
+} as const;
+
+export type DownloadCaseFileAttachmentDisposition = typeof DownloadCaseFileAttachmentDisposition[keyof typeof DownloadCaseFileAttachmentDisposition];
+
+
+export const DownloadCaseFileAttachmentDisposition = {
+  inline: 'inline',
+  attachment: 'attachment',
+} as const;
+
 export type GetCaseFileAttachmentSignedUrlParams = {
 /**
  * Whether the short-lived link opens inline or downloads as an attachment
  */
 disposition?: GetCaseFileAttachmentSignedUrlDisposition;
+/**
+ * Web-only legacy fallback and display metadata; omitted by Mobile
+ */
+client?: GetCaseFileAttachmentSignedUrlClient;
 };
 
 export type GetCaseFileAttachmentSignedUrlDisposition = typeof GetCaseFileAttachmentSignedUrlDisposition[keyof typeof GetCaseFileAttachmentSignedUrlDisposition];
@@ -1311,10 +1341,22 @@ export const GetCaseFileAttachmentSignedUrlDisposition = {
   attachment: 'attachment',
 } as const;
 
+export type GetCaseFileAttachmentSignedUrlClient = typeof GetCaseFileAttachmentSignedUrlClient[keyof typeof GetCaseFileAttachmentSignedUrlClient];
+
+
+export const GetCaseFileAttachmentSignedUrlClient = {
+  web: 'web',
+} as const;
+
 export type GetCaseFileAttachmentSignedUrl200 = {
+  /** Signed URL or authenticated same-origin Web legacy endpoint */
   url: string;
   /** Seconds until the URL expires */
   expiresIn: number;
+  /** Resolved display filename returned only for Web delivery */
+  originalFilename?: string;
+  /** Resolved display media type returned only for Web delivery */
+  mimeType?: string;
 };
 
 export type VerifyCaseFileAdvisory200 = {

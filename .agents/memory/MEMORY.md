@@ -53,3 +53,4 @@
 - [Platform calling split](platform-calling-split.md) — Seeker calls are native-only; Provider recipients broadcast; Web bookings choose explicitly; touch gate stays off until stores and links are ready.
 - [Shared API generation safety](shared-api-codegen.md) — generation clears shared client output before schema validation; validate first to avoid breaking both previews.
 - [Path identifier encoding](path-identifier-encoding.md) — encoded router parameters, raw domain IDs and nested return URLs have different encoding boundaries.
+- [Case File access experience](case-file-access-experience.md) — existing consultation participants open attachments directly; do not add a separate approval or permission workflow.

@@ -22,6 +22,7 @@ import { eq, or, and, isNotNull, notInArray, inArray, sql } from "drizzle-orm";
 import { fireOneBooking } from "../services/consultation-scheduler";
 import multer from "multer";
 import path from "path";
+import { caseFileAttachmentMetadata } from "../services/case-file-attachment-metadata";
 import fs from "fs";
 import { uploadFile as supabaseUpload, deletePublicFile, uploadPrivateCaseFile, downloadPrivateCaseFile, downloadLegacyCaseFile, createPrivateCaseFileSignedUrl, deletePrivateCaseFile } from "../services/supabase-storage";
 import { notifyAdminLabBooking, notifyAdminConsultantBooking, notifyUserReportReady, cancelVoiceCall, triggerVoiceCall, triggerBridgeCall, formatPhoneNumber } from "../services/msg91";
@@ -1977,14 +1978,33 @@ export async function registerRoutes(
       if (!row) return res.status(404).json({ message: "Attachment not found" });
       const target = row.object_path || row.legacy_url;
       if (!target) return res.status(404).json({ message: "Attachment content is unavailable" });
+      // Only Web opts into the new delivery behavior. Existing Mobile callers
+      // retain their original headers and response contract.
+      if (req.query.client === "web") {
+        const disposition = String(req.query.disposition || "inline").toLowerCase();
+        if (!["inline", "attachment"].includes(disposition)) {
+          return res.status(400).json({ message: "disposition must be inline or attachment" });
+        }
+        const metadata = caseFileAttachmentMetadata(row);
+        const previewSafe = /^(image\/(jpeg|png|gif|webp|avif|bmp)|video\/(mp4|quicktime|webm)|audio\/(mpeg|wav|mp4|ogg)|application\/pdf)$/.test(metadata.mimeType);
+        res.setHeader("Cache-Control", "private, no-store");
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.setHeader("Content-Security-Policy", "sandbox; default-src 'none'");
+        res.setHeader("Content-Type", metadata.mimeType);
+        const asciiFilename = metadata.originalFilename.replace(/[^\x20-\x7e]/g, "_");
+        const encodedFilename = encodeURIComponent(metadata.originalFilename).replace(/[!'()*]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
+        res.setHeader("Content-Disposition", `${previewSafe ? disposition : "attachment"}; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`);
+      }
       if (String(row.source || "").startsWith("legacy_") && /^https?:\/\//i.test(target)) {
         const file = await downloadLegacyCaseFile(target);
         const contentType = row.mime_type || file.type || "application/octet-stream";
         const contentDisposition = row.original_filename
           ? `inline; filename="${String(row.original_filename).replace(/["\r\n]/g, "_")}"`
           : "inline";
-        res.setHeader("Content-Type", contentType);
-        res.setHeader("Content-Disposition", contentDisposition);
+        if (req.query.client !== "web") {
+          res.setHeader("Content-Type", contentType);
+          res.setHeader("Content-Disposition", contentDisposition);
+        }
         return res.send(Buffer.from(await file.arrayBuffer()));
       }
       if (!String(row.source || "").startsWith("legacy_")) {
@@ -1992,16 +2012,20 @@ export async function registerRoutes(
         const contentDisposition = row.original_filename
           ? `inline; filename="${String(row.original_filename).replace(/["\r\n]/g, "_")}"`
           : "inline";
-        res.setHeader("Content-Type", row.mime_type || file.type || "application/octet-stream");
-        res.setHeader("Content-Disposition", contentDisposition);
+        if (req.query.client !== "web") {
+          res.setHeader("Content-Type", row.mime_type || file.type || "application/octet-stream");
+          res.setHeader("Content-Disposition", contentDisposition);
+        }
         return res.send(Buffer.from(await file.arrayBuffer()));
       }
       if (String(row.source || "").startsWith("legacy_") && (target.startsWith("/api/uploads/") || target.startsWith("/uploads/"))) {
         const localPath = path.resolve(process.cwd(), "uploads", target.replace(/^\/api\/uploads\//, "").replace(/^\/uploads\//, ""));
         const uploadsRoot = path.resolve(process.cwd(), "uploads");
         if (!localPath.startsWith(`${uploadsRoot}${path.sep}`)) return res.status(400).json({ message: "Invalid attachment path" });
-        res.setHeader("Content-Type", row.mime_type || "application/octet-stream");
-        res.setHeader("Content-Disposition", row.original_filename ? `inline; filename="${String(row.original_filename).replace(/["\r\n]/g, "_")}"` : "inline");
+        if (req.query.client !== "web") {
+          res.setHeader("Content-Type", row.mime_type || "application/octet-stream");
+          res.setHeader("Content-Disposition", row.original_filename ? `inline; filename="${String(row.original_filename).replace(/["\r\n]/g, "_")}"` : "inline");
+        }
         return res.sendFile(localPath);
       }
       return res.status(404).json({ message: "Attachment content is unavailable" });
@@ -2027,10 +2051,21 @@ export async function registerRoutes(
         return res.status(400).json({ message: "disposition must be inline or attachment" });
       }
       const row = (await getPool().query(
-        "SELECT object_path, playback_path, original_filename FROM case_file_attachments WHERE id = $1 AND booking_id = $2",
+        "SELECT object_path, playback_path, original_filename, mime_type, legacy_url, source FROM case_file_attachments WHERE id = $1 AND booking_id = $2",
         [req.params.attachmentId, access.booking.id],
       )).rows[0];
-      if (!row?.object_path) return res.status(404).json({ message: "Private attachment not found" });
+      if (!row) return res.status(404).json({ message: "Private attachment not found" });
+      const webDelivery = req.query.client === "web";
+      if (webDelivery) res.setHeader("Cache-Control", "private, no-store");
+      if (!row.object_path) {
+        if (!webDelivery || !row.legacy_url || !String(row.source || "").startsWith("legacy_")) {
+          return res.status(404).json({ message: "Private attachment not found" });
+        }
+        // Never return the legacy public URL. Retrieval rechecks the session,
+        // participant and attachment booking before reading the existing bytes.
+        const url = `/api/bookings/${encodeURIComponent(access.booking.id)}/case-file/attachments/${encodeURIComponent(req.params.attachmentId)}/download?client=web&disposition=${disposition}`;
+        return res.json({ url, expiresIn: 300, ...caseFileAttachmentMetadata(row) });
+      }
       const expiresIn = 300;
       const downloadName = String(row.original_filename || "clinical-advisory.pdf").replace(/["\r\n\\/]/g, "_");
       const url = await createPrivateCaseFileSignedUrl(
@@ -2038,7 +2073,7 @@ export async function registerRoutes(
         expiresIn,
         disposition === "attachment" ? downloadName : undefined,
       );
-      res.json({ url, expiresIn });
+      res.json({ url, expiresIn, ...(webDelivery ? caseFileAttachmentMetadata(row) : {}) });
     } catch (error) {
       req.log?.error({ err: error }, "Case File signed download link failed");
       res.status(500).json({ message: "Failed to create a private download link" });

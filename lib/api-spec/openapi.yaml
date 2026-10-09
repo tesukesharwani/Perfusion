@@ -1179,6 +1179,16 @@ paths:
           in: path
           required: true
           schema: { type: string }
+        - name: client
+          in: query
+          required: false
+          description: Web-only authenticated legacy delivery; omitted by Mobile
+          schema: { type: string, enum: [web] }
+        - name: disposition
+          in: query
+          required: false
+          description: Web delivery disposition; existing callers keep inline behavior
+          schema: { type: string, enum: [inline, attachment], default: inline }
       responses:
         "200":
           description: Attachment bytes
@@ -1210,6 +1220,11 @@ paths:
           required: false
           description: Whether the short-lived link opens inline or downloads as an attachment
           schema: { type: string, enum: [inline, attachment], default: attachment }
+        - name: client
+          in: query
+          required: false
+          description: Web-only legacy fallback and display metadata; omitted by Mobile
+          schema: { type: string, enum: [web] }
       responses:
         "200":
           description: Short-lived download URL
@@ -1219,8 +1234,10 @@ paths:
                 type: object
                 required: [url, expiresIn]
                 properties:
-                  url: { type: string, format: uri }
+                  url: { type: string, format: uri-reference, description: Signed URL or authenticated same-origin Web legacy endpoint }
                   expiresIn: { type: integer, description: Seconds until the URL expires }
+                  originalFilename: { type: string, description: Resolved display filename returned only for Web delivery }
+                  mimeType: { type: string, description: Resolved display media type returned only for Web delivery }
         "403": { description: Access denied }
         "404": { description: Attachment not found }
   /verify/case-file-advisory/{advisoryId}:
