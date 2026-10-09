@@ -33,7 +33,10 @@ export function PatientRegistrySelector({ search, selected, onSelect, hospitalAc
   return (
     <>
       {selected ? (
-        <p className="font-mono text-xs text-muted-foreground">[{selected.perfusionPatientId}]</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-mono text-xs text-muted-foreground">[{selected.perfusionPatientId}]</p>
+          <Button type="button" variant="ghost" size="sm" onClick={() => onSelect(null)}>Change patient</Button>
+        </div>
       ) : hospitalAccountId && query && query === search.trim() ? (
         <>
           {results.isLoading && query && <p className="text-xs text-muted-foreground" aria-live="polite">Searching patients…</p>}

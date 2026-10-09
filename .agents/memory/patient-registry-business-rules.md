@@ -17,7 +17,13 @@ Consultation booking must search through the existing Patient Name input, not a 
 
 **Why:** The user requires one patient-name entry flow and explicit identity selection, including when several patients have the same name.
 
-**How to apply:** Bind only the explicitly selected record. Unselected typed names use the new-patient flow; changing a selected identity must not retain its old record association or autofilled demographics. Keep the hospital directory and server retry protection unchanged.
+**How to apply:** Bind only the explicitly selected record. Unselected typed names use the new-patient flow. After selection, lock stored demographics, including name and existing phone; use an explicit Change patient action to clear the association and identity fields without clearing clinical details. Missing phone data remains fillable. Keep server retry protection unchanged.
+
+The Care Seeker patient-directory entry belongs in Profile, not Dashboard, on both Web and Mobile. Moving that entry does not authorize patient demographic editing or change directory permissions.
+
+**Why:** The user requested only navigation relocation and locking autofilled demographics to prevent accidental deselection; they explicitly excluded other functionality changes.
+
+**How to apply:** Preserve the existing directory route, hospital isolation and Provider/Admin access. Do not add profile-edit permissions or new account hierarchies as part of this UI change.
 
 **Why:** The user requires minimal booking friction without replacing existing case identifiers.
 

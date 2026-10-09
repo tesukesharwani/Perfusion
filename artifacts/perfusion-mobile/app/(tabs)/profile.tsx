@@ -12,6 +12,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -29,6 +30,8 @@ import { ScreenHeading } from "@/components/ScreenHeading";
 import { apiFetch, getBaseUrl, getStoredCookie } from "@/hooks/useApi";
 import { useColors } from "@/hooks/useColors";
 import { designTokens } from "@/constants/designTokens";
+import { isSeekerRole } from "@/lib/mobile-models";
+import { getGetPatientRegistryContextQueryKey, useGetPatientRegistryContext } from "@workspace/api-client-react";
 
 type ProviderConsultant = {
   id: string;
@@ -73,6 +76,15 @@ export default function ProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user, logout, callbackDevices } = useAuth();
+  const registryContext = useGetPatientRegistryContext(undefined, {
+    query: {
+      enabled: isSeekerRole(user?.role) && !!user?.id,
+      queryKey: getGetPatientRegistryContextQueryKey({ hospitalAccountId: user?.id }),
+      staleTime: 20_000,
+      refetchOnMount: "always",
+      refetchOnWindowFocus: true,
+    },
+  });
   const queryClient = useQueryClient();
   const [loggingOut, setLoggingOut] = useState(false);
   const providerConsultants = useQuery<ProviderConsultant[]>({
@@ -270,6 +282,23 @@ export default function ProfileScreen() {
         </View>
       </View>
 
+
+      {isSeekerRole(user?.role) && registryContext.data?.enabled && (
+        <Pressable
+          onPress={() => router.push("/patients")}
+          accessibilityRole="button"
+          accessibilityLabel="Open hospital patient directory"
+          testID="profile-patient-directory"
+          style={({ pressed }) => [styles.card, { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.84 : 1, flexDirection: "row", alignItems: "center", gap: 12 }]}
+        >
+          <Feather name="users" size={20} color={colors.primary} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.cardTitle, { color: colors.foreground }]}>Patient directory</Text>
+            <Text style={[styles.rowValue, { color: colors.mutedForeground }]}>Patient details and consultation history</Text>
+          </View>
+          <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
+        </Pressable>
+      )}
 
       {user?.role === "provider" && (
         <View

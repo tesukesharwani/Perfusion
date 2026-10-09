@@ -760,7 +760,7 @@ export default function AdminBookingsPage() {
               </div>
               <div className="space-y-2">
                 <Label>Patient Name</Label>
-                <Input name="patientName" required placeholder="Full name" maxLength={255} value={createPatientName} onChange={(event) => {
+                <Input name="patientName" required placeholder="Full name" maxLength={255} value={createPatientName} disabled={!!createRegistryPatient} onChange={(event) => {
                   setCreatePatientName(event.target.value);
                   if (createRegistryPatient && event.target.value.trim() !== createRegistryPatient.fullName.trim()) {
                     setCreateRegistryPatient(null);
@@ -776,7 +776,15 @@ export default function AdminBookingsPage() {
                     selected={createRegistryPatient}
                     hospitalAccountId={createUserId}
                     onSelect={(patient) => {
-                      if (!patient) return;
+                      if (!patient) {
+                        setCreateRegistryPatient(null);
+                        setCreatePatientName("");
+                        setCreatePatientAge("");
+                        setCreatePatientGender("");
+                        setCreatePatientContact("");
+                        setCreatePatientPhones([]);
+                        return;
+                      }
                       setCreateRegistryPatient(patient);
                       setCreatePatientPhones([]);
                       setCreatePatientName(patient.fullName);
@@ -794,7 +802,7 @@ export default function AdminBookingsPage() {
                 </div>
                 <div className="space-y-2">
                   <Label>Contact</Label>
-                  <Input name="patientContact" placeholder="Phone" value={createPatientContact} onChange={(event) => setCreatePatientContact(event.target.value)} />
+                  <Input name="patientContact" placeholder="Phone" value={createPatientContact} disabled={!!createRegistryPatient?.mobileNumbers[0]} onChange={(event) => setCreatePatientContact(event.target.value)} />
                 </div>
               </div>
               {createPatientAware && <>

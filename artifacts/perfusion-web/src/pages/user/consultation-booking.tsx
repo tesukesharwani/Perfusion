@@ -225,7 +225,9 @@ export default function ConsultationBookingPage() {
   const isEmergencyTeam = !consultant && !!emergencyTeam;
 
   const form = useForm<BookingFormData>({
-    resolver: zodResolver(isFollowUpMode ? followUpBookingSchema : bookingSchema),
+    resolver: zodResolver(isFollowUpMode ? followUpBookingSchema : selectedRegistryPatient?.mobileNumbers[0]
+      ? bookingSchema.extend({ contactNumber: z.string().refine(isValidPatientMobile, "Enter a valid mobile number") })
+      : bookingSchema),
     defaultValues: {
       appointmentSlot: "",
       patientName: "",
@@ -1551,6 +1553,7 @@ export default function ConsultationBookingPage() {
                                 }
                               }}
                               data-testid="input-patient-name"
+                              disabled={!!selectedRegistryPatient}
                             />
                           </FormControl>
                           {!isFollowUpMode && registryHospitalAccountId && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready && (
@@ -1559,7 +1562,15 @@ export default function ConsultationBookingPage() {
                               selected={selectedRegistryPatient}
                               hospitalAccountId={registryHospitalAccountId}
                               onSelect={(patient) => {
-                                if (!patient) return;
+                                if (!patient) {
+                                  setSelectedRegistryPatient(null);
+                                  setAdditionalPatientPhones([]);
+                                  form.setValue("patientName", "");
+                                  form.setValue("patientAge", "" as unknown as number);
+                                  form.resetField("patientGender");
+                                  form.setValue("contactNumber", "+91");
+                                  return;
+                                }
                                 setSelectedRegistryPatient(patient);
                                 setAdditionalPatientPhones([]);
                                 form.setValue("patientName", patient.fullName, { shouldValidate: true });
@@ -1624,10 +1635,10 @@ export default function ConsultationBookingPage() {
                         <FormItem>
                           <FormLabel>Contact Number *</FormLabel>
                           <FormControl>
-                            <PhoneInput
+                            {selectedRegistryPatient?.mobileNumbers[0] ? <Input {...field} disabled data-testid="input-contact" /> : <PhoneInput
                               {...field}
                               data-testid="input-contact"
-                            />
+                            />}
                           </FormControl>
                           <FormMessage />
                         </FormItem>

@@ -35,7 +35,12 @@ export function PatientRegistrySelector({ search, selected, onSelect, hospitalAc
   return (
     <>
       {selected ? (
-        <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>[{selected.perfusionPatientId}]</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>[{selected.perfusionPatientId}]</Text>
+          <Pressable onPress={() => onSelect(null)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}>
+            <Text style={{ color: palette.primary, fontFamily: "Inter_600SemiBold" }}>Change patient</Text>
+          </Pressable>
+        </View>
       ) : cacheScope && query && query === search.trim() && (patients.isLoading || patients.isError || patients.data?.length) ? (
         <View style={{ gap: 8, borderWidth: 1, borderColor: palette.border, borderRadius: 12, padding: 10, backgroundColor: palette.card }}>
           {patients.isLoading && query ? <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>Searching patients…</Text> : null}

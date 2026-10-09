@@ -561,7 +561,7 @@ export default function NewConsultationScreen() {
               {additionalPatientPhones.length < 39 ? <Pressable onPress={() => setAdditionalPatientPhones((values) => values.length < 39 ? [...values, ""] : values)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}><Text style={{ color: palette.primary, fontFamily: "Inter_600SemiBold" }}>Add another mobile number</Text></Pressable> : null}
             </>
           ) : null}
-          <Input label="Patient Name*" maxLength={255} value={form.patientName} onChangeText={(value) => {
+          <Input label="Patient Name*" maxLength={255} value={form.patientName} editable={!selectedRegistryPatient} onChangeText={(value) => {
             if (selectedRegistryPatient && value.trim() !== selectedRegistryPatient.fullName.trim()) {
               setSelectedRegistryPatient(null);
               setAdditionalPatientPhones([]);
@@ -572,7 +572,12 @@ export default function NewConsultationScreen() {
           }} />
           {seeker && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready ? (
             <PatientRegistrySelector search={form.patientName} selected={selectedRegistryPatient} cacheScope={user?.id ? String(user.id) : undefined} onSelect={(patient) => {
-              if (!patient) return;
+              if (!patient) {
+                setSelectedRegistryPatient(null);
+                setAdditionalPatientPhones([]);
+                setForm(current => ({ ...current, patientName: "", patientAge: "", patientGender: "", patientPhone: "" }));
+                return;
+              }
               setSelectedRegistryPatient(patient);
               setAdditionalPatientPhones([]);
               setForm(current => ({ ...current, patientName: patient.fullName, patientAge: String(patient.age), patientGender: patient.sex, patientPhone: patient.mobileNumbers[0] || "" }));
@@ -595,7 +600,7 @@ export default function NewConsultationScreen() {
               <Input compact label="Gender*" value={form.patientGender} editable={!selectedRegistryPatient} placeholder="Male / Female / Other" onChangeText={(value) => update("patientGender", value)} />
             )}
           </View>
-          <Input label="Patient's Contact Number*" value={form.patientPhone} keyboardType="phone-pad" placeholder="+91" onChangeText={(value) => update("patientPhone", value)} />
+          <Input label="Patient's Contact Number*" value={form.patientPhone} editable={!selectedRegistryPatient?.mobileNumbers[0]} keyboardType="phone-pad" placeholder="+91" onChangeText={(value) => update("patientPhone", value)} />
           <View style={styles.twoCol}>
             <Input compact label="Weight (kg)" value={form.patientWeight} keyboardType="numeric" onChangeText={(value) => update("patientWeight", value)} />
             <Input compact label="UHID / IP Number" value={form.uhidIpNumber} onChangeText={(value) => update("uhidIpNumber", value)} />

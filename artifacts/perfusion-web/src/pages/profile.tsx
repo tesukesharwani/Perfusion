@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { Link } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -20,6 +21,8 @@ import {
   useDeleteConsultationDevice,
   useListConsultationDevices,
   useUpdateConsultationDevice,
+  getGetPatientRegistryContextQueryKey,
+  useGetPatientRegistryContext,
 } from "@workspace/api-client-react";
 import type { ConsultationDevice } from "@workspace/api-client-react";
 import { Camera, Loader2, Save, Building, User, Upload, FileText, X, Clock, PenLine, AlertCircle, CheckCircle2, Info, Phone, Plus, Pencil, Trash2, KeyRound, LogOut } from "lucide-react";
@@ -498,6 +501,15 @@ export default function ProfilePage() {
   const { logout, isLoggingOut, logoutError } = useAuth();
 
   const { data: user, isLoading: userLoading } = useQuery<any>({ queryKey: ["/api/auth/user"] });
+  const registryContext = useGetPatientRegistryContext(undefined, {
+    query: {
+      enabled: user?.role === "care_seeker" && !!user?.id,
+      queryKey: getGetPatientRegistryContextQueryKey({ hospitalAccountId: user?.id }),
+      staleTime: 20_000,
+      refetchOnMount: "always",
+      refetchOnWindowFocus: true,
+    },
+  });
   const { data: provider, isLoading: providerLoading } = useQuery<any>({
     queryKey: ["/api/providers/me"],
     retry: false,
@@ -1401,6 +1413,15 @@ export default function ProfilePage() {
       </div>
 
       {photoCard}
+
+      {user?.role === "care_seeker" && registryContext.data?.enabled && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">Patient directory</CardTitle></CardHeader>
+          <CardContent>
+            <Link href="/patients"><Button type="button" variant="outline" data-testid="profile-patient-directory">Open patient directory</Button></Link>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
