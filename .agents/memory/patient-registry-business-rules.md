@@ -93,7 +93,13 @@ Booking confirmation must not require the Seeker to load or approve a billing qu
 
 **Why:** The user clarified that billing was the requested feature, not a price-approval prerequisite that disables consultation booking. They explicitly requested an audit of both clients and the shared server before implementation.
 
-**How to apply:** Keep clinical/identity validation, actual availability, callback selection, hospital isolation and duplicate-submission protection separate from billing preview state. Preserving an original financial snapshot is not permission to demand a pre-booking quote. Do not fabricate zero charges, paid states, or a new pending-billing workflow without an explicit approved decision on uncalculated charges.
+**How to apply:** Keep clinical/identity validation, actual availability, callback selection, hospital isolation and duplicate-submission protection separate from billing preview state. Preserving an original financial snapshot is not permission to demand a pre-booking quote.
+
+The user approved saving a valid consultation with billing pending when its charge cannot be calculated. Unknown charges are not zero, are not payable, and must not be shown as paid; only Admin resolves the financial record.
+
+**Why:** A billing-calculation failure must not prevent the clinical booking, while invented charges or payment states would corrupt accounting.
+
+**How to apply:** Display pending amounts honestly in both clients and exclude them from calculated totals. Deferred First/Follow-up classification must use consultations completed at the original booking time, never later completions. Preserve saved clinical intent and existing financial history when resolving billing.
 
 Original pricing snapshots are immutable history, not the current invoice total after an authorized revision. Billing views use the current revised invoice charge or role-appropriate payout; original values must be explicitly labeled as original.
 

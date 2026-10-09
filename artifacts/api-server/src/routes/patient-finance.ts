@@ -10,8 +10,13 @@ import { requireActiveRegistry } from "../services/patient-registry";
 import { classifyPatientConsultation } from "../services/patient-consultation-classification";
 import { createPricingAction, listPricingActions, resolvePatientPrice, requireFinancialAdmin } from "../services/patient-pricing";
 import { createInvoiceEvent, getPatientInvoice } from "../services/patient-invoices";
+import { retryPendingPatientBilling } from "../services/patient-billing-calculation";
 
 const router: IRouter = Router();
+router.post("/admin/patient-invoices/:bookingId/calculate", isAdmin, async (req: any, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json(await retryPendingPatientBilling(req.user.id, req.params.bookingId));
+});
 router.use(["/patients/pricing-quote", "/admin/patient-pricing", "/admin/patient-invoices"], (_req, res, next) => {
   res.setHeader("Cache-Control", "private, no-store"); next();
 });

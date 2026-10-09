@@ -24,6 +24,7 @@ import type {
   AdminConsultationCallbackDevice,
   BookingCallInfo,
   BookingPatientRecord,
+  CalculatePendingPatientBilling200,
   CallStatus,
   CallbackDevice,
   CallbackDeviceInput,
@@ -107,6 +108,76 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+
+export const getCalculatePendingPatientBillingUrl = (bookingId: string,) => {
+
+
+
+
+  return `/api/admin/patient-invoices/${bookingId}/calculate`
+}
+
+/**
+ * @summary Resolve pending billing without creating a booking or recording payment
+ */
+export const calculatePendingPatientBilling = async (bookingId: string, options?: RequestInit): Promise<CalculatePendingPatientBilling200> => {
+
+  return customFetch<CalculatePendingPatientBilling200>(getCalculatePendingPatientBillingUrl(bookingId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCalculatePendingPatientBillingMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof calculatePendingPatientBilling>>, TError,{bookingId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof calculatePendingPatientBilling>>, TError,{bookingId: string}, TContext> => {
+
+const mutationKey = ['calculatePendingPatientBilling'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof calculatePendingPatientBilling>>, {bookingId: string}> = (props) => {
+          const {bookingId} = props ?? {};
+
+          return  calculatePendingPatientBilling(bookingId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CalculatePendingPatientBillingMutationResult = NonNullable<Awaited<ReturnType<typeof calculatePendingPatientBilling>>>
+
+    export type CalculatePendingPatientBillingMutationError = ErrorType<void>
+
+    /**
+ * @summary Resolve pending billing without creating a booking or recording payment
+ */
+export const useCalculatePendingPatientBilling = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof calculatePendingPatientBilling>>, TError,{bookingId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof calculatePendingPatientBilling>>,
+        TError,
+        {bookingId: string},
+        TContext
+      > => {
+      return useMutation(getCalculatePendingPatientBillingMutationOptions(options));
+    }
 
 export const getGetPortalNotificationsUrl = (params?: GetPortalNotificationsParams,) => {
   const normalizedParams = new URLSearchParams();

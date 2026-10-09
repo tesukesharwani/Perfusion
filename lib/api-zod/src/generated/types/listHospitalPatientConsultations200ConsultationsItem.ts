@@ -14,6 +14,7 @@ export type ListHospitalPatientConsultations200ConsultationsItem = {
   appointmentSlot: string | null;
   status: string;
   category: ListHospitalPatientConsultations200ConsultationsItemCategory;
-  amount: string;
+  /** @nullable */
+  amount: string | null;
   createdAt: Date | null;
 };

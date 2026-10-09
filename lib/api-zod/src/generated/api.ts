@@ -9,6 +9,19 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Resolve pending billing without creating a booking or recording payment
+ */
+export const CalculatePendingPatientBillingParams = zod.object({
+  "bookingId": zod.coerce.string()
+})
+
+export const CalculatePendingPatientBillingResponse = zod.object({
+  "bookingId": zod.string(),
+  "billingCalculationStatus": zod.enum(['calculated'])
+})
+
+
+/**
  * @summary Existing missed calls, plus action-required reminders scoped to an opened Case File
  */
 export const getPortalNotificationsQueryBookingIdMax = 100;
@@ -337,7 +350,7 @@ export const ListHospitalPatientConsultationsResponse = zod.object({
   "appointmentSlot": zod.string().nullable(),
   "status": zod.string(),
   "category": zod.enum(['first', 'follow_up']).nullable(),
-  "amount": zod.string(),
+  "amount": zod.string().nullable(),
   "createdAt": zod.coerce.date().nullable()
 })),
   "nextCursor": zod.string().nullable()
@@ -1044,6 +1057,7 @@ export const GetBookingByIdResponse = zod.object({
   "pricingActionId": zod.string().nullable(),
   "consultantActionId": zod.string().nullable()
 }),zod.null()]).optional(),
+  "billingCalculationStatus": zod.enum(['pending', 'calculated']).optional(),
   "followUpPreviousBookingId": zod.string().nullish(),
   "consultationClassifiedAt": zod.coerce.date().nullish(),
   "classificationScheduledStart": zod.coerce.date().nullish(),
@@ -1081,6 +1095,7 @@ export const UpdateBookingStatusResponse = zod.object({
   "pricingActionId": zod.string().nullable(),
   "consultantActionId": zod.string().nullable()
 }),zod.null()]).optional(),
+  "billingCalculationStatus": zod.enum(['pending', 'calculated']).optional(),
   "followUpPreviousBookingId": zod.string().nullish(),
   "consultationClassifiedAt": zod.coerce.date().nullish(),
   "classificationScheduledStart": zod.coerce.date().nullish(),

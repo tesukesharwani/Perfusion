@@ -284,6 +284,8 @@ export const bookings = pgTable("bookings", {
   classificationScheduledStart: timestamp("classification_scheduled_start", { withTimezone: true }),
   classificationPreviousStart: timestamp("classification_previous_start", { withTimezone: true }),
   patientPricingSnapshot: jsonb("patient_pricing_snapshot").$type<PatientPricingSnapshot>(),
+  billingCalculationStatus: varchar("billing_calculation_status", { length: 16 }).notNull().default("calculated").$type<"pending" | "calculated">(),
+  billingCalculationContext: jsonb("billing_calculation_context").$type<{ appointmentSlot: string; completedBookingIds: string[] | null }>(),
   bookingNumber: varchar("booking_number", { length: 30 }),
   userId: varchar("user_id").notNull(),
   bookingType: varchar("booking_type", { length: 20 }).notNull().$type<BookingType>(),
@@ -313,7 +315,7 @@ export const bookings = pgTable("bookings", {
   investigations: text("investigations"),
   // Appointment and payment
   appointmentSlot: varchar("appointment_slot", { length: 100 }),
-  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  amount: decimal("amount", { precision: 10, scale: 2 }),
   status: varchar("status", { length: 30 }).notNull().default("booked").$type<BookingStatus>(),
   paymentStatus: varchar("payment_status", { length: 20 }).default("paid").$type<PaymentStatus>(),
   basePrice: decimal("base_price", { precision: 10, scale: 2 }),
@@ -439,6 +441,7 @@ export const insertBookingSchema = createInsertSchema(bookings).omit({
   consultationCategory: true, followUpPreviousBookingId: true, consultationClassifiedAt: true,
   classificationScheduledStart: true, classificationPreviousStart: true,
   patientPricingSnapshot: true,
+  billingCalculationStatus: true, billingCalculationContext: true,
 });
 export const insertPlatformSettingSchema = createInsertSchema(platformSettings).omit({ id: true, updatedAt: true });
 export const insertAuditLogSchema = createInsertSchema(auditLog).omit({ id: true, createdAt: true });

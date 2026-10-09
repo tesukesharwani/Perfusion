@@ -41,6 +41,17 @@ export default function AdminBillingPage() {
   const [newDueDate, setNewDueDate] = useState("");
   const [newMargin, setNewMargin] = useState("");
   const [patientInvoiceId, setPatientInvoiceId] = useState<string | null>(null);
+  const calculateBilling = useMutation({
+    mutationFn: async (bookingId: string) => {
+      await apiRequest("POST", `/api/admin/patient-invoices/${encodeURIComponent(bookingId)}/calculate`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/billing/invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
+      toast({ title: "Billing calculated" });
+    },
+    onError: (error: Error) => toast({ title: "Billing remains pending", description: error.message, variant: "destructive" }),
+  });
 
   const queryParams = new URLSearchParams();
   if (startDate) queryParams.set("startDate", new Date(startDate).toISOString());
@@ -65,6 +76,7 @@ export default function AdminBillingPage() {
   const totalOutstanding = totalRevenue - totalPaid;
   const totalProviderCost = invoices?.reduce((sum, b) => sum + parseFloat(b.basePrice || b.amount || "0"), 0) || 0;
   const totalProfit = invoices?.reduce((sum, b) => sum + parseFloat(b.marginAmount || "0"), 0) || 0;
+  const pendingBillingCount = invoices?.filter(b => b.billingCalculationStatus === "pending").length || 0;
   const overdueCount = invoices?.filter(b => b.dueDate && new Date(b.dueDate) < new Date() && b.paymentStatus !== "paid").length || 0;
 
   const recordPaymentMutation = useMutation({
@@ -240,6 +252,7 @@ export default function AdminBillingPage() {
         </CardContent>
       </Card>
 
+      {pendingBillingCount > 0 && <p className="text-sm text-muted-foreground">{pendingBillingCount} awaiting billing; excluded from totals.</p>}
       {isLoading ? (
         <div className="space-y-4">{[1,2,3].map(i => <Skeleton key={i} className="h-28 w-full" />)}</div>
       ) : !invoices?.length ? (
@@ -255,6 +268,7 @@ export default function AdminBillingPage() {
             const outstanding = parseFloat(inv.amount || "0") - parseFloat(inv.amountPaid || "0");
             const isOverdue = inv.dueDate && new Date(inv.dueDate) < new Date() && inv.paymentStatus !== "paid";
             const patientSnapshot = (inv as Booking & { patientPricingSnapshot?: { category: "first" | "follow_up" } | null }).patientPricingSnapshot;
+            const billingPending = inv.billingCalculationStatus === "pending" || inv.amount == null;
             return (
               <Card key={inv.id} className={isOverdue ? "border-red-300 dark:border-red-800" : ""} data-testid={`card-admin-invoice-${inv.id}`}>
                 <CardContent className="p-4">
@@ -268,7 +282,7 @@ export default function AdminBillingPage() {
                       <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap">
                         <span>Patient: {inv.patientName}</span>
                         {inv.providerName && <span>Provider: {inv.providerName}</span>}
-                        {patientSnapshot && <Badge variant="secondary">{patientSnapshot.category === "first" ? "First" : "Follow-up"} · locked charge</Badge>}
+                        {patientSnapshot && <Badge variant="secondary">{patientSnapshot.category === "first" ? "First" : "Follow-up"}</Badge>}
                       </div>
                       <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
                         <span><Calendar className="mr-1 inline h-3 w-3" />{inv.createdAt ? new Date(inv.createdAt).toLocaleDateString() : "N/A"}</span>
@@ -279,14 +293,15 @@ export default function AdminBillingPage() {
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
                       <div className="text-right mr-3">
-                        <div className="text-lg font-bold">₹{parseFloat(inv.amount || "0").toFixed(2)}</div>
+                        <div className="text-lg font-bold">{billingPending ? "Billing pending" : `₹${parseFloat(inv.amount!).toFixed(2)}`}</div>
                         {outstanding > 0 && inv.paymentStatus !== "paid" && (
                           <div className="text-sm text-orange-600">Due: ₹{outstanding.toFixed(2)}</div>
                         )}
                       </div>
                       <div className="flex gap-2">
                         {patientSnapshot && <Button size="sm" variant="outline" onClick={() => setPatientInvoiceId(inv.id)} data-testid={`button-patient-invoice-${inv.id}`}>Invoice controls</Button>}
-                        {!patientSnapshot && inv.paymentStatus !== "paid" && (
+                        {billingPending && <Button size="sm" variant="outline" disabled={calculateBilling.isPending} onClick={() => calculateBilling.mutate(inv.id)}>Calculate billing</Button>}
+                        {!inv.patientId && !billingPending && inv.paymentStatus !== "paid" && (
                           <Button size="sm" variant="outline" onClick={() => { setPaymentAmount(""); setPaymentDialog({ open: true, booking: inv }); }} data-testid={`button-record-payment-${inv.id}`}>
                             <CreditCard className="mr-1 h-3 w-3" />Pay
                           </Button>

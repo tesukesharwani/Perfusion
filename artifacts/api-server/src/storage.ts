@@ -729,10 +729,10 @@ export class DatabaseStorage implements IStorage {
       // The existing overdue scheduler may flag a genuinely outstanding invoice, but cannot settle it.
       const overdueOnly = Object.keys(data).length === 1 && data.paymentStatus === "overdue" &&
         current && Number(current.amountPaid) < Number(current.amount);
-      if (current?.patientPricingSnapshot && !overdueOnly) {
+      if (current?.patientId && !overdueOnly) {
         throw new PatientFoundationError(403, "PATIENT_FINANCE_ADMIN_ONLY", "Use the audited Admin patient-invoice controls to change financial records.");
       }
-      if (current?.patientPricingSnapshot && overdueOnly) {
+      if (current?.patientId && overdueOnly) {
         const [overdue] = await db.update(bookings).set({ paymentStatus: "overdue", updatedAt: new Date() })
           .where(and(eq(bookings.id, id), sql`${bookings.amountPaid} < ${bookings.amount}`)).returning();
         // A concurrent Admin payment may have settled it after the scheduler's read.
@@ -991,7 +991,7 @@ export class DatabaseStorage implements IStorage {
   async recordPayment(bookingId: string, amount: number, method: string): Promise<Booking | undefined> {
     const booking = await this.getBookingById(bookingId);
     if (!booking) return undefined;
-    if (booking.patientPricingSnapshot) throw new PatientFoundationError(403, "PATIENT_FINANCE_ADMIN_ONLY", "Patient-aware payments must be recorded through the audited Admin controls.");
+    if (booking.patientId) throw new PatientFoundationError(403, "PATIENT_FINANCE_ADMIN_ONLY", "Patient-aware payments must be recorded through the audited Admin controls.");
 
     const existingPaid = parseFloat(booking.amountPaid || "0");
     const newAmountPaid = existingPaid + amount;

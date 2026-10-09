@@ -12,8 +12,9 @@ async function invoiceRow(client: PatientSql, bookingId: string, lock = false): 
   const row = (await client.query<InvoiceRow>(`SELECT id, patient_name AS "patientName", amount,
     base_price AS "basePrice", amount_paid AS "amountPaid", payment_status AS "paymentStatus",
     patient_pricing_snapshot AS snapshot, due_date AS "dueDate", paid_at AS "paidAt" FROM bookings
-    WHERE id = $1 AND patient_id IS NOT NULL AND patient_pricing_snapshot IS NOT NULL${lock ? " FOR UPDATE" : ""}`, [bookingId])).rows[0];
+    WHERE id = $1 AND patient_id IS NOT NULL${lock ? " FOR UPDATE" : ""}`, [bookingId])).rows[0];
   if (!row) throw new PatientFoundationError(404, "PATIENT_INVOICE_NOT_FOUND", "Patient-aware invoice not found. Legacy invoices keep their existing controls.");
+  if (!row.snapshot || row.amount == null) throw new PatientFoundationError(409, "PATIENT_BILLING_PENDING", "Calculate pending billing before recording payments or changing an invoice.");
   return row;
 }
 async function invoiceResponse(client: PatientSql, bookingId: string) {

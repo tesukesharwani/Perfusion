@@ -23,7 +23,7 @@ import {
 import { format } from "date-fns";
 import { Search, Plus, Edit, Eye, Filter, Stethoscope, FlaskConical, ScanLine, Download, Upload, File, Loader2, ShieldCheck, FileSignature, Clock, TimerReset, Phone, MessageSquare, Copy, Check, Share2 } from "lucide-react";
 import type { Booking, Consultant, LabTest, RadiologyModality, BookingStatus } from "@shared/schema";
-import { getGetPatientPricingQuoteQueryKey, getGetPatientRegistryContextQueryKey, getSearchHospitalPatientsQueryKey, useGetPatientPricingQuote, useGetPatientRegistryContext, type RegistryPatient } from "@workspace/api-client-react";
+import { getGetPatientRegistryContextQueryKey, getSearchHospitalPatientsQueryKey, useGetPatientRegistryContext, type RegistryPatient } from "@workspace/api-client-react";
 import { isValidPatientMobile, PatientRegistrySelector } from "@/components/patient-registry-selector";
 
 type BookingFilter = "all" | "consultation" | "lab" | "teleradiology";
@@ -235,22 +235,6 @@ export default function AdminBookingsPage() {
   const createPatientAware = createType === "consultation" && selectedCreateUser?.role === "care_seeker" &&
     !!createRegistryContext.data?.enabled && !!createRegistryContext.data?.ready &&
     createRegistryContext.data.protocolVersion === 2;
-  const createQuoteParams = {
-    hospitalAccountId: createUserId || undefined,
-    ...(createRegistryPatient?.id ? { patientId: createRegistryPatient.id } : {}),
-    consultantId: createServiceId,
-    appointmentSlot: createAppointmentSlot.trim(),
-  };
-  const createPatientQuote = useGetPatientPricingQuote(createQuoteParams, {
-    query: {
-      queryKey: getGetPatientPricingQuoteQueryKey(createQuoteParams),
-      enabled: showCreateDialog && createPatientAware && !!createUserId && !!createServiceId &&
-        /\d{4}-\d{2}-\d{2}/.test(createAppointmentSlot),
-      staleTime: 15_000,
-      refetchOnWindowFocus: true,
-      retry: false,
-    },
-  });
   useEffect(() => {
     const current = {
       accountId: createUserId || null,
@@ -376,11 +360,6 @@ export default function AdminBookingsPage() {
       toast({ title: "Booking Created", description: "Booking has been created successfully." });
     },
     onError: (error) => {
-      if (error instanceof Error && error.message.includes("PATIENT_PRICE_QUOTE_CHANGED")) {
-        void createPatientQuote.refetch();
-        toast({ title: "Price updated", description: "The quote changed before booking. Review the refreshed charge and submit again; the form remains unchanged.", variant: "destructive" });
-        return;
-      }
       toast({
         title: "Booking could not be created",
         description: error instanceof Error ? error.message : "Please check the booking details and try again.",
@@ -407,7 +386,7 @@ export default function AdminBookingsPage() {
     teleradiology: bookings.filter((b) => b.bookingType === "teleradiology").length,
     pending: bookings.filter((b) => b.status === "booked").length,
     completed: bookings.filter((b) => b.status === "completed").length,
-    revenue: bookings.reduce((sum, b) => sum + parseFloat(b.amount), 0),
+    revenue: bookings.reduce((sum, b) => sum + (b.amount == null ? 0 : parseFloat(b.amount)), 0),
   };
 
   const getBookingIcon = (type: string) => {
@@ -470,13 +449,8 @@ export default function AdminBookingsPage() {
       toast({ title: "Patient details required", description: "Enter a name, valid age, and sex for this hospital registry booking.", variant: "destructive" });
       return;
     }
-    if (createPatientAware && (createPatientQuote.isLoading || createPatientQuote.isFetching || createPatientQuote.isError || !createPatientQuote.data)) {
-      toast({ title: "Current patient price required", description: createPatientQuote.isError ? "The quote could not be loaded. Retry before creating the booking." : "Load the current quote for this consultant and dated slot before creating the booking.", variant: "destructive" });
-      if (createPatientQuote.isError) void createPatientQuote.refetch();
-      return;
-    }
-    if (createPatientAware && !/\d{4}-\d{2}-\d{2}/.test(createAppointmentSlot)) {
-      toast({ title: "Dated appointment slot required", description: "Enter the full dated appointment slot before requesting a patient-aware quote.", variant: "destructive" });
+    if (createPatientAware && !createAppointmentSlot.trim()) {
+      toast({ title: "Appointment slot required", description: "Enter the dated appointment slot for this consultation.", variant: "destructive" });
       return;
     }
     if (createType === "consultation" && createRegistryContext.data?.enabled && createPatientPhones.some((phone) => phone.trim() && !isValidPatientMobile(phone))) {
@@ -497,10 +471,9 @@ export default function AdminBookingsPage() {
         selectedPatientId: createRegistryPatient?.id ?? null,
         patientGender: createPatientGender,
         patientMobileNumbers: createPatientPhones.map((phone) => phone.trim()).filter(Boolean),
-        patientPricingQuoteKey: createPatientQuote.data!.quoteKey,
       } : {}),
       ...(createType === "consultation" ? { clinicalSummary, callbackDeviceId: createCallbackDeviceId } : {}),
-      amount: createPatientAware ? createPatientQuote.data!.customerCharge : amount,
+      ...(!createPatientAware ? { amount } : {}),
       status: "booked",
       paymentStatus: "pending",
     };
@@ -813,15 +786,8 @@ export default function AdminBookingsPage() {
               {createPatientAware && <>
                 <div className="space-y-2">
                   <Label htmlFor="admin-patient-pricing-slot">Full dated appointment slot *</Label>
-                  <Input id="admin-patient-pricing-slot" value={createAppointmentSlot} onChange={(event) => setCreateAppointmentSlot(event.target.value)} placeholder="2025-04-17, 10:30 AM – 11:00 AM" />
+                  <Input id="admin-patient-pricing-slot" value={createAppointmentSlot} onChange={(event) => setCreateAppointmentSlot(event.target.value)} placeholder="17 Apr 2026, 10:30 AM – 11:00 AM" />
                   <p className="text-xs text-muted-foreground">Use the appointment slot exactly as it will be saved, including its date.</p>
-                </div>
-                <div className="rounded-md border bg-muted/30 p-3" aria-live="polite">
-                  <p className="text-sm font-medium">Server-priced booking</p>
-                  {createPatientQuote.isLoading || createPatientQuote.isFetching ? <p className="mt-1 text-sm text-muted-foreground">Getting current price…</p>
-                    : createPatientQuote.isError ? <div className="mt-1 flex items-center justify-between gap-2 text-sm text-destructive"><span>Price could not be loaded. Booking is paused.</span><Button type="button" size="sm" variant="outline" onClick={() => void createPatientQuote.refetch()}>Retry</Button></div>
-                      : createPatientQuote.data ? <p className="mt-1 text-sm">Locked charge · {createPatientQuote.data.category === "first" ? "First" : "Follow-up"} · <strong>₹{Number(createPatientQuote.data.customerCharge).toFixed(2)}</strong></p>
-                        : <p className="mt-1 text-sm text-muted-foreground">Choose a consultant and enter a complete dated slot to get a quote.</p>}
                 </div>
               </>}
               {createType === "consultation" && (
@@ -840,7 +806,7 @@ export default function AdminBookingsPage() {
                 </div>
               )}
               <DialogFooter>
-                <Button type="submit" disabled={createBookingMutation.isPending || (createPatientAware && (createPatientQuote.isLoading || createPatientQuote.isFetching || createPatientQuote.isError || !createPatientQuote.data || !/\d{4}-\d{2}-\d{2}/.test(createAppointmentSlot))) || (createType === "consultation" && selectedCreateUser?.role === "care_seeker" && (
+                <Button type="submit" disabled={createBookingMutation.isPending || (createPatientAware && !createAppointmentSlot.trim()) || (createType === "consultation" && selectedCreateUser?.role === "care_seeker" && (
                   createRegistryContext.isLoading || createRegistryContext.isError || !createRegistryContext.data ||
                   (createRegistryContext.data.enabled && !createRegistryContext.data.ready)
                 )) || (createType === "consultation" && (

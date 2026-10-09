@@ -360,7 +360,7 @@ export default function OrdersPage() {
                   <Calendar className="h-3 w-3" />
                   {format(new Date(booking.createdAt!), "MMM d, yyyy")}
                 </span>
-                {parseFloat(booking.amount) > 0 && (
+                {booking.amount == null ? <span>Billing pending</span> : parseFloat(booking.amount) > 0 && (
                   <span className="flex items-center gap-1">
                     <IndianRupee className="h-3 w-3" />
                     {booking.amount}
@@ -563,7 +563,7 @@ export default function OrdersPage() {
               <dd>{booking.appointmentSlot}</dd>
             </div>
           )}
-          {parseFloat(booking.amount) > 0 && (
+          {booking.amount == null ? <div className="flex justify-between border-b pb-2"><dt>Charge</dt><dd>Billing pending</dd></div> : parseFloat(booking.amount) > 0 && (
             <div className="flex justify-between border-b pb-2">
               <dt className="text-muted-foreground">Amount</dt>
               <dd className="font-semibold">₹{booking.amount}</dd>

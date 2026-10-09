@@ -156,7 +156,7 @@ export default function ProviderBillingPage() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-lg font-bold text-green-600">₹{parseFloat(booking.basePrice || booking.amount || "0").toFixed(2)}</div>
+                    <div className="text-lg font-bold text-green-600">{booking.billingCalculationStatus === "pending" || booking.amount == null ? "Billing pending" : `₹${parseFloat(booking.basePrice || booking.amount).toFixed(2)}`}</div>
                     <div className="text-xs text-muted-foreground">Your earnings</div>
                   </div>
                 </div>

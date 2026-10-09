@@ -3,7 +3,7 @@ name: Browser verification runtime
 description: Documented testing-helper support can differ from the active runtime; keep UI-only checks isolated from app authentication and real data.
 ---
 
-Recheck testing-helper support rather than assuming it is available or impossible. Its documented configuration was rejected on 2026-10-07, accepted on 2026-10-08, and rejected again on 2026-10-09. An accepted worker can still lose its browser mid-capture with `Browser closed`; a previous worker may also be unavailable after a runtime change.
+Recheck testing-helper support rather than assuming it is available or impossible. Its documented configuration has been both accepted and rejected, including changes within the same day. An accepted worker can still lose its browser mid-capture with `Browser closed` or lack authenticated fixture support; a previous worker may also be unavailable after a runtime change.
 
 **Why:** The skill and active callback have differed, and a later large screenshot matrix lost its browser context; a targeted context retry also failed. Existing Chromium tools can offer a separate check without changing application authentication.
 

@@ -13,10 +13,10 @@ import type { PatientRegistryBookingSelectionPatientRegistryVersion } from './pa
 export interface PatientRegistryBookingSelection {
   patientRegistryVersion: PatientRegistryBookingSelectionPatientRegistryVersion;
   /**
-     * @minLength 64
-     * @maxLength 64
+     * Accepted for older clients; never required to confirm booking.
+     * @deprecated
      */
-  patientPricingQuoteKey: string;
+  patientPricingQuoteKey?: string;
   patientRegistryRequestId: string;
   /** @nullable */
   selectedPatientId: string | null;

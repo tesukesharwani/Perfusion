@@ -2812,6 +2812,7 @@ export async function registerRoutes(
       }
 
       // Calculate billing fields — amount from frontend should be the customer price
+      if (!patientPlan) {
       const defaultMarginSetting = await storage.getPlatformSetting("default_margin_percent");
       const defaultMarginPct = parseFloat(defaultMarginSetting?.settingValue || "15");
       let sentAmount = parseFloat(bookingData.amount);
@@ -2855,6 +2856,7 @@ export async function registerRoutes(
       bookingData.amount = customerAmount.toFixed(2);
       bookingData.paymentStatus = bookingData.paymentStatus || "pending";
       bookingData.amountPaid = "0";
+      }
 
       if (bookingData.paymentMethod === "pay_now") {
         bookingData.dueDate = new Date();
@@ -6071,6 +6073,7 @@ export async function registerRoutes(
         }
 
         // ── Pricing ───────────────────────────────────────────────────────────
+        if (!patientPlan) {
         const defaultMarginSetting = await storage.getPlatformSetting("default_margin_percent");
         const defaultMarginPct = parseFloat(defaultMarginSetting?.settingValue || "15");
         const providerBaseCost = parseFloat(consultant.consultationFee || "0");
@@ -6108,6 +6111,13 @@ export async function registerRoutes(
           bookingData.paymentMethod = "pay_later";
         }
 
+        } else {
+          bookingData.paymentStatus = "pending";
+          bookingData.amountPaid = "0.00";
+          const dueDate = new Date();
+          dueDate.setMonth(dueDate.getMonth() + 1);
+          bookingData.dueDate = dueDate;
+        }
         // ── Booking number & status ───────────────────────────────────────────
         bookingData.status        = "booked";
         bookingData.bookingNumber = await generateBookingNumber("consultation");
@@ -6913,7 +6923,7 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Booking not found" });
       }
 
-      if (booking.patientPricingSnapshot) return res.status(403).json({ code: "PATIENT_FINANCE_ADMIN_ONLY", message: "Patient-aware invoices are read-only for Seekers. Admin records payments." });
+      if (booking.patientId) return res.status(403).json({ code: "PATIENT_FINANCE_ADMIN_ONLY", message: "Patient-aware invoices are read-only for Seekers. Admin records payments." });
       const dueAmount = parseFloat(booking.amount || "0") - parseFloat(booking.amountPaid || "0");
       if (dueAmount <= 0) {
         return res.status(400).json({ message: "No outstanding amount" });
@@ -6955,7 +6965,7 @@ export async function registerRoutes(
       for (const id of bookingIds) {
         const booking = await storage.getBookingById(id);
         if (!booking || booking.userId !== req.user.id) continue;
-        if (booking.patientPricingSnapshot) return res.status(403).json({ code: "PATIENT_FINANCE_ADMIN_ONLY", message: "Patient-aware invoices cannot be included in a Seeker payment. Admin records payments." });
+        if (booking.patientId) return res.status(403).json({ code: "PATIENT_FINANCE_ADMIN_ONLY", message: "Patient-aware invoices cannot be included in a Seeker payment. Admin records payments." });
         const due = parseFloat(booking.amount || "0") - parseFloat(booking.amountPaid || "0");
         if (due > 0) totalAmount += due;
       }
@@ -6987,7 +6997,7 @@ export async function registerRoutes(
       // Reject the whole request before settling any legacy invoice in a mixed selection.
       for (const id of new Set([...(bookingId ? [bookingId] : []), ...(Array.isArray(bookingIds) ? bookingIds : [])])) {
         const target = await storage.getBookingById(id);
-        if (target?.patientPricingSnapshot) {
+        if (target?.patientId) {
           if (target.userId !== req.user.id) return res.status(404).json({ message: "Booking not found" });
           return res.status(403).json({ code: "PATIENT_FINANCE_ADMIN_ONLY", message: "Patient-aware payments require the audited Admin invoice controls." });
         }

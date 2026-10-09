@@ -335,10 +335,10 @@ export const PatientRegistryBookingSelectionPatientRegistryVersion = {
 export interface PatientRegistryBookingSelection {
   patientRegistryVersion: PatientRegistryBookingSelectionPatientRegistryVersion;
   /**
-     * @minLength 64
-     * @maxLength 64
+     * Accepted for older clients; never required to confirm booking.
+     * @deprecated
      */
-  patientPricingQuoteKey: string;
+  patientPricingQuoteKey?: string;
   patientRegistryRequestId: string;
   /** @nullable */
   selectedPatientId: string | null;
@@ -578,6 +578,14 @@ export const BookingCallInfoConsultationCategory = {
   follow_up: 'follow_up',
 } as const;
 
+export type BookingCallInfoBillingCalculationStatus = typeof BookingCallInfoBillingCalculationStatus[keyof typeof BookingCallInfoBillingCalculationStatus];
+
+
+export const BookingCallInfoBillingCalculationStatus = {
+  pending: 'pending',
+  calculated: 'calculated',
+} as const;
+
 export interface BookingCallInfo {
   id: string;
   /** @nullable */
@@ -591,6 +599,7 @@ export interface BookingCallInfo {
   /** @nullable */
   consultationCategory?: BookingCallInfoConsultationCategory;
   patientPricingSnapshot?: PatientPricingSnapshot | null;
+  billingCalculationStatus?: BookingCallInfoBillingCalculationStatus;
   /** @nullable */
   followUpPreviousBookingId?: string | null;
   /** @nullable */
@@ -1063,6 +1072,18 @@ export interface ConsultantAvailabilityUpdate {
   [key: string]: unknown;
  }
 
+export type CalculatePendingPatientBilling200BillingCalculationStatus = typeof CalculatePendingPatientBilling200BillingCalculationStatus[keyof typeof CalculatePendingPatientBilling200BillingCalculationStatus];
+
+
+export const CalculatePendingPatientBilling200BillingCalculationStatus = {
+  calculated: 'calculated',
+} as const;
+
+export type CalculatePendingPatientBilling200 = {
+  bookingId: string;
+  billingCalculationStatus: CalculatePendingPatientBilling200BillingCalculationStatus;
+};
+
 export type GetPortalNotificationsParams = {
 /**
  * @maxLength 100
@@ -1145,7 +1166,8 @@ export type ListHospitalPatientConsultations200ConsultationsItem = {
   appointmentSlot: string | null;
   status: string;
   category: ListHospitalPatientConsultations200ConsultationsItemCategory;
-  amount: string;
+  /** @nullable */
+  amount: string | null;
   createdAt: string | null;
 };
 

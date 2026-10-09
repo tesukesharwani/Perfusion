@@ -780,7 +780,7 @@ export default function AdminAppointmentsPage() {
         <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           <StatusBadge status={booking.status} />
           <PaymentBadge status={booking.paymentStatus} method={(booking as any).paymentMethod} />
-          <span className="font-semibold text-sm">₹{parseFloat(booking.amount).toFixed(0)}</span>
+          <span className="font-semibold text-sm">{booking.amount == null ? "Billing pending" : `₹${parseFloat(booking.amount).toFixed(0)}`}</span>
           <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedBooking(booking); }}>
             <Eye className="h-4 w-4" />
           </Button>

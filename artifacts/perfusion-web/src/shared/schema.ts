@@ -250,6 +250,8 @@ export type PaymentStatus = "pending" | "partial" | "paid" | "overdue";
 
 // Bookings table
 export const bookings = pgTable("bookings", {
+  patientId: varchar("patient_id"),
+  billingCalculationStatus: varchar("billing_calculation_status", { length: 16 }).$type<"pending" | "calculated">(),
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   bookingNumber: varchar("booking_number", { length: 30 }),
   userId: varchar("user_id").notNull(),
@@ -280,7 +282,7 @@ export const bookings = pgTable("bookings", {
   investigations: text("investigations"),
   // Appointment and payment
   appointmentSlot: varchar("appointment_slot", { length: 100 }),
-  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  amount: decimal("amount", { precision: 10, scale: 2 }),
   status: varchar("status", { length: 30 }).notNull().default("booked").$type<BookingStatus>(),
   paymentStatus: varchar("payment_status", { length: 20 }).default("paid").$type<PaymentStatus>(),
   basePrice: decimal("base_price", { precision: 10, scale: 2 }),

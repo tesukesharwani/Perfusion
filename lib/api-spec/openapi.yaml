@@ -11,6 +11,26 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /admin/patient-invoices/{bookingId}/calculate:
+    post:
+      operationId: calculatePendingPatientBilling
+      summary: Resolve pending billing without creating a booking or recording payment
+      parameters:
+        - { name: bookingId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Billing calculated or already calculated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bookingId, billingCalculationStatus]
+                properties:
+                  bookingId: { type: string }
+                  billingCalculationStatus: { type: string, enum: [calculated] }
+        "403": { description: Active Admin required }
+        "404": { description: Patient consultation not found }
+        "409": { description: Billing remains pending }
   /notifications:
     get:
       operationId: getPortalNotifications
@@ -197,7 +217,7 @@ paths:
                         appointmentSlot: { type: string, nullable: true }
                         status: { type: string }
                         category: { type: string, enum: [first, follow_up], nullable: true }
-                        amount: { type: string }
+                        amount: { type: ["string", "null"] }
                         createdAt: { type: string, format: date-time, nullable: true }
                   nextCursor: { type: string, nullable: true }
         "400": { description: Invalid patient key or cursor }
@@ -1403,10 +1423,10 @@ components:
     PatientRegistryBookingSelection:
       type: object
       description: Required only for activated normal consultation bookings. Patient creation is part of booking, never a standalone endpoint.
-      required: [patientRegistryVersion, patientRegistryRequestId, selectedPatientId, patientPricingQuoteKey]
+      required: [patientRegistryVersion, patientRegistryRequestId, selectedPatientId]
       properties:
         patientRegistryVersion: { type: integer, enum: [2] }
-        patientPricingQuoteKey: { type: string, minLength: 64, maxLength: 64 }
+        patientPricingQuoteKey: { type: string, deprecated: true, description: "Accepted for older clients; never required to confirm booking." }
         patientRegistryRequestId: { type: string, format: uuid }
         selectedPatientId: { type: [string, "null"], format: uuid }
         patientMobileNumbers:
@@ -1571,6 +1591,9 @@ components:
           anyOf:
             - { $ref: "#/components/schemas/PatientPricingSnapshot" }
             - { type: "null" }
+        billingCalculationStatus:
+          type: string
+          enum: [pending, calculated]
         followUpPreviousBookingId:
           type: ["string", "null"]
         consultationClassifiedAt:

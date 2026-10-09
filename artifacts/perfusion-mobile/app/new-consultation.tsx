@@ -38,7 +38,7 @@ import {
 import { isSeekerRole } from "@/lib/mobile-models";
 import { safeApiErrorMessage } from "@/lib/safe-api-error";
 import { PatientRegistrySelector } from "@/components/PatientRegistrySelector";
-import { getGetPatientPricingQuoteQueryKey, useGetPatientPricingQuote, type PatientRegistryContext, type RegistryPatient } from "@workspace/api-client-react";
+import { type PatientRegistryContext, type RegistryPatient } from "@workspace/api-client-react";
 import { isValidPatientMobile } from "@/lib/patient-mobile";
 
 type Consultant = {
@@ -199,26 +199,6 @@ export default function NewConsultationScreen() {
     },
   });
   const patientAwareBooking = seeker && !!patientRegistryContext.data?.enabled && !!patientRegistryContext.data?.ready;
-  const quoteAppointmentSlot = selected
-    ? /\d{4}-\d{2}-\d{2}/.test(selected.slot.appointmentSlot)
-      ? selected.slot.appointmentSlot
-      : `${selected.slot.date}, ${selected.slot.appointmentSlot}`
-    : "";
-  const pricingQuoteParams = {
-    hospitalAccountId: user?.id ? String(user.id) : undefined,
-    ...(selectedRegistryPatient?.id ? { patientId: selectedRegistryPatient.id } : {}),
-    consultantId: selected?.consultant.id || "",
-    appointmentSlot: quoteAppointmentSlot,
-  };
-  const patientPricingQuote = useGetPatientPricingQuote(pricingQuoteParams, {
-    query: {
-      queryKey: getGetPatientPricingQuoteQueryKey(pricingQuoteParams),
-      enabled: patientAwareBooking && !!user?.id && !!selected?.consultant.id && !!quoteAppointmentSlot,
-      staleTime: 15_000,
-      refetchOnWindowFocus: true,
-      retry: false,
-    },
-  });
   useEffect(() => {
     const current = {
       accountId: user?.id ? String(user.id) : null,
@@ -381,15 +361,12 @@ export default function NewConsultationScreen() {
   const buildBookingPayload = (): Record<string, unknown> => {
     if (!selected) throw new Error("Choose a consultant and slot");
     if (seeker && !effectiveCallbackDeviceId) throw new Error("Choose a user and device for this consultation.");
-    if (patientAwareBooking && (patientPricingQuote.isLoading || patientPricingQuote.isFetching || patientPricingQuote.isError || !patientPricingQuote.data)) {
-      throw new Error("The current patient price is unavailable. Retry the quote before booking.");
-    }
     return {
       bookingType: "consultation",
       serviceId: selected.consultant.id,
       serviceName: selected.consultant.specialization || selected.consultant.displayName || selected.consultant.name || "Consultation",
       providerName: selected.consultant.displayName || selected.consultant.name,
-      appointmentSlot: patientAwareBooking ? quoteAppointmentSlot : selected.slot.appointmentSlot,
+      appointmentSlot: selected.slot.appointmentSlot,
       bookableStart: selected.slot.date,
       start: selected.slot.start,
       patientName: form.patientName.trim(),
@@ -400,7 +377,6 @@ export default function NewConsultationScreen() {
         patientRegistryVersion: 2,
         selectedPatientId: selectedRegistryPatient?.id ?? null,
         patientMobileNumbers: additionalPatientPhones.map((phone) => phone.trim()).filter(Boolean),
-        patientPricingQuoteKey: patientPricingQuote.data!.quoteKey,
       } : {}),
       patientWeight: form.patientWeight ? Number(form.patientWeight) : undefined,
       uhidIpNumber: form.uhidIpNumber.trim() || undefined,
@@ -411,7 +387,7 @@ export default function NewConsultationScreen() {
       provisionalDiagnosis: form.provisionalDiagnosis.trim() || undefined,
       examination: form.examination.trim() || undefined,
       investigations: form.investigations.trim() || undefined,
-      amount: patientAwareBooking ? patientPricingQuote.data!.customerCharge : selected.consultant.computedCustomerPrice || selected.consultant.consultationFee || "0",
+      ...(!patientAwareBooking ? { amount: selected.consultant.computedCustomerPrice || selected.consultant.consultationFee || "0" } : {}),
       urgency: "routine",
       status: "booked",
       ...(seeker ? { callbackDeviceId: effectiveCallbackDeviceId } : {}),
@@ -440,9 +416,6 @@ export default function NewConsultationScreen() {
           /slot.{0,40}(unavailable|conflict|taken|booked|no longer)/i.test(errorMessage) ||
           /(unavailable|conflict|taken|booked).{0,40}slot/i.test(errorMessage)
         );
-        if (errorCode === "PATIENT_PRICE_QUOTE_CHANGED") {
-          throw new Error("PATIENT_PRICE_QUOTE_CHANGED");
-        }
         if (response.status === 409 && slotConflict) {
           throw new Error("That slot is no longer available. Refresh availability and choose a new time.");
         }
@@ -468,10 +441,6 @@ export default function NewConsultationScreen() {
     onError: (error) => {
       void queryClient.invalidateQueries({ queryKey: ["mobile-bookable-slots"] });
       void queryClient.invalidateQueries({ queryKey: ["mobile-consultants"] });
-      if (error instanceof Error && error.message.includes("PATIENT_PRICE_QUOTE_CHANGED")) {
-        void patientPricingQuote.refetch();
-        AppAlert.alert("Price updated", "The quote changed before booking. Review the refreshed charge and submit again. Your details are unchanged.");
-      }
     },
   });
 
@@ -481,14 +450,10 @@ export default function NewConsultationScreen() {
   const ageValid = patientRegistryContext.data?.enabled
     ? form.patientAge !== "" && Number.isInteger(ageValue) && ageValue >= 0 && ageValue <= 150
     : !!form.patientAge;
-  const valid = !!selected && (!seeker || (!!effectiveCallbackDeviceId && !callbackDevicesLoading && !currentInstallation.isLoading)) && registryKnown && registryReady && (!patientAwareBooking || (!!patientPricingQuote.data && !patientPricingQuote.isError && !patientPricingQuote.isLoading && !patientPricingQuote.isFetching)) && !!form.patientName.trim() && ageValid && !!form.patientGender && !!form.patientPhone.trim() && (!patientRegistryContext.data?.enabled || additionalPatientPhones.every((phone) => !phone.trim() || isValidPatientMobile(phone))) && !!form.presentingComplaint.trim() && (allergyNotSpecified || !!form.allergies.trim());
+  const valid = !!selected && (!seeker || (!!effectiveCallbackDeviceId && !callbackDevicesLoading && !currentInstallation.isLoading)) && registryKnown && registryReady && !!form.patientName.trim() && ageValid && !!form.patientGender && !!form.patientPhone.trim() && (!patientRegistryContext.data?.enabled || additionalPatientPhones.every((phone) => !phone.trim() || isValidPatientMobile(phone))) && !!form.presentingComplaint.trim() && (allergyNotSpecified || !!form.allergies.trim());
   const update = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }));
   const submitBooking = () => {
     if (seeker && (!registryKnown || !registryReady)) return;
-    if (patientAwareBooking && (patientPricingQuote.isLoading || patientPricingQuote.isFetching || patientPricingQuote.isError || !patientPricingQuote.data)) {
-      if (patientPricingQuote.isError) void patientPricingQuote.refetch();
-      return;
-    }
     const payload = buildBookingPayload();
     if (seeker && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready) {
       const fingerprint = JSON.stringify(Object.fromEntries(
@@ -581,24 +546,6 @@ export default function NewConsultationScreen() {
               <Text style={{ color: palette.primary, fontSize: 11, fontFamily: "Inter_700Bold" }}>Change</Text>
           </Pressable>
           <Text style={[styles.sectionTitle, { color: palette.foreground }]}>Patient details</Text>
-          {patientAwareBooking ? (
-            <View style={[styles.selectedCard, { backgroundColor: palette.card, borderColor: palette.border }]}>
-              <Feather name="lock" size={17} color={palette.primary} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.selectedName, { color: palette.foreground }]}>Locked patient charge</Text>
-                {patientPricingQuote.isLoading || patientPricingQuote.isFetching ? (
-                  <Text style={[styles.selectedMeta, { color: palette.mutedForeground }]}>Refreshing current price…</Text>
-                ) : patientPricingQuote.isError ? (
-                  <Text style={{ color: palette.destructive, fontSize: 12 }}>Price unavailable. Booking is paused until a current quote loads.</Text>
-                ) : patientPricingQuote.data ? (
-                  <Text style={[styles.selectedMeta, { color: palette.mutedForeground }]}>{patientPricingQuote.data.category === "first" ? "First consultation" : "Follow-up"} · ₹{Number(patientPricingQuote.data.customerCharge).toLocaleString("en-IN")}</Text>
-                ) : (
-                  <Text style={[styles.selectedMeta, { color: palette.mutedForeground }]}>Preparing a quote for this consultant and slot…</Text>
-                )}
-              </View>
-              {patientPricingQuote.isError && <Pressable onPress={() => void patientPricingQuote.refetch()} accessibilityRole="button" style={{ padding: 8 }}><Text style={{ color: palette.primary, fontFamily: "Inter_600SemiBold" }}>Retry</Text></Pressable>}
-            </View>
-          ) : null}
           {seeker && patientRegistryContext.isLoading ? <Text accessibilityLiveRegion="polite" style={{ color: palette.mutedForeground }}>Checking hospital patient registry…</Text> : null}
           {seeker && patientRegistryContext.isError ? <View style={{ gap: 8 }}><Text accessibilityRole="alert" style={{ color: palette.destructive }}>Hospital registry status could not be confirmed. Booking is paused.</Text><Pressable onPress={() => void patientRegistryContext.refetch()} accessibilityRole="button" style={{ minHeight: 40, justifyContent: "center" }}><Text style={{ color: palette.primary, fontFamily: "Inter_600SemiBold" }}>Retry</Text></Pressable></View> : null}
           {seeker && patientRegistryContext.data?.enabled && !patientRegistryContext.data.ready ? <Text accessibilityRole="alert" style={{ color: palette.destructive }}>Add your hospital City in Profile before booking. The hospital account must also be approved.</Text> : null}
@@ -978,29 +925,15 @@ export default function NewConsultationScreen() {
             <Text style={[styles.confirmLine, { color: palette.foreground }]}>{form.patientName}{createdBooking?.perfusionPatientId || selectedRegistryPatient?.perfusionPatientId ? ` [${createdBooking?.perfusionPatientId || selectedRegistryPatient?.perfusionPatientId}]` : ""}</Text>
             <Text style={[styles.confirmMeta, { color: palette.mutedForeground }]}>{selected?.consultant.specialization} · {selected?.consultant.displayName || selected?.consultant.name}</Text>
             <Text style={[styles.confirmMeta, { color: palette.mutedForeground }]}>{selected ? `${prettyDate(selected.slot.date)} · ${timeLabel(selected.slot.start)}` : ""}</Text>
-            {patientAwareBooking && patientPricingQuote.data ? (
-              <View style={[styles.postpaid, { backgroundColor: palette.accent }]}>
-                <Feather name="lock" size={16} color={palette.foreground} />
-                <Text style={[styles.postpaidText, { color: palette.foreground }]}>{patientPricingQuote.data.category === "first" ? "First" : "Follow-up"} consultation · Locked charge ₹{Number(patientPricingQuote.data.customerCharge).toLocaleString("en-IN")}</Text>
-              </View>
-            ) : null}
-            {patientAwareBooking && patientPricingQuote.isError ? (
-              <View style={{ gap: 8 }}>
-                <Text accessibilityRole="alert" style={[styles.error, { color: palette.destructive }]}>The current patient price is unavailable. Booking is paused.</Text>
-                <Pressable onPress={() => void patientPricingQuote.refetch()} accessibilityRole="button"><Text style={{ color: palette.primary, fontFamily: "Inter_600SemiBold" }}>Retry quote</Text></Pressable>
-              </View>
-            ) : null}
             <View style={[styles.postpaid, { backgroundColor: palette.accent }]}>
               <Feather name="info" size={16} color={palette.foreground} />
-              <Text style={[styles.postpaidText, { color: palette.foreground }]}>Postpaid, billed later. Booking cannot be undone in this app.</Text>
+              <Text style={[styles.postpaidText, { color: palette.foreground }]}>Pay Later</Text>
             </View>
             {!!book.error && <>
               <Text accessibilityRole="alert" style={[styles.error, { color: palette.primary }]}>
-                {book.error.message.includes("PATIENT_PRICE_QUOTE_CHANGED")
-                  ? "The price quote changed before booking. The current amount is refreshing; review it and confirm again. Your details are unchanged."
-                  : safeApiErrorMessage(book.error.message, "We couldn't create this consultation. Your details are still here; please try again.")}
+                {safeApiErrorMessage(book.error.message, "We couldn't create this consultation. Your details are still here; please try again.")}
               </Text>
-              {!book.error.message.includes("PATIENT_PRICE_QUOTE_CHANGED") && <Pressable onPress={() => {
+              {<Pressable onPress={() => {
                 const consultant = selected?.consultant;
                 setConfirming(false);
                 if (consultant) {
@@ -1024,8 +957,8 @@ export default function NewConsultationScreen() {
               onPress={() => createdBooking
                 ? attachmentUploadBlocked ? finishBooking(createdBooking) : void uploadBookingDocuments(createdBooking)
                 : submitBooking()}
-              disabled={book.isPending || uploadingAttachments || (patientAwareBooking && (patientPricingQuote.isLoading || patientPricingQuote.isFetching || patientPricingQuote.isError || !patientPricingQuote.data))}
-              style={[styles.bookButton, { backgroundColor: palette.primary, opacity: book.isPending || uploadingAttachments || (patientAwareBooking && (patientPricingQuote.isLoading || patientPricingQuote.isFetching || patientPricingQuote.isError || !patientPricingQuote.data)) ? 0.75 : 1 }]}
+              disabled={book.isPending || uploadingAttachments}
+              style={[styles.bookButton, { backgroundColor: palette.primary, opacity: book.isPending || uploadingAttachments ? 0.75 : 1 }]}
             >
               {book.isPending || uploadingAttachments
                 ? <ActivityIndicator color={palette.primaryForeground} />

@@ -11,13 +11,13 @@ import { reservePatientIdentity, type ReservedPatientIdentity } from "./patient-
 import { getPatient, createPatient, addPatientPhoneNumbers, validatePatientDraft, type PatientDraft } from "./patients";
 import { registryContextForActor, requireActiveRegistry } from "./patient-registry";
 import { buildConsultationCaseFileSummaryValues, type ConsultationClinicalFields } from "./consultation-clinical-information";
-import { classifyPatientConsultation, stripPatientClassificationFields } from "./patient-consultation-classification";
-import { resolvePatientPrice, paise } from "./patient-pricing";
+import { stripPatientClassificationFields } from "./patient-consultation-classification";
+import { paise } from "./patient-pricing";
+import { calculatePatientBookingBilling } from "./patient-billing-calculation";
 import { recordInitialPatientPayment } from "./patient-invoices";
 
 const selection = z.object({
   patientRegistryVersion: z.literal(2),
-  patientPricingQuoteKey: z.string().length(64),
   patientRegistryRequestId: z.string().uuid(),
   selectedPatientId: z.string().uuid().nullable(),
   patientMobileNumbers: z.array(z.string()).max(39).optional(),
@@ -26,7 +26,6 @@ export type PatientBookingPlan = {
   scope: PatientHospitalScope; key: string; fingerprint: string; selectedPatientId: string | null;
   phones: string[]; draft?: PatientDraft; identity?: ReservedPatientIdentity;
   profile?: { fullName: string; age: number; sex: string };
-  quoteKey: string;
 };
 // Both API pools are real node-postgres clients; this cast only bridges duplicated pg peer typings.
 const patientDb = (client: PatientSql) => drizzle(client as any);
@@ -57,6 +56,8 @@ export function stripRegistryBookingFields(data: Record<string, any>): void {
   stripPatientClassificationFields(data);
   delete data.patientPricingSnapshot;
   delete data.patientPricingQuoteKey;
+  delete data.billingCalculationStatus;
+  delete data.billingCalculationContext;
   for (const key of ["patientId", "perfusionPatientId", "selectedPatientId", "patientMobileNumbers",
     "patientRegistryVersion", "patientRegistryRequestId", "patientRegistryRequestFingerprint", "patientRegistryEnabled"]) delete data[key];
 }
@@ -85,7 +86,7 @@ export async function preparePatientBooking(actorId: string, body: Record<string
     return { plan: null };
   }
   if (!status.ready) throw new PatientFoundationError(409, "PATIENT_REGISTRY_NOT_READY", "Add the hospital City in Profile and ensure the account is approved before booking.");
-  if (body.patientRegistryVersion !== 2 || !body.patientPricingQuoteKey) throw new PatientFoundationError(426, "PATIENT_CLIENT_UPDATE_REQUIRED", "Update the app or refresh the Web page to review the current patient consultation price.");
+  if (body.patientRegistryVersion !== 2) throw new PatientFoundationError(426, "PATIENT_CLIENT_UPDATE_REQUIRED", "Update the app or refresh the Web page to use patient consultation booking.");
   const parsed = selection.safeParse(body);
   if (!parsed.success) throw new PatientFoundationError(400, "PATIENT_SELECTION_INVALID", "Choose an existing patient or New patient and retry the booking.");
   const scope = await resolvePatientHospitalScope(actorId, adminHospitalId);
@@ -96,13 +97,13 @@ export async function preparePatientBooking(actorId: string, body: Record<string
   // A refreshed server quote is not a new patient/consultation intent after a lost response.
   const intent = { ...input };
   for (const key of ["patientPricingQuoteKey", "amount", "basePrice", "marginPercent", "marginAmount",
-    "amountPaid", "paymentStatus", "paidAt", "patientPricingSnapshot"]) delete intent[key];
+    "amountPaid", "paymentStatus", "paidAt", "patientPricingSnapshot",
+    "billingCalculationStatus", "billingCalculationContext"]) delete intent[key];
   const plan: PatientBookingPlan = {
     scope, key: parsed.data.patientRegistryRequestId,
     fingerprint: createHash("sha256").update(canonical(intent)).digest("hex"),
     selectedPatientId: parsed.data.selectedPatientId,
     phones: bookingPhones(body, parsed.data.patientMobileNumbers || []),
-    quoteKey: parsed.data.patientPricingQuoteKey,
   };
   const replay = await findPatientBookingReplay(plan);
   if (replay) return { plan, replay };
@@ -168,27 +169,25 @@ export async function createPatientConsultationBooking(plan: PatientBookingPlan,
     profile = await createPatient(plan.scope, plan.draft, { client, identity: plan.identity });
   }
   const transaction = patientDb(client);
-  const classification = await classifyPatientConsultation(
-    plan.scope, profile.id, data.serviceId, data.appointmentSlot, client,
-  );
-  const price = await resolvePatientPrice(plan.scope, data.serviceId!, plan.selectedPatientId,
-    classification.consultationCategory, classification.classificationScheduledStart, client);
-  if (price.quote.quoteKey !== plan.quoteKey) {
-    throw new PatientFoundationError(409, "PATIENT_PRICE_QUOTE_CHANGED", "The consultation category or pricing has changed. Refresh the price, review it and submit again. Nothing was booked.");
-  }
-  const adminPaid = plan.scope.actorUserId !== plan.scope.hospitalAccountId && data.paymentMethod === "pay_now";
-  const charge = paise(price.amount);
+  const billing = await calculatePatientBookingBilling(plan.scope, profile.id, data.serviceId!,
+    data.appointmentSlot!, client);
+  const price = billing.price;
+  const adminPaid = !!price && plan.scope.actorUserId !== plan.scope.hospitalAccountId && data.paymentMethod === "pay_now";
+  const charge = price ? paise(price.amount) : null;
   const [booking] = await transaction.insert(bookings).values({
     ...data, userId: plan.scope.hospitalAccountId, patientId: profile.id,
     patientName: profile.fullName, patientAge: profile.age, patientGender: profile.sex,
     patientRegistryRequestId: plan.key, patientRegistryRequestFingerprint: plan.fingerprint,
-    ...classification,
-    amount: price.amount, basePrice: price.basePrice, marginAmount: price.marginAmount, marginPercent: price.marginPercent,
-    patientPricingSnapshot: price.snapshot, amountPaid: adminPaid ? price.amount : "0.00",
+    ...(billing.classification ?? {}),
+    billingCalculationStatus: billing.pending ? "pending" : "calculated",
+    billingCalculationContext: billing.pending ? billing.context : null,
+    amount: price?.amount ?? null, basePrice: price?.basePrice ?? null,
+    marginAmount: price?.marginAmount ?? null, marginPercent: price?.marginPercent ?? null,
+    patientPricingSnapshot: price?.snapshot ?? null, amountPaid: adminPaid ? price!.amount : "0.00",
     paymentStatus: adminPaid || charge === 0 ? "paid" : "pending", paidAt: adminPaid || charge === 0 ? new Date() : null,
     paymentMethod: adminPaid ? "pay_now" : "pay_later",
   } as typeof bookings.$inferInsert).returning();
-  if (adminPaid && charge > 0) await recordInitialPatientPayment(client, booking!.id, plan.scope.actorUserId, plan.key, price.amount);
+  if (adminPaid && charge! > 0) await recordInitialPatientPayment(client, booking!.id, plan.scope.actorUserId, plan.key, price!.amount);
   if (clinicalFields) {
     await transaction.insert(caseFileSummaries).values({
       id: randomUUID(), bookingId: booking!.id, ...buildConsultationCaseFileSummaryValues(booking!, clinicalFields),

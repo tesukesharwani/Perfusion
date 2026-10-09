@@ -20,6 +20,7 @@ export async function classifyPatientConsultation(
   consultantId: string | null | undefined,
   appointmentSlot: string | null | undefined,
   client: PoolClient,
+  completedBookingIds?: string[],
 ) {
   await authorizePatientScope(scope, client, true);
   const startsAt = parseConsultationStart(appointmentSlot);
@@ -33,9 +34,10 @@ export async function classifyPatientConsultation(
   const completed = patientId ? (await client.query<{ id: string; appointmentSlot: string | null }>(
     `SELECT id, appointment_slot AS "appointmentSlot" FROM bookings
      WHERE user_id = $1 AND patient_id = $2 AND service_id = $3
-       AND booking_type = 'consultation' AND status = 'completed'
+       AND booking_type = 'consultation'
+       AND (($4::text[] IS NULL AND status = 'completed') OR id = ANY($4::text[]))
      ORDER BY id FOR SHARE`,
-    [scope.hospitalAccountId, patientId, consultantId],
+    [scope.hospitalAccountId, patientId, consultantId, completedBookingIds ?? null],
   )).rows : [];
   let previous: { id: string; startsAt: Date } | null = null;
   for (const booking of completed) {
