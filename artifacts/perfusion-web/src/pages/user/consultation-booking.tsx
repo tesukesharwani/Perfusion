@@ -116,7 +116,6 @@ export default function ConsultationBookingPage() {
   const caseFileAttachmentMutation = useCreateCaseFileAttachment();
   const queryClient = useQueryClient();
   const [selectedRegistryPatient, setSelectedRegistryPatient] = useState<RegistryPatient | null>(null);
-  const [additionalPatientPhones, setAdditionalPatientPhones] = useState<string[]>([]);
   const registryRequestRef = useRef<{ fingerprint: string; id: string } | null>(null);
   const registryScopeRef = useRef<{ accountId: string | null; enabled: boolean | null; ready: boolean | null } | null>(null);
   const registryHospitalAccountId = user?.id ? String(user.id) : undefined;
@@ -268,7 +267,6 @@ export default function ConsultationBookingPage() {
       previous.ready !== current.ready;
     if (accountChanged || featureChanged || readinessChanged) {
       setSelectedRegistryPatient(null);
-      setAdditionalPatientPhones([]);
       registryRequestRef.current = null;
       form.setValue("patientName", "");
       form.setValue("patientAge", "" as unknown as number);
@@ -446,7 +444,6 @@ export default function ConsultationBookingPage() {
             patientRegistryVersion: 2,
             patientRegistryRequestId: registryRequestId!,
             selectedPatientId: selectedRegistryPatient?.id ?? null,
-            patientMobileNumbers: additionalPatientPhones.map((phone) => phone.trim()).filter(Boolean),
           } : {}),
           patientWeight: data.patientWeight || null,
           patientAllergies: data.allergyNotSpecified ? null : (data.patientAllergies || null),
@@ -517,7 +514,6 @@ export default function ConsultationBookingPage() {
           const fingerprint = JSON.stringify({
             data,
             selectedPatientId: selectedRegistryPatient?.id ?? null,
-            patientMobileNumbers: additionalPatientPhones.map((phone) => phone.trim()).filter(Boolean),
             serviceId: service?.id,
             appointmentSlot: pricingAppointmentSlot,
             paymentMethod: patientAwareBooking ? "pay_later" : paymentMethod,
@@ -541,10 +537,6 @@ export default function ConsultationBookingPage() {
       if (!isFollowUpMode && patientRegistryContext.data?.enabled && !patientRegistryContext.data.ready) {
         toast({ title: "Hospital City required", description: "Add your hospital City in Profile. The hospital account must also be approved.", variant: "destructive" });
         return;
-      }
-      if (patientRegistryContext.data?.enabled && additionalPatientPhones.some((phone) => phone.trim() && !isValidPatientMobile(phone))) {
-        toast({ title: "Check additional mobile numbers", description: "Use a 10-digit Indian mobile number or include an international country code.", variant: "destructive" });
-        return false;
       }
       if (patientRegistryContext.data?.enabled && !Number.isInteger(Number(form.getValues("patientAge")))) {
         form.setError("patientAge", { message: "Age must be a whole number" });
@@ -1516,20 +1508,6 @@ export default function ConsultationBookingPage() {
                       Add your hospital City in Profile before booking. The hospital account must also be approved.
                     </div>
                   )}
-                  {!isFollowUpMode && registryHospitalAccountId && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready && (
-                    <>
-                      {additionalPatientPhones.map((phone, index) => (
-                        <div key={index} className="flex items-end gap-2">
-                          <div className="flex-1 space-y-1">
-                            <Label htmlFor={`additional-patient-phone-${index}`}>Additional patient mobile</Label>
-                            <Input id={`additional-patient-phone-${index}`} type="tel" value={phone} onChange={(event) => setAdditionalPatientPhones((values) => values.map((value, i) => i === index ? event.target.value : value))} placeholder="+91 98765 43210" />
-                          </div>
-                          <Button type="button" variant="outline" aria-label="Remove additional mobile" onClick={() => setAdditionalPatientPhones((values) => values.filter((_, i) => i !== index))}>Remove</Button>
-                        </div>
-                      ))}
-                      {additionalPatientPhones.length < 39 && <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => setAdditionalPatientPhones((values) => values.length < 39 ? [...values, ""] : values)}>Add another mobile number</Button>}
-                    </>
-                  )}
                   <div className="grid gap-4 md:grid-cols-3">
                     <FormField
                       control={form.control}
@@ -1546,7 +1524,6 @@ export default function ConsultationBookingPage() {
                                 field.onChange(event);
                                 if (selectedRegistryPatient && event.target.value.trim() !== selectedRegistryPatient.fullName.trim()) {
                                   setSelectedRegistryPatient(null);
-                                  setAdditionalPatientPhones([]);
                                   form.setValue("patientAge", "" as unknown as number, { shouldValidate: true });
                                   form.resetField("patientGender");
                                   form.setValue("contactNumber", "+91", { shouldValidate: true });
@@ -1564,7 +1541,6 @@ export default function ConsultationBookingPage() {
                               onSelect={(patient) => {
                                 if (!patient) {
                                   setSelectedRegistryPatient(null);
-                                  setAdditionalPatientPhones([]);
                                   form.setValue("patientName", "");
                                   form.setValue("patientAge", "" as unknown as number);
                                   form.resetField("patientGender");
@@ -1572,7 +1548,6 @@ export default function ConsultationBookingPage() {
                                   return;
                                 }
                                 setSelectedRegistryPatient(patient);
-                                setAdditionalPatientPhones([]);
                                 form.setValue("patientName", patient.fullName, { shouldValidate: true });
                                 form.setValue("patientAge", patient.age, { shouldValidate: true });
                                 form.setValue("patientGender", patient.sex, { shouldValidate: true });

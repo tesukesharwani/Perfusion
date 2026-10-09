@@ -11,13 +11,19 @@ Reuse the existing Seeker Hospital/account representation directly. Do not intro
 
 **How to apply:** Use the authenticated shared hospital account ID as patient ownership and isolation scope. Do not route Seeker access through an individual-to-hospital account link, add membership approvals or change staff/callback-device behavior.
 
-The permanent profile contains only full name, recorded age, sex, Perfusion Patient ID and multiple mobile numbers. Seekers cannot edit identity/demographics; there is no normal deletion or separate Add Patient workflow. Selecting a patient links the booking; not selecting one creates a patient during booking. New phone numbers are appended. Existing UHID remains case/booking-specific.
+The permanent profile contains only full name, recorded age, sex, Perfusion Patient ID and multiple mobile numbers. Seekers cannot edit identity/demographics; there is no normal deletion or separate Add Patient workflow. Selecting a patient links the booking; not selecting one creates a patient during booking. Existing stored mobile numbers must remain intact. Existing UHID remains case/booking-specific.
 
 Consultation booking must search through the existing Patient Name input, not a separate Hospital Patient field or toggle. Suggestions show stored name, age, sex and Patient ID; matching names alone must never link a record.
 
 **Why:** The user requires one patient-name entry flow and explicit identity selection, including when several patients have the same name.
 
 **How to apply:** Bind only the explicitly selected record. Unselected typed names use the new-patient flow. After selection, lock stored demographics, including name and existing phone; use an explicit Change patient action to clear the association and identity fields without clearing clinical details. Missing phone data remains fillable. Keep server retry protection unchanged.
+
+Web and Mobile consultation booking use the selected patient's first saved mobile number, not a separate list of additional booking contact numbers. New patient registration in the booking flow requires one mobile number.
+
+**Why:** The user approved removing redundant additional-number entry from both apps and requires consultations to use the number associated with the selected patient, without overwriting numbers or duplicating patients.
+
+**How to apply:** Keep saved-number autofill and locking, allow the single required field for new patients or missing phone data, and preserve existing multiple-number records. This does not authorize changing the shared phone APIs or unrelated patient-management screens.
 
 The Care Seeker patient-directory entry belongs in Profile, not Dashboard, on both Web and Mobile. Moving that entry does not authorize patient demographic editing or change directory permissions.
 

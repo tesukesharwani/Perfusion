@@ -39,7 +39,6 @@ import { isSeekerRole } from "@/lib/mobile-models";
 import { safeApiErrorMessage } from "@/lib/safe-api-error";
 import { PatientRegistrySelector } from "@/components/PatientRegistrySelector";
 import { type PatientRegistryContext, type RegistryPatient } from "@workspace/api-client-react";
-import { isValidPatientMobile } from "@/lib/patient-mobile";
 
 type Consultant = {
   id: string;
@@ -166,7 +165,6 @@ export default function NewConsultationScreen() {
   const [uploadingAttachments, setUploadingAttachments] = useState(false);
   const [selectedCallbackDeviceId, setSelectedCallbackDeviceId] = useState<string | null>(null);
   const [selectedRegistryPatient, setSelectedRegistryPatient] = useState<RegistryPatient | null>(null);
-  const [additionalPatientPhones, setAdditionalPatientPhones] = useState<string[]>([]);
   const bookingRequestRef = useRef<{ fingerprint: string; id: string } | null>(null);
   const registryScopeRef = useRef<{ accountId: string | null; seeker: boolean; enabled: boolean | null; ready: boolean | null } | null>(null);
   const [form, setForm] = useState({
@@ -217,7 +215,6 @@ export default function NewConsultationScreen() {
       previous.ready !== current.ready;
     if (accountChanged || roleChanged || featureChanged || readinessChanged) {
       setSelectedRegistryPatient(null);
-      setAdditionalPatientPhones([]);
       bookingRequestRef.current = null;
       setForm((value) => ({ ...value, patientName: "", patientAge: "", patientGender: "", patientPhone: "" }));
     }
@@ -376,7 +373,6 @@ export default function NewConsultationScreen() {
       ...(patientAwareBooking ? {
         patientRegistryVersion: 2,
         selectedPatientId: selectedRegistryPatient?.id ?? null,
-        patientMobileNumbers: additionalPatientPhones.map((phone) => phone.trim()).filter(Boolean),
       } : {}),
       patientWeight: form.patientWeight ? Number(form.patientWeight) : undefined,
       uhidIpNumber: form.uhidIpNumber.trim() || undefined,
@@ -450,7 +446,7 @@ export default function NewConsultationScreen() {
   const ageValid = patientRegistryContext.data?.enabled
     ? form.patientAge !== "" && Number.isInteger(ageValue) && ageValue >= 0 && ageValue <= 150
     : !!form.patientAge;
-  const valid = !!selected && (!seeker || (!!effectiveCallbackDeviceId && !callbackDevicesLoading && !currentInstallation.isLoading)) && registryKnown && registryReady && !!form.patientName.trim() && ageValid && !!form.patientGender && !!form.patientPhone.trim() && (!patientRegistryContext.data?.enabled || additionalPatientPhones.every((phone) => !phone.trim() || isValidPatientMobile(phone))) && !!form.presentingComplaint.trim() && (allergyNotSpecified || !!form.allergies.trim());
+  const valid = !!selected && (!seeker || (!!effectiveCallbackDeviceId && !callbackDevicesLoading && !currentInstallation.isLoading)) && registryKnown && registryReady && !!form.patientName.trim() && ageValid && !!form.patientGender && !!form.patientPhone.trim() && !!form.presentingComplaint.trim() && (allergyNotSpecified || !!form.allergies.trim());
   const update = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }));
   const submitBooking = () => {
     if (seeker && (!registryKnown || !registryReady)) return;
@@ -549,22 +545,9 @@ export default function NewConsultationScreen() {
           {seeker && patientRegistryContext.isLoading ? <Text accessibilityLiveRegion="polite" style={{ color: palette.mutedForeground }}>Checking hospital patient registry…</Text> : null}
           {seeker && patientRegistryContext.isError ? <View style={{ gap: 8 }}><Text accessibilityRole="alert" style={{ color: palette.destructive }}>Hospital registry status could not be confirmed. Booking is paused.</Text><Pressable onPress={() => void patientRegistryContext.refetch()} accessibilityRole="button" style={{ minHeight: 40, justifyContent: "center" }}><Text style={{ color: palette.primary, fontFamily: "Inter_600SemiBold" }}>Retry</Text></Pressable></View> : null}
           {seeker && patientRegistryContext.data?.enabled && !patientRegistryContext.data.ready ? <Text accessibilityRole="alert" style={{ color: palette.destructive }}>Add your hospital City in Profile before booking. The hospital account must also be approved.</Text> : null}
-          {seeker && patientRegistryContext.data?.enabled && patientRegistryContext.data.ready ? (
-            <>
-              {additionalPatientPhones.map((phone, index) => (
-                <View key={index} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <View style={{ flex: 1 }}><Input label="Additional patient mobile" value={phone} keyboardType="phone-pad" onChangeText={(value) => setAdditionalPatientPhones((values) => values.map((item, i) => i === index ? value : item))} /></View>
-                  <Pressable onPress={() => setAdditionalPatientPhones((values) => values.filter((_, i) => i !== index))} accessibilityRole="button" accessibilityLabel="Remove additional mobile" style={{ minHeight: 44, paddingHorizontal: 8, justifyContent: "center" }}><Feather name="x" size={18} color={palette.mutedForeground} /></Pressable>
-                </View>
-              ))}
-              {additionalPatientPhones.some((phone) => phone.trim() && !isValidPatientMobile(phone)) ? <Text accessibilityRole="alert" style={{ color: palette.destructive, fontSize: 12 }}>Use a 10-digit Indian mobile number or include an international country code.</Text> : null}
-              {additionalPatientPhones.length < 39 ? <Pressable onPress={() => setAdditionalPatientPhones((values) => values.length < 39 ? [...values, ""] : values)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}><Text style={{ color: palette.primary, fontFamily: "Inter_600SemiBold" }}>Add another mobile number</Text></Pressable> : null}
-            </>
-          ) : null}
           <Input label="Patient Name*" maxLength={255} value={form.patientName} editable={!selectedRegistryPatient} onChangeText={(value) => {
             if (selectedRegistryPatient && value.trim() !== selectedRegistryPatient.fullName.trim()) {
               setSelectedRegistryPatient(null);
-              setAdditionalPatientPhones([]);
               setForm(current => ({ ...current, patientName: value, patientAge: "", patientGender: "", patientPhone: "" }));
             } else {
               update("patientName", value);
@@ -574,12 +557,10 @@ export default function NewConsultationScreen() {
             <PatientRegistrySelector search={form.patientName} selected={selectedRegistryPatient} cacheScope={user?.id ? String(user.id) : undefined} onSelect={(patient) => {
               if (!patient) {
                 setSelectedRegistryPatient(null);
-                setAdditionalPatientPhones([]);
                 setForm(current => ({ ...current, patientName: "", patientAge: "", patientGender: "", patientPhone: "" }));
                 return;
               }
               setSelectedRegistryPatient(patient);
-              setAdditionalPatientPhones([]);
               setForm(current => ({ ...current, patientName: patient.fullName, patientAge: String(patient.age), patientGender: patient.sex, patientPhone: patient.mobileNumbers[0] || "" }));
             }} />
           ) : null}
