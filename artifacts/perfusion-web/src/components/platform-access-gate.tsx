@@ -79,7 +79,7 @@ export function PlatformAccessGate({ children }: { children: React.ReactNode }) 
   }, [config?.appStoreId]);
 
   const marketing = path === "/" || ["/home", "/consultants", "/lab-tests"].includes(path);
-  const exempt = marketing || path.startsWith("/verify/") || path === "/verify-email" ||
+  const exempt = marketing || path === "/privacy-policy" || path.startsWith("/verify/") || path === "/verify-email" ||
     path.startsWith("/password-reset") || path.startsWith("/forgot-password") ||
     path.startsWith("/reset-password") || path.startsWith("/recover") ||
     path.startsWith("/email-verification");

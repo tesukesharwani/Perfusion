@@ -312,6 +312,15 @@ export default function LoginScreen() {
           </Pressable>
         </View>
 
+        <Pressable
+          onPress={() => router.push("/privacy-policy")}
+          accessibilityRole="link"
+          accessibilityLabel="Privacy Policy"
+          testID="privacy-policy-link"
+          style={{ alignSelf: "center", paddingVertical: 12, paddingHorizontal: 16 }}
+        >
+          <Text style={[styles.secondaryLink, { color: colors.primary }]}>Privacy Policy</Text>
+        </Pressable>
         <Text style={[styles.footer, { color: colors.mutedForeground }]}>
           Perfusion — Connecting Care
         </Text>

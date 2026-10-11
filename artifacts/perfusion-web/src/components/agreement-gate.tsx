@@ -25,7 +25,7 @@ export function AgreementGate({ children }: { children: React.ReactNode }) {
   });
 
   useEffect(() => {
-    if (user && user.requiresAgreement && location !== "/agreement") {
+    if (user && user.requiresAgreement && location !== "/agreement" && location !== "/privacy-policy") {
       setLocation("/agreement");
     }
   }, [user, location, setLocation]);

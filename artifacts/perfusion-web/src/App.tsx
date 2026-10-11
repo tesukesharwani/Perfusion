@@ -10,6 +10,7 @@ import { CallProvider } from "@/components/call-provider";
 import Home from "@/pages/home";
 import LandingPage from "@/pages/landing";
 import LoginPage from "@/pages/login";
+import PrivacyPolicyPage from "@/pages/privacy-policy";
 import RegisterPage from "@/pages/register";
 import SelectRolePage from "@/pages/select-role";
 import CompleteProfilePage from "@/pages/complete-profile";
@@ -105,6 +106,7 @@ function Router() {
       <Route path="/" component={LandingPage} />
       <Route path="/home" component={Home} />
       <Route path="/login" component={LoginPage} />
+      <Route path="/privacy-policy" component={PrivacyPolicyPage} />
       <Route path="/admin/login" component={LoginPage} />
       <Route path="/register" component={RegisterPage} />
       <Route path="/select-role" component={SelectRolePage} />

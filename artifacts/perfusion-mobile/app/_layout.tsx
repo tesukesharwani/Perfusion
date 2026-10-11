@@ -173,6 +173,7 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
   );
 
   const publicPaths = [
+    "/privacy-policy",
     "/login",
     "/register",
     "/set-password",
@@ -192,7 +193,7 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
     user.requiresAgreement,
   );
   let redirectHref: Href | null = null;
-  if (!loading && !waitingForCallbackDevice) {
+  if (!loading && !waitingForCallbackDevice && pathname !== "/privacy-policy") {
     if (!user && !publicPaths.includes(pathname)) {
       redirectHref = "/login";
     } else if (
@@ -237,6 +238,7 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
   }
   if (
     !loading &&
+    pathname !== "/privacy-policy" &&
     !waitingForCallbackDevice &&
     user &&
     !user.needsProfile &&
@@ -407,6 +409,7 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
         }}
       >
         <Stack.Screen name="agreement" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="privacy-policy" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
           name="login"

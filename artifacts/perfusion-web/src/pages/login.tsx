@@ -225,6 +225,9 @@ export default function LoginPage() {
           <Link href="/" className="text-sm text-muted-foreground hover:underline">
             Back to Home
           </Link>
+          <Link href="/privacy-policy" className="text-sm text-primary hover:underline" data-testid="link-privacy-policy">
+            Privacy Policy
+          </Link>
         </CardFooter>
       </Card>
     </div>
