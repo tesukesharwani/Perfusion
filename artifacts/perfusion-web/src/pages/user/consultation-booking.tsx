@@ -314,13 +314,20 @@ export default function ConsultationBookingPage() {
           <Select value={field.value || ""} onValueChange={field.onChange} disabled={callbackDevicesLoading}>
             <FormControl>
               <SelectTrigger data-testid="select-callback-device">
-                <SelectValue placeholder={callbackDevicesLoading ? "Loading registered devices…" : callbackDevicesError ? "Unable to load devices" : "Choose a call-back device"} />
+                <SelectValue placeholder={callbackDevicesLoading ? "Loading registered devices…" : callbackDevicesError ? "Unable to load devices" : "Choose a call-back device"}>
+                  {eligibleCallbackDevices.find((device) => device.id === field.value)?.deviceName}
+                </SelectValue>
               </SelectTrigger>
             </FormControl>
             <SelectContent>
               {eligibleCallbackDevices.map((device) => (
-                <SelectItem key={device.id} value={device.id} data-testid={`option-callback-device-${device.id}`}>
-                  {device.deviceName}
+                <SelectItem key={device.id} value={device.id} textValue={device.deviceName} data-testid={`option-callback-device-${device.id}`}>
+                  <span className="block text-left">
+                    <span className="block font-medium">{device.deviceName}</span>
+                    {device.phoneNumber?.trim() && (
+                      <span className="block text-xs text-muted-foreground">{device.phoneNumber}</span>
+                    )}
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>
