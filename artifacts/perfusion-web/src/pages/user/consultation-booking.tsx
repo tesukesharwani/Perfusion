@@ -129,7 +129,15 @@ export default function ConsultationBookingPage() {
       retry: false,
     },
   });
-  const { data: callbackDevices, isLoading: callbackDevicesLoading, isError: callbackDevicesError, error: callbackDevicesErrorDetails } = useListConsultationDevices({
+  const {
+    data: callbackDevices,
+    isLoading: callbackDevicesLoading,
+    isFetching: callbackDevicesFetching,
+    isSuccess: callbackDevicesSuccess,
+    isError: callbackDevicesError,
+    error: callbackDevicesErrorDetails,
+    refetch: refetchCallbackDevices,
+  } = useListConsultationDevices({
     query: {
       queryKey: [...getListConsultationDevicesQueryKey(), user?.id],
       refetchOnWindowFocus: true,
@@ -286,14 +294,15 @@ export default function ConsultationBookingPage() {
   }, [selectedDate, isTodaySelected, todaySlotData, todaySlotsUpdatedAt, todaySlotsLoading, todaySlotsError, form]);
 
   useEffect(() => {
-    if (callbackDevicesLoading) return;
+    // Only a completed, successful refresh can invalidate a saved selection.
+    if (!callbackDevicesSuccess || callbackDevicesFetching) return;
     const selectedId = form.getValues("callbackDeviceId");
     if (selectedId && !eligibleCallbackDevices.some((device) => device.id === selectedId)) {
       form.setValue("callbackDeviceId", "", { shouldValidate: true });
     } else if (selectedId) {
       return;
     }
-  }, [callbackDevicesLoading, eligibleCallbackDevices, form]);
+  }, [callbackDevicesSuccess, callbackDevicesFetching, eligibleCallbackDevices, form]);
 
   const callbackDevicePicker = (
     <FormField
@@ -317,8 +326,22 @@ export default function ConsultationBookingPage() {
             </SelectContent>
           </Select>
           <FormMessage />
-          {callbackDevicesError && <p role="alert" className="text-sm text-destructive">Could not load callback devices. {callbackDevicesErrorDetails?.message}</p>}
-          {eligibleCallbackDevices.length === 0 && !callbackDevicesLoading && <p role="alert" className="text-sm font-medium text-destructive">Register your phone or tablet in the Perfusion app to receive calls for this consultation.</p>}
+          {callbackDevicesError && (
+            <div className="space-y-2">
+              <p role="alert" className="text-sm text-destructive">Could not load callback devices. {callbackDevicesErrorDetails?.message}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={callbackDevicesFetching}
+                onClick={() => void refetchCallbackDevices()}
+                data-testid="retry-callback-devices"
+              >
+                {callbackDevicesFetching ? "Retrying…" : "Retry"}
+              </Button>
+            </div>
+          )}
+          {eligibleCallbackDevices.length === 0 && callbackDevicesSuccess && <p role="alert" className="text-sm font-medium text-destructive">Register your phone or tablet in the Perfusion app to receive calls for this consultation.</p>}
           <p className="text-xs text-muted-foreground">Choose the registered phone or tablet assigned to this consultation. No device is preselected.</p>
         </FormItem>
       )}
