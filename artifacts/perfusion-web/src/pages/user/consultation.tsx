@@ -13,6 +13,7 @@ import { Separator } from "@/components/ui/separator";
 import { Search, Stethoscope, ArrowUpDown, Briefcase, Calendar, AlertTriangle, Users, Building2, BookOpen, Clock, User } from "lucide-react";
 import type { Consultant } from "@shared/schema";
 import ConsultantAvatar from "@/components/consultant-avatar";
+import { useConsultantCardList } from "@/hooks/use-consultant-card-list";
 import "../clinical-consultations.css";
 
 // Availability previews are calculated by the shared API so web and mobile use
@@ -136,9 +137,7 @@ export default function ConsultationPage() {
   const [selectedDepartment, setSelectedDepartment] = useState("All Departments");
   const [profileConsultant, setProfileConsultant] = useState<ConsultantWithPrice | null>(null);
 
-  const { data: consultants, isLoading, isError: consultantsError, refetch: refetchConsultants } = useQuery<ConsultantWithPrice[]>({
-    queryKey: ["/api/consultants"],
-  });
+  const { data: consultants, isLoading, isError: consultantsError, refetch: refetchConsultants } = useConsultantCardList<ConsultantWithPrice>();
 
   const { data: emergencyTeams, isLoading: emergencyLoading, isError: emergencyError, refetch: refetchEmergencyTeams } = useQuery<any[]>({
     queryKey: ["/api/emergency-teams"],
@@ -407,6 +406,7 @@ export default function ConsultationPage() {
                       name={consultant.name}
                       photoUrl={consultant.photoUrl}
                       className="h-[132px] w-[132px]"
+                      loading="lazy"
                       fallbackClassName="text-4xl"
                     />
                     <div>

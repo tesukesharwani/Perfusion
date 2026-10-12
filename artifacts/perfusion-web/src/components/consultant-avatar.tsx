@@ -6,6 +6,7 @@ type ConsultantAvatarProps = {
   photoUrl?: string | null;
   className: string;
   fallbackClassName?: string;
+  loading?: "eager" | "lazy";
   "data-testid"?: string;
 };
 
@@ -14,6 +15,7 @@ export default function ConsultantAvatar({
   photoUrl,
   className,
   fallbackClassName,
+  loading,
   "data-testid": dataTestId,
 }: ConsultantAvatarProps) {
   const [imageFailed, setImageFailed] = useState(false);
@@ -51,6 +53,7 @@ export default function ConsultantAvatar({
   return (
     <img
       src={photoUrl}
+      loading={loading}
       alt={name}
       className={cn("rounded-full object-cover border shrink-0", className)}
       onError={() => setImageFailed(true)}

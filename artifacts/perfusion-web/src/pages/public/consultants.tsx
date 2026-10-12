@@ -15,6 +15,7 @@ import { useAuth } from "@/hooks/use-auth";
 import type { Consultant } from "@shared/schema";
 import PublicLayout from "./layout";
 import ConsultantAvatar from "@/components/consultant-avatar";
+import { useConsultantCardList } from "@/hooks/use-consultant-card-list";
 
 // Availability previews are calculated by the shared API so web and mobile use
 // the same timezone, schedule, and date-override rules.
@@ -139,9 +140,7 @@ export default function PublicConsultantsPage() {
   const [selectedDepartment, setSelectedDepartment] = useState("All Departments");
   const [profileConsultant, setProfileConsultant] = useState<ConsultantWithPrice | null>(null);
 
-  const { data: consultants, isLoading } = useQuery<ConsultantWithPrice[]>({
-    queryKey: ["/api/consultants"],
-  });
+  const { data: consultants, isLoading } = useConsultantCardList<ConsultantWithPrice>();
 
   const { data: emergencyTeams, isLoading: emergencyLoading } = useQuery<any[]>({
     queryKey: ["/api/emergency-teams"],
@@ -347,6 +346,7 @@ export default function PublicConsultantsPage() {
                             name={consultant.name}
                             photoUrl={consultant.photoUrl}
                             className="h-[132px] w-[132px]"
+                            loading="lazy"
                             fallbackClassName="text-4xl"
                           />
                           <div>
