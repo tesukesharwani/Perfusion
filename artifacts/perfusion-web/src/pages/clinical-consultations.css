@@ -7,6 +7,13 @@
   color: var(--pf-ink);
 }
 
+/* Keep the broad Seeker text-primary rule from recoloring selected date text. */
+.perf-shell.perf-clinical .clinical-consultation-booking-page button[data-testid^="cal-date-"].bg-primary.text-primary-foreground {
+  background: var(--pf-coral-tint);
+  color: var(--pf-ink);
+  border-color: var(--pf-coral);
+}
+
 .perf-shell.perf-clinical :is(
   .clinical-orders-page,
   .clinical-provider-bookings-page,
