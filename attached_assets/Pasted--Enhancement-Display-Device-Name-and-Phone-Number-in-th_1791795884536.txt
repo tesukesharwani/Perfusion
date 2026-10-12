@@ -1,0 +1,63 @@
+# Enhancement: Display Device Name and Phone Number in the Callback-Device Dropdown
+
+## 1. Understand First — Do Not Implement Yet
+
+**Navigation path:**
+
+Care Seeker account → Dashboard → New Consultation → Book Consultation → Choose a call-back device.
+
+Currently, the callback-device dropdown displays registered device names, but it does not display the associated phone number.
+
+### Expected behavior
+
+Update the dropdown options to display both the device name and its associated phone number.
+
+For example:
+
+- **Binti Samsung**
+  +91 98765 43210
+- **S25 Ultra**
+  +91 91234 56789
+- **Redmi**
+  +91 99887 76655
+
+These are illustrative examples only. Use the actual device names and phone numbers available for each registered device.
+
+### Display requirements
+- Show the existing device name prominently.
+- Show the corresponding registered phone number directly below the device name, using smaller, readable secondary text.
+- Keep each device option visually distinct and easy to select.
+- Ensure the phone number belongs to the correct device and is not taken from another device or an unrelated account field.
+- Preserve the existing dropdown's Perfusion theme, colors, typography, spacing, and responsive behavior.
+- If a device has no associated phone number available, display its name normally without inventing or guessing a number.
+- Preserve the existing selected-device behavior and the value submitted when booking a consultation.
+
+## 2. Mandatory Restrictions
+
+1. **Web application only.** Do not modify the mobile application or any mobile files.
+2. **No backend changes without my explicit approval.** Do not modify backend code, database schemas, API handlers, database queries, migrations, storage, shared API contracts, or server configuration.
+3. Restrict changes to the callback-device dropdown in the Care Seeker consultation booking form.
+4. Do not change device registration, device ownership, authentication, authorization, callback routing, or consultation booking logic.
+5. Do not add unrelated features, redesign other form fields, or refactor unrelated components.
+6. Avoid unnecessary repository-wide searches or diagnostics.
+7. **Do not implement yet.** First inspect the existing web component and determine whether the device's associated phone number is already available in the frontend data.
+
+## 3. Focused Investigation
+
+Identify:
+- The exact web component that renders the callback-device dropdown.
+- The existing data field containing each device's phone number, if available.
+- Whether the number can be displayed using the existing frontend response without additional API or backend changes.
+- The smallest safe UI change needed to display the name and number together.
+
+If the phone number is not available in the existing frontend data, stop and explain what additional data would be required. Do not modify an API or backend to obtain it without my approval.
+
+## 4. Required Response Before Implementation
+
+Report:
+1. The relevant web file or component.
+2. The existing field containing the device name and the field containing its phone number.
+3. Whether this enhancement can be completed entirely within the web frontend.
+4. The minimal proposed UI change.
+
+Then wait for my explicit approval before modifying any code.
