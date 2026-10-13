@@ -839,6 +839,9 @@ function MessageBubble({
     : message.senderRole === "provider"
       ? "Consultant"
       : "Treating team";
+  const attachmentCategoryLabel = message.kind === "attachment"
+    ? CATEGORY_LABELS.find(({ value }) => value === message.attachment?.category)?.label
+    : undefined;
   const time = new Date(message.createdAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
   const visibleMessageText = getVisibleMessageText(message);
   const bubbleStyle = [
@@ -889,7 +892,7 @@ function MessageBubble({
             </View>
           )}
           <Text style={[styles.senderLabel, { color: palette.conversationMuted }]}>
-            {senderLabel} · {time}
+            {senderLabel}{attachmentCategoryLabel ? ` · ${attachmentCategoryLabel}` : ""} · {time}
           </Text>
         </View>
       )}
