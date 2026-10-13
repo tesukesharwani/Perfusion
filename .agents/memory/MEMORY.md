@@ -43,7 +43,7 @@
 - [Expo preview capture timing](expo-preview-capture-timing.md) — Expo web captures may show transient blank/splash frames; native cold starts and picker lifecycle still need device checks.
 - [Navigation lifecycle](navigation-lifecycle.md) — same-account refreshes after external pickers must keep navigation mounted; preserve initial account/device gates.
 - [Mobile interaction testing](mobile-interaction-testing.md) — wait for enabled controls and completed dialog dismissal; click delivery alone is not proof of an action.
-- [Clinical vitals time semantics](clinical-vitals-time-semantics.md) — last-hour UO belongs to the saved observation, not a rolling current-time calculation or intake/output balance.
+- [Clinical vitals semantics](clinical-vitals-time-semantics.md) — UO belongs to the saved observation; keyboard fixes must not infer BP separators from digit counts.
 - [Consultant photo compatibility](consultant-photo-compatibility.md) — historical inline image data remains valid alongside public-storage URLs; never turn it into an API-relative path.
 - [Mobile Light Mode policy](mobile-light-mode-policy.md) — both roles stay light regardless of saved preferences or system appearance; Dark Mode needs a complete, approved design.
 - [Browser verification runtime](browser-verification-runtime.md) — testing-helper support can differ from its skill; keep browser fixtures separate from app auth and real data.

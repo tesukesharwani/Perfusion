@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import type { Href } from "expo-router";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { File as ExpoFile, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
@@ -979,6 +979,33 @@ function CaseFileSheet({
   const [advisoryDocument, setAdvisoryDocument] = useState<AttachmentDraft | null>(null);
   const [downloadingAdvisoryId, setDownloadingAdvisoryId] = useState<string | null>(null);
   const [vitalForm, setVitalForm] = useState({ bp: "", hr: "", rr: "", gcs: "", intake: "", output: "", urine: "" });
+  const androidSeekerBp = seeker && Platform.OS === "android";
+  const [bpFocused, setBpFocused] = useState(false);
+  const bpInputRef = useRef<TextInput>(null);
+  const bpSelection = useRef({ start: 0, end: 0 });
+  const bpSelectionAfterInsert = useRef<{ start: number; end: number } | null>(null);
+
+  useEffect(() => {
+    if (type !== "add-vitals") setBpFocused(false);
+  }, [type]);
+
+  // Restore the caret after the controlled value has reached the native input.
+  useLayoutEffect(() => {
+    const selection = bpSelectionAfterInsert.current;
+    if (!selection) return;
+    bpSelectionAfterInsert.current = null;
+    bpSelection.current = selection;
+    bpInputRef.current?.setNativeProps({ selection });
+  });
+
+  const insertBpSeparator = () => {
+    const start = Math.min(bpSelection.current.start, vitalForm.bp.length);
+    const end = Math.min(bpSelection.current.end, vitalForm.bp.length);
+    const bp = `${vitalForm.bp.slice(0, start)}/${vitalForm.bp.slice(end)}`;
+    bpSelectionAfterInsert.current = { start: start + 1, end: start + 1 };
+    setVitalForm((current) => ({ ...current, bp }));
+    bpInputRef.current?.focus();
+  };
 
   const chooseAdvisoryDocument = async () => {
     try {
@@ -1301,13 +1328,31 @@ function CaseFileSheet({
                     <View key={key} style={styles.field}>
                       <Text style={[styles.fieldLabel, { color: palette.mutedForeground }]}>{label}</Text>
                       <TextInput
+                        ref={key === "bp" && androidSeekerBp ? bpInputRef : undefined}
                         value={vitalForm[key as keyof typeof vitalForm]}
                         onChangeText={(value) => setVitalForm((current) => ({ ...current, [key]: value }))}
                         placeholder={placeholder}
                         placeholderTextColor={palette.mutedForeground}
-                        keyboardType={key === "bp" ? "numbers-and-punctuation" : "numeric"}
+                        keyboardType={key === "bp" && !androidSeekerBp ? "numbers-and-punctuation" : "numeric"}
+                        onFocus={key === "bp" && androidSeekerBp ? () => setBpFocused(true) : undefined}
+                        onBlur={key === "bp" && androidSeekerBp ? () => setBpFocused(false) : undefined}
+                        onSelectionChange={key === "bp" && androidSeekerBp
+                          ? ({ nativeEvent }) => { bpSelection.current = nativeEvent.selection; }
+                          : undefined}
                         style={[styles.fieldInput, { color: palette.foreground, borderColor: palette.border, backgroundColor: palette.background }]}
                       />
+                      {key === "bp" && androidSeekerBp && bpFocused && (
+                        <Pressable
+                          onPress={insertBpSeparator}
+                          hitSlop={6}
+                          style={[styles.bpSeparatorShortcut, { backgroundColor: palette.accent, borderColor: palette.border }]}
+                          accessibilityRole="button"
+                          accessibilityLabel="Insert blood pressure separator"
+                          testID="bp-insert-separator"
+                        >
+                          <Text style={[styles.bpSeparatorText, { color: palette.foreground }]}>/</Text>
+                        </Pressable>
+                      )}
                     </View>
                   ))}
                 </View>
@@ -1604,6 +1649,8 @@ const styles = StyleSheet.create({
   field: { width: "47%", gap: 5 },
   fieldLabel: { fontSize: 10, fontFamily: "Inter_600SemiBold" },
   fieldInput: { height: 44, borderRadius: 10, borderWidth: 1, paddingHorizontal: 11, fontSize: 14, fontFamily: "Inter_500Medium" },
+  bpSeparatorShortcut: { position: "absolute", right: 6, bottom: 6, width: 32, height: 32, borderRadius: 8, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  bpSeparatorText: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
   sourceRow: { borderWidth: 1, borderRadius: 12, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 },
   sourceLabel: { flex: 1, fontSize: 14, fontFamily: "Inter_600SemiBold" },
   selectedFile: { borderRadius: 12, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 },
