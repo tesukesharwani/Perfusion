@@ -26,6 +26,8 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   CallingState,
+  hasPausedTrack,
+  hasVideo,
   ParticipantView,
   StreamCall,
   StreamVideo,
@@ -68,7 +70,24 @@ interface StreamCallMediaProps {
 }
 
 const STREAM_CONNECT_TIMEOUT_MS = 25000;
+const CAMERA_TRACK_TIMEOUT_MS = 5000;
+const VIDEO_WAIT_TIMEOUT_MS = 8000;
 let streamCallTeardownTail: Promise<void> = Promise.resolve();
+
+async function waitForLiveCameraTrack(
+  call: ReturnType<StreamVideoClient["call"]>,
+  isCurrent: () => boolean = () => true,
+): Promise<boolean> {
+  const deadline = Date.now() + CAMERA_TRACK_TIMEOUT_MS;
+  while (isCurrent() && Date.now() < deadline) {
+    if (call.camera.state.mediaStream?.getVideoTracks()
+      .some((track) => track.readyState === "live" && track.enabled)) {
+      return true;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return false;
+}
 
 /**
  * Serialize teardown across call-host mounts. A failed native stop deliberately
@@ -99,6 +118,7 @@ export function StreamCallMedia({
   const [client, setClient] = useState<StreamVideoClient | null>(null);
   const [call, setCall] = useState<ReturnType<StreamVideoClient["call"]> | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [initialCameraError, setInitialCameraError] = useState<string | null>(null);
   const [cleanupPending, setCleanupPending] = useState(false);
   const [cleanupFailed, setCleanupFailed] = useState(false);
   const [retryAttempt, setRetryAttempt] = useState(0);
@@ -216,7 +236,22 @@ export function StreamCallMedia({
         }
         await activeCall!.microphone.enable();
         if (!isLive()) return;
-        if (!voiceCall) await activeCall!.camera.enable();
+        if (!voiceCall) {
+          try {
+            await activeCall!.camera.enable();
+            if (!isLive()) return;
+            if (!(await waitForLiveCameraTrack(activeCall!, isLive))) {
+              if (!isLive()) return;
+              throw new Error("Camera video track could not be started.");
+            }
+          } catch {
+            if (!isLive()) return;
+            await activeCall!.camera.disable().catch(() => undefined);
+            if (isLive()) {
+              setInitialCameraError("Camera unavailable. Check camera access and try the Camera control again. Your audio call is still active.");
+            }
+          }
+        }
       })();
       await mediaSetupPromise;
     };
@@ -224,6 +259,7 @@ export function StreamCallMedia({
     setClient(null);
     setCall(null);
     setConnectionError(null);
+    setInitialCameraError(null);
 
     const timeoutPromise = new Promise<never>((_resolve, reject) => {
       timeout = setTimeout(() => {
@@ -341,6 +377,7 @@ export function StreamCallMedia({
           participantTitle={participantTitle}
           participantSubtitle={participantSubtitle}
           localDisplayName={credentials.userName}
+          initialCameraError={initialCameraError}
           onEndCall={onEndCall}
           onMinimizeCall={onMinimizeCall}
           onNavigateAway={onNavigateAway}
@@ -360,6 +397,7 @@ function ActiveStreamCall({
   participantTitle,
   participantSubtitle,
   localDisplayName,
+  initialCameraError,
   onEndCall,
   onMinimizeCall,
   onNavigateAway,
@@ -373,6 +411,7 @@ function ActiveStreamCall({
   participantTitle: string;
   participantSubtitle?: string;
   localDisplayName: string;
+  initialCameraError: string | null;
   onEndCall: () => void;
   onMinimizeCall: () => void;
   onNavigateAway: () => void;
@@ -381,11 +420,20 @@ function ActiveStreamCall({
 }) {
   useAutoEnterPiPEffect(false);
   const call = useCall();
-  const { useRemoteParticipants, useLocalParticipant, useCallCallingState } = useCallStateHooks();
+  const {
+    useRemoteParticipants,
+    useLocalParticipant,
+    useCallCallingState,
+    useCameraState,
+    useMicrophoneState,
+  } = useCallStateHooks();
   const remoteParticipants = useRemoteParticipants();
   const localParticipant = useLocalParticipant();
   const remoteParticipant = selectRemoteParticipant(remoteParticipants, localParticipant?.userId);
   const callingState = useCallCallingState();
+  const { isMute: cameraMuted, isTogglePending: cameraTogglePending } = useCameraState({ optimisticUpdates: false });
+  const { isMute: muted, isTogglePending: microphoneTogglePending } = useMicrophoneState({ optimisticUpdates: false });
+  const cameraOn = !cameraMuted;
   const {
     speakerOn,
     routingPending,
@@ -395,11 +443,10 @@ function ActiveStreamCall({
   } = useCallAudioRouting(audioOwner);
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
-  const [muted, setMuted] = useState(false);
-  const [cameraOn, setCameraOn] = useState(!voiceCall);
   const [videoActive, setVideoActive] = useState(!voiceCall);
   const [upgradingToVideo, setUpgradingToVideo] = useState(false);
   const [controlError, setControlError] = useState<string | null>(null);
+  const [cameraError, setCameraError] = useState<string | null>(initialCameraError);
   const [controlsVisible, setControlsVisible] = useState(true);
   const controlsOpacity = useRef(new Animated.Value(1)).current;
   const hideControlsTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -491,7 +538,7 @@ function ActiveStreamCall({
       const message = permission.canAskAgain
         ? "Camera permission is required to enable video. Your audio call will continue."
         : "Camera permission is blocked. Enable camera access in Settings to use video. Your audio call will continue.";
-      setControlError(message);
+      setCameraError(message);
       if (!permission.canAskAgain) {
         AppAlert.alert("Camera permission required", message, [
           { text: "Not now", style: "cancel" },
@@ -503,7 +550,7 @@ function ActiveStreamCall({
       }
       return false;
     } catch {
-      setControlError("Camera permission could not be checked. Your audio call is still active.");
+      setCameraError("Camera permission could not be checked. Your audio call is still active.");
       return false;
     }
   }, []);
@@ -512,41 +559,29 @@ function ActiveStreamCall({
     if (!call) return false;
     if (cameraOn) {
       setVideoActive(true);
+      setCameraError(null);
       return true;
     }
     if (cameraActionInFlight.current) return false;
 
     cameraActionInFlight.current = true;
     setUpgradingToVideo(true);
-    setControlError(null);
+    setCameraError(null);
     try {
       if (!(await ensureCameraPermission())) return false;
 
       // Enable video on the current Stream call; do not leave or rejoin the session.
       await call.camera.enable();
-      const deadline = Date.now() + 5000;
-      let hasLiveVideoTrack = false;
-      while (Date.now() < deadline) {
-        hasLiveVideoTrack = Boolean(
-          call.camera.state.mediaStream
-            ?.getVideoTracks()
-            .some((track) => track.readyState === "live"),
-        );
-        if (hasLiveVideoTrack) break;
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
-      if (!hasLiveVideoTrack) {
+      if (!(await waitForLiveCameraTrack(call))) {
         throw new Error("The camera video track could not be started.");
       }
 
-      setCameraOn(true);
       setVideoActive(true);
       return true;
     } catch (error) {
       await call.camera.disable().catch(() => undefined);
-      setCameraOn(false);
       const reason = error instanceof Error ? error.message : "Camera could not be enabled.";
-      setControlError(`${reason} Your audio call is still active.`);
+      setCameraError(`${reason} Your audio call is still active.`);
       return false;
     } finally {
       cameraActionInFlight.current = false;
@@ -564,7 +599,6 @@ function ActiveStreamCall({
   const toggleMicrophone = async () => {
     try {
       await call?.microphone.toggle();
-      setMuted((value) => !value);
       setControlError(null);
     } catch {
       setControlError("Microphone could not be changed. Check microphone permissions.");
@@ -581,10 +615,9 @@ function ActiveStreamCall({
     cameraActionInFlight.current = true;
     try {
       await call.camera.disable();
-      setCameraOn(false);
-      setControlError(null);
+      setCameraError(null);
     } catch {
-      setControlError("Camera could not be changed. Your audio call is still active.");
+      setCameraError("Camera could not be changed. Your audio call is still active.");
     } finally {
       cameraActionInFlight.current = false;
     }
@@ -621,7 +654,9 @@ function ActiveStreamCall({
   const connectionLabel = stateText.includes("reconnect")
     ? "Reconnecting"
     : remoteParticipant
-      ? "Connected"
+      ? videoActive && hasVideo(remoteParticipant) && !remoteVideoActive
+        ? "Connecting video"
+        : "Connected"
       : "Connecting";
   const statusColor = connectionLabel === "Connected"
     ? designTokens.color.greenBright
@@ -660,6 +695,7 @@ function ActiveStreamCall({
           </View>
           <Text style={styles.waitingTitle}>{participantTitle}</Text>
           {!!participantSubtitle && <Text style={styles.waitingSubtitle}>{participantSubtitle}</Text>}
+          {videoActive && <Text style={styles.voiceCallLabel}>{connectionLabel === "Reconnecting" ? "Reconnecting…" : "Connecting to the other participant…"}</Text>}
           {voiceCall && !videoActive && <Text style={styles.voiceCallLabel}>Voice consultation</Text>}
         </LinearGradient>
       ) : (
@@ -696,12 +732,17 @@ function ActiveStreamCall({
           ) : (
             <LinearGradient colors={["#5A4250", designTokens.color.callScrim]} style={styles.selfPlaceholder}>
               <Ionicons name="videocam-off-outline" size={22} color="#FFFFFF" />
-              <Text style={styles.selfInitials}>Camera off</Text>
+              <Text style={styles.selfInitials}>{cameraError ? "Camera unavailable" : "Camera off"}</Text>
             </LinearGradient>
           )}
           <View style={styles.selfLabel}>
             <Text style={styles.selfLabelText}>You</Text>
           </View>
+          {muted && (
+            <View style={styles.selfMuteBadge} accessibilityLabel="Your microphone is muted" testID="stream-self-muted">
+              <Ionicons name="mic-off" size={12} color={designTokens.color.card} />
+            </View>
+          )}
         </Animated.View>
       )}
 
@@ -762,6 +803,7 @@ function ActiveStreamCall({
                 active={muted}
                 onPress={() => void toggleMicrophone()}
                 onPressIn={revealControls}
+                disabled={microphoneTogglePending}
                 accessibilityLabel={muted ? "Unmute microphone" : "Mute microphone"}
                 testID="stream-toggle-microphone"
               />
@@ -771,7 +813,7 @@ function ActiveStreamCall({
                   label={upgradingToVideo ? "Enabling…" : "Video"}
                   onPress={() => void enableLocalCameraForVideo()}
                   onPressIn={revealControls}
-                  disabled={upgradingToVideo}
+                  disabled={upgradingToVideo || cameraTogglePending}
                   accessibilityLabel={upgradingToVideo ? "Enabling video" : "Upgrade audio call to video"}
                   testID="stream-upgrade-to-video"
                 />
@@ -782,7 +824,7 @@ function ActiveStreamCall({
                   active={!cameraOn}
                   onPress={() => void toggleCamera()}
                   onPressIn={revealControls}
-                  disabled={upgradingToVideo}
+                  disabled={upgradingToVideo || cameraTogglePending}
                   accessibilityLabel={upgradingToVideo ? "Enabling camera" : cameraOn ? "Turn your camera off; call audio continues" : "Turn your camera on"}
                   testID="stream-toggle-camera"
                 />
@@ -817,7 +859,7 @@ function ActiveStreamCall({
                 testID="stream-end-call"
               >
                 <LinearGradient colors={END_CALL_GRADIENT} style={styles.endCallButton}>
-                  <Ionicons name="call" size={22} color="#FFFFFF" style={styles.hangupIcon} />
+                  <Ionicons name="call" size={26} color="#FFFFFF" style={styles.hangupIcon} />
                 </LinearGradient>
                 <Text style={styles.controlLabel}>End</Text>
               </Pressable>
@@ -825,8 +867,8 @@ function ActiveStreamCall({
             {videoActive && !cameraOn && (
               <Text style={styles.cameraOffNote}>Your camera is off. Call audio continues.</Text>
             )}
-            {(controlError || routeError || endError) && (
-              <Text style={styles.controlError} accessibilityRole="alert">{endError || controlError || routeError}</Text>
+            {(cameraError || controlError || routeError || endError) && (
+              <Text style={styles.controlError} accessibilityRole="alert">{endError || cameraError || controlError || routeError}</Text>
             )}
           </View>
         </Animated.View>
@@ -840,12 +882,35 @@ function CallVideoFallback({
 }: {
   participant: ComponentProps<typeof ParticipantView>["participant"];
 }) {
+  const { useCallCallingState, useCameraState } = useCallStateHooks();
+  const callingState = useCallCallingState();
+  const { isMute: cameraMuted } = useCameraState({ optimisticUpdates: false });
+  const reconnecting = String(callingState || "").toLowerCase().includes("reconnect");
+  const cameraOff = participant.isLocalParticipant ? cameraMuted : !hasVideo(participant);
+  const videoPaused = hasPausedTrack(participant, "videoTrack");
+  const [timedOut, setTimedOut] = useState(false);
+
+  useEffect(() => {
+    setTimedOut(false);
+    if (cameraOff || videoPaused || reconnecting) return;
+    const timer = setTimeout(() => setTimedOut(true), VIDEO_WAIT_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [participant.sessionId, cameraOff, videoPaused, reconnecting]);
+
+  const message = reconnecting
+    ? "Reconnecting…"
+    : cameraOff
+      ? participant.isLocalParticipant ? "Camera off" : "Remote camera off"
+      : videoPaused
+        ? "Video paused"
+        : timedOut
+          ? participant.isLocalParticipant ? "Camera unavailable" : "Remote video unavailable"
+          : participant.isLocalParticipant ? "Connecting camera…" : "Connecting video…";
+
   return (
     <View style={styles.videoFallback}>
-      <Ionicons name="videocam-off-outline" size={26} color="#FFFFFF" />
-      <Text style={styles.videoFallbackText}>
-        {participant.isLocalParticipant ? "Camera unavailable" : "Remote video unavailable"}
-      </Text>
+      <Ionicons name={cameraOff || timedOut ? "videocam-off-outline" : "videocam-outline"} size={26} color="#FFFFFF" />
+      <Text style={styles.videoFallbackText} accessibilityRole="text">{message}</Text>
     </View>
   );
 }
@@ -874,12 +939,14 @@ function StreamControl({
       onPress={onPress}
       onPressIn={onPressIn}
       disabled={disabled}
-      style={({ pressed }) => [styles.controlButton, active && styles.controlActive, { opacity: disabled ? 0.52 : pressed ? 0.86 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] }]}
+      style={({ pressed }) => [styles.controlButton, { opacity: disabled ? 0.52 : pressed ? 0.86 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] }]}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       testID={testID}
     >
-      <Ionicons name={icon} size={21} color="#FFFFFF" />
+      <View style={[styles.controlIcon, active && styles.controlActive]}>
+        <Ionicons name={icon} size={21} color="#FFFFFF" />
+      </View>
       <Text style={styles.controlLabel}>{label}</Text>
     </Pressable>
   );
@@ -901,9 +968,12 @@ function QuickAccess({
       onPress={onPress}
       style={({ pressed }) => [styles.quickButton, { opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
       accessibilityRole="button"
+      accessibilityLabel={label}
       testID={testID}
     >
-      <Ionicons name={icon} size={19} color="#FFFFFF" />
+      <View style={styles.quickIcon}>
+        <Ionicons name={icon} size={19} color="#FFFFFF" />
+      </View>
       <Text style={styles.quickLabel}>{label}</Text>
     </Pressable>
   );
@@ -948,6 +1018,7 @@ const styles = StyleSheet.create({
   },
   selfLabel: { position: "absolute", bottom: 7, left: 7, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: "rgba(30,12,22,.68)" },
   selfLabelText: { color: "#FFFFFF", fontSize: 10, fontFamily: "Inter_600SemiBold" },
+  selfMuteBadge: { position: "absolute", top: 6, right: 6, padding: 4, borderRadius: 12, backgroundColor: designTokens.color.callScrim },
   topScrim: { position: "absolute", top: 0, left: 0, right: 0, height: 220 },
   bottomScrim: { position: "absolute", bottom: 0, left: 0, right: 0, height: 370 },
   topBar: { position: "absolute", left: 16, right: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
@@ -959,14 +1030,16 @@ const styles = StyleSheet.create({
   topCaseButton: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(46,31,40,.78)" },
   bottomStack: { position: "absolute", left: 14, right: 14, gap: 12 },
   quickAccess: { flexDirection: "row", justifyContent: "center", gap: 8 },
-  quickButton: { width: 86, minHeight: 54, borderRadius: 16, alignItems: "center", justifyContent: "center", gap: 3, backgroundColor: "rgba(255,255,255,.15)" },
+  quickButton: { width: 62, minHeight: 62, alignItems: "center", justifyContent: "center", gap: 3 },
+  quickIcon: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,.15)" },
   quickLabel: { color: "#FFFFFF", fontSize: 10, fontFamily: "Inter_500Medium" },
-  mainControls: { flexDirection: "row", justifyContent: "center", alignItems: "flex-start", gap: 7 },
-  controlButton: { width: 56, height: 64, borderRadius: 18, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: "rgba(255,255,255,.17)" },
+  mainControls: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 4 },
+  controlButton: { width: 50, minHeight: 68, alignItems: "center", justifyContent: "center", gap: 4 },
+  controlIcon: { width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,.17)" },
   controlActive: { backgroundColor: "rgba(240,101,74,.84)" },
   controlLabel: { color: "#FFFFFF", fontSize: 9, fontFamily: "Inter_600SemiBold" },
-  endCallPressable: { width: 58, minHeight: 64, alignItems: "center", justifyContent: "center", gap: 4 },
-  endCallButton: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
+  endCallPressable: { width: 68, minHeight: 86, alignItems: "center", justifyContent: "center", gap: 4 },
+  endCallButton: { width: 68, height: 68, borderRadius: 34, alignItems: "center", justifyContent: "center" },
   hangupIcon: { transform: [{ rotate: "135deg" }] },
   cameraOffNote: { color: "rgba(255,255,255,.88)", fontSize: 11, lineHeight: 15, textAlign: "center", fontFamily: "Inter_500Medium", paddingHorizontal: 8 },
   controlError: { color: "#FFFFFF", fontSize: 11, lineHeight: 15, textAlign: "center", fontFamily: "Inter_500Medium", paddingHorizontal: 8 },
