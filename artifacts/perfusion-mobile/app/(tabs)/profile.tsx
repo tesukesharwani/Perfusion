@@ -1068,9 +1068,26 @@ function ProviderMyProfile() {
             <ProfileLink icon="lock" title="Change Password" colors={colors} onPress={() => router.push("/change-password" as never)} />
             <ProfileLink icon="help-circle" title="Help & Support" colors={colors} onPress={() => router.push("/help-support" as never)} />
           </View>
-          <Pressable testID="account-logout" onPress={doLogout} disabled={loggingOut} style={providerProfileStyles.logoutArea}>
-            <Text style={[providerProfileStyles.logoutText, { color: colors.mutedForeground }]}>{loggingOut ? "Logging out…" : "Log Out"}</Text>
-          </Pressable>
+          <View style={providerProfileStyles.logoutArea}>
+            <Pressable
+              testID="account-logout"
+              onPress={doLogout}
+              disabled={loggingOut}
+              style={({ pressed }) => [
+                styles.logoutButton,
+                {
+                  backgroundColor: `${colors.destructive}10`,
+                  borderColor: `${colors.destructive}25`,
+                  opacity: pressed || loggingOut ? 0.7 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="log-out-outline" size={20} color={colors.destructive} />
+              <Text style={[styles.logoutText, { color: colors.destructive }]}>
+                {loggingOut ? "Signing out..." : "Sign Out"}
+              </Text>
+            </Pressable>
+          </View>
         </>
       )}
       <Modal visible={!!selectedPortfolioPhoto} transparent animationType="fade" onRequestClose={closePortfolioPhotoViewer}>
@@ -1390,7 +1407,7 @@ const providerProfileStyles = StyleSheet.create({
   linkIcon: { width: 36, height: 36, borderRadius: 11, alignItems: "center", justifyContent: "center" },
   linkTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   linkSubtitle: { fontSize: 11, marginTop: 2 },
-  logoutArea: { alignItems: "center", paddingTop: 15, paddingHorizontal: 24 },
+  logoutArea: { paddingTop: designTokens.spacing.lg, paddingHorizontal: designTokens.spacing.gutter },
   logoutText: { fontSize: 12, fontFamily: "Inter_600SemiBold", paddingVertical: 6 },
   modalBackdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.38)" },
   passwordModal: { borderTopLeftRadius: designTokens.radius.sheet, borderTopRightRadius: designTokens.radius.sheet, padding: 22, paddingBottom: 34 },
