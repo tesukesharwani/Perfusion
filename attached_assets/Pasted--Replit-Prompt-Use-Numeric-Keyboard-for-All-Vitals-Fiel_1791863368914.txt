@@ -1,0 +1,96 @@
+### Replit Prompt — Use Numeric Keyboard for All Vitals Fields
+
+Fix ONLY the keyboard/input type issue in the existing "Add Vitals" section of the Perfusion mobile application.
+
+## Current Issue
+
+On the Seeker side, when adding patient vitals, the following fields are available:
+
+- BP
+- Heart rate
+- Resp. rate
+- GCS
+- Intake (mL)
+- Output (mL)
+- UO (mL/hr)
+
+Currently, when I tap the **BP** field, the normal/full keyboard opens.
+
+However, when I tap the other vitals fields, they correctly open the numeric keyboard.
+
+This is inconsistent and makes the vitals entry experience unnecessarily awkward.
+
+## Required Fix
+
+Make the **BP field use the same numeric keyboard/input configuration as the other numeric vitals fields**.
+
+Specifically, when tapping:
+
+- BP
+- Heart rate
+- Resp. rate
+- GCS
+- Intake (mL)
+- Output (mL)
+- UO (mL/hr)
+
+they should all open the appropriate **numeric keyboard**, consistently.
+
+The BP field should behave like the existing Heart rate / Resp. rate / GCS / Intake / Output / UO fields in terms of keyboard/input type.
+
+### Important
+
+Do NOT change the actual BP input format or validation unless it is strictly required for the numeric keyboard to work.
+
+BP currently accepts a value such as:
+
+`128/82`
+
+The `/` character must continue to be supported if the existing BP field is designed to accept systolic/diastolic values in that format.
+
+Use the appropriate React Native keyboard/input configuration that allows the existing BP format to continue working while presenting a numeric-oriented keyboard.
+
+## Strict Scope
+
+This is ONLY an input keyboard/UI behavior fix.
+
+Do NOT change:
+
+- Vitals calculations
+- BP validation
+- Vitals validation rules
+- Data format
+- API calls
+- Database behavior
+- Vitals submission
+- Vitals display
+- Vitals history
+- Any labels
+- Any field sizes
+- Any field styling
+- Any colors
+- Any layout
+- Any other Seeker UI
+- Provider functionality
+- Any unrelated input fields
+
+Do NOT redesign the Add Vitals screen.
+
+Do NOT refactor unrelated code.
+
+## Verification
+
+After making the change:
+
+1. Open Add Vitals as a Seeker.
+2. Tap BP → verify the numeric-oriented keyboard opens.
+3. Verify `128/82` or the existing BP format can still be entered correctly.
+4. Tap Heart rate → numeric keyboard remains correct.
+5. Tap Resp. rate → numeric keyboard remains correct.
+6. Tap GCS → numeric keyboard remains correct.
+7. Tap Intake → numeric keyboard remains correct.
+8. Tap Output → numeric keyboard remains correct.
+9. Tap UO → numeric keyboard remains correct.
+10. Verify existing values, validation, saving, and submission work exactly as before.
+
+IMPORTANT: This is a very small, surgical UI/input configuration fix. The ONLY intended change is making the BP field use the same appropriate numeric keyboard behavior as the other vitals fields. Do not change anything else.
