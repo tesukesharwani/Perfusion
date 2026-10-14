@@ -145,7 +145,12 @@ export async function initializeNativeCalls(
   handlers: NativeCallHandlers,
 ): Promise<() => void> {
   const calls = await getCallsModule();
-  if (!calls) return () => {};
+  if (!calls) {
+    if (Platform.OS === "android") {
+      console.warn("[native-calls] Native call push integration is unavailable in this build");
+    }
+    return () => {};
+  }
 
   const subscriptions = [
     calls.addVoIPPushTokenUpdatedListener((event) => {
@@ -186,6 +191,17 @@ export async function initializeNativeCalls(
   }
 
   return () => subscriptions.forEach((subscription) => subscription.remove());
+}
+
+/** Reuse the native SDK token after foreground resume; never substitute an Expo token. */
+export async function refreshNativeCallPushToken(
+  onToken: NativeCallHandlers["onToken"],
+): Promise<void> {
+  const calls = await getCallsModule();
+  if (!calls) return;
+  calls.registerVoIPPush();
+  const currentToken = calls.getVoIPPushToken();
+  if (currentToken) await onToken(currentToken.token, currentToken.type);
 }
 
 export async function deregisterNativeCallToken(): Promise<void> {

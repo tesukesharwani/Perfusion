@@ -21,7 +21,9 @@ import {
   initializeNativeCalls,
   openFullScreenCallSettings,
   reportNativeIncomingCall,
+  refreshNativeCallPushToken,
 } from "@/lib/native-calls";
+import { createNativeCallRegistration } from "@/lib/native-call-registration";
 import { getPushDeviceId } from "@/lib/push-device";
 
 export interface IncomingCallData {
@@ -86,6 +88,8 @@ async function getRequiredInstallationId(): Promise<string> {
 
 export function CallProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
+  const registrationUserIdRef = useRef(user?.id);
+  registrationUserIdRef.current = user?.id;
   const queryClient = useQueryClient();
   const [incomingCall, setIncomingCall] = useState<IncomingCallData | null>(
     null
@@ -455,6 +459,16 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
     let cleanup = () => {};
     let cancelled = false;
+    const registration = createNativeCallRegistration(
+      Platform.OS,
+      () => !cancelled && registrationUserIdRef.current === user.id,
+    );
+    const pushAppState = AppState.addEventListener("change", (state) => {
+      if (Platform.OS !== "android" || state !== "active" || cancelled) return;
+      refreshNativeCallPushToken(registration.register).catch(() => {
+        if (!cancelled) console.warn("[native-calls] Could not refresh native call push registration");
+      });
+    });
     initializeNativeCalls({
       onAnswered: async (bookingId, sessionGeneration) => {
         if (cancelled) return;
@@ -522,19 +536,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         }
         setIncomingCall(null);
       },
-      onToken: async (token, tokenType) => {
-        const deviceId = await getPushDeviceId();
-        if (cancelled) return;
-        await apiFetch("/api/push/mobile-token", {
-          method: "POST",
-          body: JSON.stringify({
-            token,
-            platform: Platform.OS,
-            tokenType,
-            deviceId,
-          }),
-        });
-      },
+      onToken: registration.register,
     }).then((dispose) => {
       if (cancelled) dispose();
       else cleanup = dispose;
@@ -544,6 +546,8 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       cancelled = true;
+      registration.dispose();
+      pushAppState.remove();
       cleanup();
     };
   }, [user?.id, user?.role]);

@@ -45,8 +45,12 @@ export function IncomingCallOverlay({ callEvent, onDismiss }: Props) {
       onDismiss();
       // callerRole tells us who called; recipient is the opposite role
       const returnTo = callEvent.callerRole === "provider" ? "/user/orders" : "/provider/bookings";
-      // Use videoRoomUrl from accept response if available (more up-to-date), fall back to event
-      const roomUrl = data?.videoRoomUrl || callEvent.videoRoomUrl || "";
+      const mediaRoomUrl = data?.videoRoomUrl || callEvent.videoRoomUrl || "";
+      // The page resolves a booking before fetching generation-specific media credentials.
+      // A temporary Stream session URL is not a booking lookup link.
+      const roomUrl = data?.mediaProvider === "stream" || mediaRoomUrl.startsWith("stream://default/")
+        ? `stream://booking/${callEvent.bookingId}`
+        : mediaRoomUrl;
       // accepted=true tells video-room to skip precall and go straight to connected
       const voiceParam = callEvent.callType === "voice" ? "&voice=true" : "";
       const acceptedGeneration = data?.sessionGeneration || sessionGeneration;

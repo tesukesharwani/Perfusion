@@ -4,6 +4,13 @@ const appBasePath = new URL(self.registration.scope).pathname.replace(/\/$/, "")
 const caseFilePath = (bookingId) =>
   `${appBasePath}/case-file/${encodeURIComponent(bookingId)}`;
 
+const incomingCallPath = (bookingId, videoRoomUrl, mediaProvider, sessionGeneration, returnTo) => {
+  const bookingLink = mediaProvider === "stream" || videoRoomUrl?.startsWith("stream://default/")
+    ? `stream://booking/${bookingId}`
+    : videoRoomUrl;
+  return `${appBasePath}/video/${encodeURIComponent(bookingLink)}?returnTo=${returnTo}&accepted=true&sessionGeneration=${encodeURIComponent(sessionGeneration)}`;
+};
+
 self.addEventListener("install", (event) => {
   self.skipWaiting();
 });
@@ -143,7 +150,7 @@ self.addEventListener("push", (event) => {
         serviceName: payload.serviceName,
         callType: payload.callType,
         installationId: payload.installationId || payload.callbackInstallationId || callbackInstallationId,
-        url: `/video/${encodeURIComponent(videoRoomUrl)}?returnTo=${returnTo}&accepted=true&sessionGeneration=${encodeURIComponent(sessionGeneration)}`,
+        url: incomingCallPath(bookingId, videoRoomUrl, payload.mediaProvider, sessionGeneration, returnTo),
       },
       actions: [
         { action: "accept", title: "Accept" },
@@ -327,7 +334,12 @@ self.addEventListener("notificationclick", (event) => {
   }
 
   // Accept or click — open the video room
-  const targetUrl = url || "/user/orders";
+  // Rebuild Stream links here too, including notifications created by the old worker.
+  const targetUrl = data.type === "incoming_call" && bookingId && sessionGeneration &&
+    (data.mediaProvider === "stream" || videoRoomUrl?.startsWith("stream://default/"))
+    ? incomingCallPath(bookingId, videoRoomUrl, data.mediaProvider, sessionGeneration,
+        data.callerRole === "seeker" ? "/provider/bookings" : "/user/orders")
+    : url || "/user/orders";
 
   event.waitUntil(
     (async () => {
