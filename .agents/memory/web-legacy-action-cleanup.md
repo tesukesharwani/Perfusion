@@ -14,3 +14,9 @@ The user explicitly deferred decisions on video-call Reports/Chat/Case File uplo
 **Why:** These audited areas contain distinct functions or uncertain overlap; the user requested another discussion after the approved cleanup.
 
 **How to apply:** Do not treat approval to remove older authoring controls as permission to consolidate or remove these deferred features.
+
+For the document-panel review, the user identified two intended sources of patient reports/treatment charts: uploads in the new-consultation booking form, and files uploaded in Case File Chat by either participant on Web or Mobile. Any additional upload entry point must be flagged before proposing removal or consolidation.
+
+**Why:** The user wants the Reports panel's actual sources explained, rather than assuming separate endpoints represent distinct required features.
+
+**How to apply:** Trace booking and chat uploads together; distinguish uploaded patient documents from signed/generated Clinical Advisory records. Investigation alone does not authorize removing additional paths.
