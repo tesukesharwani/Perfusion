@@ -9,7 +9,7 @@ Use Advise as the Web clinical-authoring entry point. The user approved hiding o
 
 **How to apply:** Keep future cleanup Web-local and preserve distinct historical records and their downloads.
 
-The user explicitly deferred decisions on the already-hidden dashboard New Booking section, historical details/download access, and voice/video call controls. Leave these unchanged until reviewed again with the user.
+The user explicitly deferred decisions on historical details/download access and voice/video call controls. Leave these unchanged until reviewed again with the user.
 
 **Why:** These audited areas contain distinct functions or uncertain overlap; the user requested another discussion after the approved cleanup.
 
@@ -38,3 +38,9 @@ Keep all existing read-only Clinical Summary shortcuts in the Web Case File.
 **Why:** After reviewing their shared destination, the user explicitly chose to keep the shortcuts unchanged.
 
 **How to apply:** Do not consolidate these entry points as part of duplicate-action cleanup without new approval.
+
+Keep the dashboard New Booking section hidden, with its implementation available for restoration.
+
+**Why:** During the sequential review, the user moved on after the recommendation to leave the already-hidden section unchanged.
+
+**How to apply:** Preserve the top-header New Consultation entry and the hidden section's booking and lab functionality.
