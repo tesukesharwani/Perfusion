@@ -9,7 +9,7 @@ Use Advise as the Web clinical-authoring entry point. The user approved hiding o
 
 **How to apply:** Keep future cleanup Web-local and preserve distinct historical records and their downloads.
 
-The user explicitly deferred decisions on historical details/download access and voice/video call controls. Leave these unchanged until reviewed again with the user.
+The user explicitly deferred decisions on voice/video call controls. Leave these unchanged until reviewed again with the user.
 
 **Why:** These audited areas contain distinct functions or uncertain overlap; the user requested another discussion after the approved cleanup.
 
@@ -44,3 +44,9 @@ Keep the dashboard New Booking section hidden, with its implementation available
 **Why:** During the sequential review, the user moved on after the recommendation to leave the already-hidden section unchanged.
 
 **How to apply:** Preserve the top-header New Consultation entry and the hidden section's booking and lab functionality.
+
+Keep historical consultation details and advisory downloads accessible alongside newer Case File Chat advisories.
+
+**Why:** The user moved on after the explanation that older signed records are not fully replaced by newer Chat advisories.
+
+**How to apply:** Do not remove access to historical records as duplicate UI without separate approval.
