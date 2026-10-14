@@ -50,3 +50,9 @@ Keep historical consultation details and advisory downloads accessible alongside
 **Why:** The user moved on after the explanation that older signed records are not fully replaced by newer Chat advisories.
 
 **How to apply:** Do not remove access to historical records as duplicate UI without separate approval.
+
+Hide Patient Details, View Reports and View Treatment Chart shortcuts in the Web Provider Dashboard consultation card's expanded actions.
+
+**Why:** The user identified these older shortcuts as unnecessary; Case File remains the primary entry for patient details and documents.
+
+**How to apply:** Include the corresponding empty-state buttons in the hidden UI. Preserve signed-record viewing, post-consultation controls, Case File, Advise, Mobile and backend behavior.

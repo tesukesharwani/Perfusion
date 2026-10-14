@@ -53,6 +53,8 @@ import { ConsultantSlotEditor } from "@/components/consultant-slot-editor";
 
 // Keep legacy editors intact; new authoring uses Case File → Advise.
 const SHOW_LEGACY_SUMMARY_AUTHORING = false;
+// Patient details and documents are available through Case File.
+const SHOW_LEGACY_DETAIL_SHORTCUTS = false;
 
 interface ActiveConsultation extends Booking {
   seekerHospitalName: string;
@@ -684,6 +686,7 @@ function ActiveConsultationCard({
             </Button>
           )}
 
+          {SHOW_LEGACY_DETAIL_SHORTCUTS && <>
           <PatientDetailsDialog
             booking={booking}
             trigger={
@@ -744,6 +747,7 @@ function ActiveConsultationCard({
               No Treatment Chart
             </Button>
           )}
+          </>}
         </div>
       )}
     </div>
