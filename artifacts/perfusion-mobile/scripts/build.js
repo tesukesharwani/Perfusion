@@ -196,8 +196,9 @@ async function startMetro(expoPublicDomain, expoPublicReplId) {
 
 async function downloadFile(url, outputPath) {
   const controller = new AbortController();
-  const fiveMinMS = 5 * 60 * 1_000;
-  const timeoutId = setTimeout(() => controller.abort(), fiveMinMS);
+  // A cold production bundle is compiled before Metro can send its response.
+  const bundleTimeoutMS = 15 * 60 * 1_000;
+  const timeoutId = setTimeout(() => controller.abort(), bundleTimeoutMS);
 
   try {
     console.log(`Downloading: ${url}`);
@@ -222,7 +223,7 @@ async function downloadFile(url, outputPath) {
     }
 
     if (error.name === "AbortError") {
-      throw new Error(`Download timeout after 5m: ${url}`);
+      throw new Error(`Download timeout after 15m: ${url}`);
     }
     throw error;
   } finally {
@@ -523,10 +524,12 @@ async function main() {
 
   await startMetro(domain, expoPublicReplId);
 
-  const downloadTimeout = 600000;
+  // Allow both sequential platform bundles plus the manifest requests.
+  const downloadTimeout = 35 * 60 * 1_000;
   const downloadPromise = downloadBundlesAndManifests(timestamp);
+  let overallTimeoutId;
   const timeoutPromise = new Promise((_, reject) => {
-    setTimeout(() => {
+    overallTimeoutId = setTimeout(() => {
       reject(
         new Error(
           `Overall download timeout after ${downloadTimeout / 1000} seconds. ` +
@@ -536,7 +539,12 @@ async function main() {
     }, downloadTimeout);
   });
 
-  const manifests = await Promise.race([downloadPromise, timeoutPromise]);
+  let manifests;
+  try {
+    manifests = await Promise.race([downloadPromise, timeoutPromise]);
+  } finally {
+    clearTimeout(overallTimeoutId);
+  }
 
   console.log("Processing assets...");
   const assets = extractAssets(timestamp);
