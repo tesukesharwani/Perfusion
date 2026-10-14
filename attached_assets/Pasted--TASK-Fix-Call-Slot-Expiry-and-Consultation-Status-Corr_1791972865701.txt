@@ -1,0 +1,40 @@
+## TASK: Fix Call Slot Expiry and Consultation Status Correlation on Web
+
+**Reference implementation:** The existing mobile app already implements this behavior correctly. Inspect its implementation and use it as the source of truth for the web app.
+
+### Required behavior
+
+**1. Call availability**
+- Audio Call and Video Call options must remain available for up to **24 hours from the consultation's call-start time**.
+- Do not disable calls merely because the originally scheduled slot has ended.
+- While the consultation status is **Ongoing**, both Audio Call and Video Call must remain available, regardless of the original slot time, subject to the 24-hour limit.
+- When the Provider changes the consultation status to **Paused**, both calling options must become unavailable for the duration of the pause.
+- When the Provider resumes the consultation by changing the status back to **Ongoing**, both calling options must become available again, provided the 24-hour limit has not expired.
+- After 24 hours from the defined call-start time, automatically change the consultation status to **Completed** and disable both Audio Call and Video Call options.
+
+**2. Status and timer correlation**
+- Ensure the consultation status, 24-hour timer, and call-button availability remain correctly synchronized.
+- The original scheduled slot ending must not automatically disable calls or mark the consultation Completed.
+- Pausing and resuming must not incorrectly reset or extend the 24-hour limit.
+- Preserve the existing definition of call-start time used by the working mobile implementation.
+
+### Implementation approach
+
+1. Trace the working mobile implementation to identify the exact status transitions, timer calculation, and call-availability rules.
+2. Compare these with the web implementation and identify the actual discrepancy.
+3. Make the smallest targeted change to align web behavior with mobile.
+4. Check whether the relevant status logic, APIs, backend services, or database fields are shared between platforms.
+
+### Mandatory Mobile ↔ Web impact check
+
+Before changing code, explain:
+- What you understood and the root cause of the discrepancy.
+- How the mobile app currently implements the behavior.
+- What you propose to change on web.
+- Whether any shared logic or backend changes could affect mobile, and how you will protect its working behavior.
+
+Do not modify the mobile app or unrelated functionality.
+
+**Wait for my confirmation before implementation.**
+
+Do not spend time testing after implementation—I will test it myself.
