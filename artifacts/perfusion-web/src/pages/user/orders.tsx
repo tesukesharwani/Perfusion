@@ -24,6 +24,9 @@ import { ExternalLink, Image as ImageIcon, Maximize2 } from "lucide-react";
 import { MobilePdfViewer } from "@/components/mobile-pdf-viewer";
 import "../clinical-consultations.css";
 
+// Keep legacy handlers intact without exposing an additional upload dialog.
+const SHOW_LEGACY_UPLOAD_UI = false;
+
 const typeIcons: Record<BookingType, typeof FlaskConical> = {
   lab: FlaskConical,
   consultation: Stethoscope,
@@ -985,7 +988,7 @@ export default function OrdersPage() {
         </div>
       </div>
 
-      <Dialog open={showUploadDialog} onOpenChange={setShowUploadDialog}>
+      <Dialog open={SHOW_LEGACY_UPLOAD_UI && showUploadDialog} onOpenChange={setShowUploadDialog}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Upload {uploadCategory === "reports" ? "Reports" : "Treatment Charts"}</DialogTitle>

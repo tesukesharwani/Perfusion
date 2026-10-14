@@ -39,6 +39,8 @@ import type { Booking, PrescriptionReview } from "@shared/schema";
 
 // Temporary Web-only visibility switch; retain both booking entry points for restoration.
 const SHOW_NEW_BOOKING_SECTION = false;
+// Consultation uploads belong to the booking form and Case File Chat.
+const SHOW_LEGACY_UPLOAD_UI = false;
 
 interface ActiveConsultation extends Booking {
   consultantSpecialization: string | null;
@@ -537,6 +539,7 @@ export default function UserDashboard() {
                           )}
 
 
+                          {SHOW_LEGACY_UPLOAD_UI && <>
                           <Button
                             size="sm"
                             variant="outline"
@@ -568,6 +571,7 @@ export default function UserDashboard() {
                             <ClipboardList className="h-4 w-4" />
                             Upload Treatment Chart
                           </Button>
+                          </>}
                         </div>
                       )}
                     </div>
@@ -687,7 +691,7 @@ export default function UserDashboard() {
         </section>
       </div>
 
-      <Dialog open={showUploadDialog} onOpenChange={(open) => { setShowUploadDialog(open); if (!open) { setUploadBooking(null); setPendingFiles([]); } }}>
+      <Dialog open={SHOW_LEGACY_UPLOAD_UI && showUploadDialog} onOpenChange={(open) => { setShowUploadDialog(open); if (!open) { setUploadBooking(null); setPendingFiles([]); } }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{uploadCategory === "reports" ? "Upload Reports" : "Upload Treatment Chart"}</DialogTitle>

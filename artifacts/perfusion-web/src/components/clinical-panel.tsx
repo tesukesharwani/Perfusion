@@ -378,53 +378,19 @@ export function ClinicalPanel({ booking, isProvider, inCallDocs, onDocUploaded }
         </div>
 
         {/* ── In-call Documents ────────────────────────────────── */}
+        {inCallDocs.length > 0 && (
         <div className="px-4 pt-4 pb-6">
           <div className="flex items-center justify-between mb-3">
             <SectionHeading>
               In-call Documents{inCallDocs.length > 0 ? ` (${inCallDocs.length})` : ""}
             </SectionHeading>
-            {!isProvider && (
-              <>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  className="hidden"
-                  accept="*/*"
-                  onChange={handleUpload}
-                  data-testid="input-incall-file"
-                />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-7 text-xs gap-1.5 mb-3"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploading}
-                  data-testid="button-upload-incall-doc"
-                >
-                  {uploading
-                    ? <Loader2 className="h-3 w-3 animate-spin" />
-                    : <Upload className="h-3 w-3" />
-                  }
-                  {uploading ? "Uploading…" : "Upload Document"}
-                </Button>
-              </>
-            )}
           </div>
 
-          {uploadError && (
-            <p className="text-xs text-destructive mb-3">{uploadError}</p>
-          )}
-
-          {inCallDocs.length === 0 ? (
-            isProvider
-              ? <p className="text-xs text-muted-foreground italic">Waiting for seeker to share documents…</p>
-              : <p className="text-xs text-muted-foreground italic">Documents you upload during the call will appear here.</p>
-          ) : (
-            inCallDocs.map((doc, i) => (
+          {inCallDocs.map((doc, i) => (
               <InlineDocument key={doc.url + i} url={doc.url} label={doc.name} />
-            ))
-          )}
+          ))}
         </div>
+        )}
 
       </div>
     </div>

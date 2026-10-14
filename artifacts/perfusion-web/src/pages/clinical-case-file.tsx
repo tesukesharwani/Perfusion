@@ -168,7 +168,6 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
   const [dialog, setDialog] = useState<DialogView>(null);
   const [messageDraft, setMessageDraft] = useState("");
   const [advisoryDraft, setAdvisoryDraft] = useState("");
-  const [advisoryPdf, setAdvisoryPdf] = useState<File | null>(null);
   const [vitalDraft, setVitalDraft] = useState<VitalDraft>(emptyVitalDraft);
   const [selectedDeviceId, setSelectedDeviceId] = useState("");
   const [callStarting, setCallStarting] = useState(false);
@@ -553,14 +552,13 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
   };
 
   const submitAdvisory = () => {
-    if (!caps?.canComposeAdvisory || readOnly || (!advisoryDraft.trim() && !advisoryPdf) || advisoryMutation.isPending) return;
+    if (!caps?.canComposeAdvisory || readOnly || !advisoryDraft.trim() || advisoryMutation.isPending) return;
     advisoryMutation.mutate({
       bookingId,
-      data: { narrative: advisoryDraft.trim() || undefined, file: advisoryPdf || undefined },
+      data: { narrative: advisoryDraft.trim() },
     }, {
       onSuccess: () => {
         setAdvisoryDraft("");
-        setAdvisoryPdf(null);
         setDialog(null);
         toast({ title: "Clinical Advisory signed and added" });
       },
@@ -980,23 +978,10 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
               <div className="cf-modal-body">
                 <p className="cf-dialog-note">Free-text clinical narrative only. Published entries and their signed PDFs become immutable records.</p>
                 <textarea className="min-h-40 w-full resize-y rounded-xl border border-[#F0E8E2] bg-white p-3 text-sm leading-relaxed text-[#2E2220] outline-none focus:border-[#F0654A]" value={advisoryDraft} onChange={(event) => setAdvisoryDraft(event.target.value)} maxLength={20000} placeholder="Write the clinical advisory…" aria-label="Clinical Advisory narrative" />
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                  <label className="cf-secondary-button cursor-pointer"><Paperclip size={14} /> {advisoryPdf ? advisoryPdf.name : "Attach signed PDF"}
-                    <input className="hidden" type="file" accept="application/pdf,.pdf" onChange={(event) => {
-                      const file = event.target.files?.[0] || null;
-                      if (file && (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf"))) {
-                        toast({ title: "PDF required", description: "Only a signed PDF can be added to the advisory trail.", variant: "destructive" });
-                        return;
-                      }
-                      setAdvisoryPdf(file);
-                    }} />
-                  </label>
-                  {advisoryPdf && <button className="text-xs font-semibold text-[#7A2E4D] underline" type="button" onClick={() => setAdvisoryPdf(null)}>Remove PDF</button>}
-                </div>
                 {advisoryMutation.isError && <p className="mt-3 text-xs text-destructive" role="alert">The advisory was not published. Your text remains here; please retry.</p>}
                 <div className="cf-modal-actions">
                   <button className="cf-secondary-button" type="button" onClick={() => setDialog(null)}>Cancel</button>
-                  <button className="cf-primary-button" type="button" onClick={submitAdvisory} disabled={advisoryMutation.isPending || (!advisoryDraft.trim() && !advisoryPdf)}>{advisoryMutation.isPending ? "Publishing…" : "Sign & publish"} <ShieldCheck size={14} /></button>
+                  <button className="cf-primary-button" type="button" onClick={submitAdvisory} disabled={advisoryMutation.isPending || !advisoryDraft.trim()}>{advisoryMutation.isPending ? "Publishing…" : "Sign & publish"} <ShieldCheck size={14} /></button>
                 </div>
               </div>
             )}

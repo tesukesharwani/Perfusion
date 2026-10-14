@@ -9,7 +9,7 @@ Use Advise as the Web clinical-authoring entry point. The user approved hiding o
 
 **How to apply:** Keep future cleanup Web-local and preserve distinct historical records and their downloads.
 
-The user explicitly deferred decisions on video-call Reports/Chat/Case File uploads, Case File Advise versus advisory-history access, read-only Clinical Summary shortcuts, the already-hidden dashboard New Booking section, historical details/download access, and voice/video call controls. Leave these unchanged until reviewed again with the user.
+The user explicitly deferred decisions on Case File Advise versus advisory-history access, read-only Clinical Summary shortcuts, the already-hidden dashboard New Booking section, historical details/download access, and voice/video call controls. Leave these unchanged until reviewed again with the user.
 
 **Why:** These audited areas contain distinct functions or uncertain overlap; the user requested another discussion after the approved cleanup.
 
@@ -19,4 +19,10 @@ For the document-panel review, the user identified two intended sources of patie
 
 **Why:** The user wants the Reports panel's actual sources explained, rather than assuming separate endpoints represent distinct required features.
 
-**How to apply:** Trace booking and chat uploads together; distinguish uploaded patient documents from signed/generated Clinical Advisory records. Investigation alone does not authorize removing additional paths.
+**How to apply:** Trace booking and chat uploads together; distinguish uploaded patient documents from signed/generated Clinical Advisory records.
+
+The user approved removing additional Web upload UI in the video-call Reports panel and Seeker dashboard, disabling the retained Consultations upload dialog, and removing the optional signed-PDF picker from Web Advise. Advise remains text-only on Web with generated signed PDFs; historical documents remain viewable. Mobile and shared upload endpoints must remain unchanged.
+
+**Why:** Only booking-form and Case File Chat upload entry points should remain on Web. Existing documents must not disappear as a side effect of removing older controls.
+
+**How to apply:** Keep the Reports panel read-only for existing files, preserve chat/booking uploads and advisory history, and do not extend this approval to Mobile or backend enforcement.
