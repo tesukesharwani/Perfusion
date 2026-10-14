@@ -1,0 +1,47 @@
+## TASK: Improve Provider Availability Management on the Web App
+
+### Target platform: Web app only
+
+**Reference:** Inspect the existing mobile app's Provider availability interface and use it as a reference for organizing slots. Do not modify mobile.
+
+### 1. Improve slot organization
+
+**Current issue:** Provider → Dashboard and Profile → Availability displays all slots together, making them difficult to read and manage.
+
+**Required behavior:**
+- Organize availability slots by day of the week rather than displaying all slots together.
+- Use the mobile app's existing design and behavior as a reference wherever appropriate.
+- Let the Provider select or configure slots for an individual day.
+- Provide an option to **copy the selected day's slot configuration to all days**.
+- Use a dropdown for **Availability** so that only the relevant day's slots are displayed at a time, instead of showing everything simultaneously.
+- Preserve the ability to view and manage availability for every day.
+
+### 2. Keep Availability exclusively in Profile
+
+- Remove or hide the Availability section from the Provider Dashboard.
+- Keep Availability accessible through **Provider → Profile → Availability**.
+- This is a UI/navigation change only. Do not delete availability components, data, APIs, or scheduling logic.
+
+### 3. Preserve existing functionality
+
+- Preserve existing saved slots, availability rules, time zones, booking eligibility, and consultation scheduling behavior.
+- Ensure copying a day's configuration changes only the intended availability records and does not accidentally overwrite unrelated settings.
+- Do not introduce new scheduling rules or change how bookings use provider availability.
+- Do not add any consumer-facing messages that I have not explicitly requested.
+
+### 4. Before implementation — mandatory checks
+
+First confirm:
+
+1. Your understanding and the relevant web components.
+2. How the mobile app currently organizes Provider availability.
+3. The root cause of the current cluttered display.
+4. Whether availability components, APIs, backend services, database logic, or dependencies are shared between web and mobile.
+5. How you will isolate the web-only change and protect the working mobile app.
+6. How the copy-to-all-days action will preserve existing scheduling behavior.
+
+**Do not change any code yet. Wait for my confirmation before implementation.**
+
+Make the smallest targeted change. Do not refactor unrelated code.
+
+**Do not spend time testing after implementation—I will test it myself.**
