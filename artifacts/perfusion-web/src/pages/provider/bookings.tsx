@@ -20,6 +20,9 @@ import type { Booking, BookingStatus, BookingType, Provider, PrescriptionReview 
 import { format } from "date-fns";
 import "../clinical-consultations.css";
 
+// Preserve legacy editor source and records without exposing old authoring actions.
+const SHOW_LEGACY_SUMMARY_AUTHORING = false;
+
 function docFileExt(url: string): string {
   return (url.split(".").pop() ?? "").toLowerCase().split("?")[0];
 }
@@ -647,14 +650,14 @@ export default function ProviderBookingsPage() {
                   </Button>
                 </div>
               </div>
-            ) : (
+            ) : SHOW_LEGACY_SUMMARY_AUTHORING ? (
               <Button size="sm" variant="default" className="w-full sm:w-auto mt-2" onClick={() => openPrescriptionDialog(booking)}>
                 <FileSignature className="mr-2 h-3.5 w-3.5" />
                 {(booking as any).prescriptionGeneratedAt ? "Edit Summary Draft" : "Generate Summary"}
               </Button>
-            )}
+            ) : null}
 
-            {(booking as any).prescriptionApprovedAt && getPostRxStatus(booking as any).inWindow && (
+            {SHOW_LEGACY_SUMMARY_AUTHORING && (booking as any).prescriptionApprovedAt && getPostRxStatus(booking as any).inWindow && (
               <Button size="sm" variant="outline" className="w-full sm:w-auto mt-2 text-violet-600 border-violet-200" onClick={() => {
                 setReviewBooking(booking);
                 setReviewDiagnosis(booking.prescriptionDiagnosis || "");

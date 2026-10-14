@@ -319,7 +319,7 @@ export default function OrdersPage() {
 
   const BookingCard = ({ booking, key }: { booking: Booking, key?: string }) => {
     const Icon = typeIcons[booking.bookingType as BookingType];
-    const canFollowUp = booking.bookingType === "consultation" &&
+    const canFollowUp = !booking.patientId && booking.bookingType === "consultation" &&
       booking.createdAt &&
       differenceInDays(new Date(), new Date(booking.createdAt)) < 7 &&
       !["cancelled"].includes(booking.status);
@@ -466,7 +466,7 @@ export default function OrdersPage() {
         {reviews.map((r) => (
           <div key={r.id} className="rounded-md border border-indigo-200 bg-indigo-50/50 p-3 dark:border-indigo-900 dark:bg-indigo-950/20">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-medium">Review Summary #{r.reviewNumber}</p>
+              <p className="text-sm font-medium">Review Advisory #{r.reviewNumber}</p>
               <p className="text-xs text-muted-foreground">
                 {format(new Date(r.approvedAt), "MMM d, yyyy · h:mm a")}
               </p>
@@ -487,7 +487,7 @@ export default function OrdersPage() {
   const BookingDetails = ({ booking }: { booking: Booking }) => {
     const [, navigate] = useLocation();
     const { toast } = useToast();
-    const isWithinFollowUpWindow = booking.bookingType === "consultation" &&
+    const isWithinFollowUpWindow = !booking.patientId && booking.bookingType === "consultation" &&
       booking.createdAt &&
       differenceInDays(new Date(), new Date(booking.createdAt)) < 7;
 
@@ -935,7 +935,7 @@ export default function OrdersPage() {
                                           data-testid={`button-download-prescription-${b.id}`}
                                         >
                                           <Button size="sm" variant="default" className="h-7 text-xs gap-1">
-                                            <Download className="h-3 w-3" /> Complete Summary
+                                            <Download className="h-3 w-3" /> Complete Advisory History
                                           </Button>
                                         </a>
                                         <PrescriptionReviewTrail bookingId={b.id} compact />

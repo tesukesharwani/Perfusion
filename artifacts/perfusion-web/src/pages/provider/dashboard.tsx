@@ -51,6 +51,9 @@ import { Switch } from "@/components/ui/switch";
 import type { Booking, PrescriptionReview } from "@shared/schema";
 import { ConsultantSlotEditor } from "@/components/consultant-slot-editor";
 
+// Keep legacy editors intact; new authoring uses Case File → Advise.
+const SHOW_LEGACY_SUMMARY_AUTHORING = false;
+
 interface ActiveConsultation extends Booking {
   seekerHospitalName: string;
 }
@@ -472,7 +475,7 @@ function ReviewDownloads({ bookingId }: { bookingId: string }) {
             className="w-full gap-2 border-indigo-500/30 text-indigo-700 hover:bg-indigo-500/5"
           >
             <Download className="h-4 w-4" />
-            Review Summary #{r.reviewNumber}
+            Review Advisory #{r.reviewNumber}
           </Button>
         </a>
       ))}
@@ -662,13 +665,13 @@ function ActiveConsultationCard({
 
       {isExpanded && (
         <div id={`actions-${booking.id}`} className="px-4 pb-4 sm:px-6 sm:pb-6 space-y-4 pt-2 border-t">
-          <Button size="sm" className="w-full" onClick={() => onOpenSummary(booking)} data-testid={`button-generate-summary-${booking.id}`}>
+          {!!(booking as any).prescriptionApprovedAt && <Button size="sm" className="w-full" onClick={() => onOpenSummary(booking)} data-testid={`button-generate-summary-${booking.id}`}>
             <FileText className="mr-2 h-4 w-4" />
             {(booking as any).prescriptionApprovedAt ? "View Summary" : (booking as any).prescriptionGeneratedAt ? "Edit Draft" : "Generate Summary"}
-          </Button>
+          </Button>}
           <PostRxToggles booking={booking} />
 
-          {(booking as any).prescriptionApprovedAt && getPostRxStatus(booking as any).inWindow && (
+          {SHOW_LEGACY_SUMMARY_AUTHORING && (booking as any).prescriptionApprovedAt && getPostRxStatus(booking as any).inWindow && (
             <Button
               size="sm"
               variant="outline"

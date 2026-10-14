@@ -19,6 +19,9 @@ import type { Booking } from "@shared/schema";
 import { getCallWindow, toISTTimeString, getPostRxStatus } from "@/lib/call-window";
 import "./provider-call.css";
 
+// Web-only cleanup: retain legacy editors, but use the Advise workspace.
+const SHOW_LEGACY_SUMMARY_AUTHORING = false;
+
 type CallPhase =
   | "precall"
   | "ringing"
@@ -550,7 +553,7 @@ export default function VideoRoomPage() {
       switchPanel(current === "summary" ? "video" : "docs");
     } else {
       // Swiped RIGHT → summary panel (matches left-side button)
-      switchPanel(current === "docs" ? "video" : "summary");
+      switchPanel(current === "docs" || !SHOW_LEGACY_SUMMARY_AUTHORING ? "video" : "summary");
     }
   };
 
@@ -995,7 +998,7 @@ export default function VideoRoomPage() {
           </div>
 
           {/* ── Summary panel (slides in from left, provider only) — swipeable ── */}
-          {isProvider && (
+          {SHOW_LEGACY_SUMMARY_AUTHORING && isProvider && (
             <div
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
@@ -1070,7 +1073,7 @@ export default function VideoRoomPage() {
         <footer className="shrink-0 border-t bg-muted/30 px-3 py-2.5 flex flex-col items-center gap-2 z-20">
           {/* Navigation pills */}
           <div className="flex items-center gap-2">
-            {isProvider && (
+            {SHOW_LEGACY_SUMMARY_AUTHORING && isProvider && (
               <button
                 onClick={() => switchPanel("summary")}
                 data-testid="button-mobile-panel-summary"
@@ -1190,7 +1193,7 @@ export default function VideoRoomPage() {
           )}
 
           {/* Write Summary button — provider only */}
-          {isProvider && (
+          {SHOW_LEGACY_SUMMARY_AUTHORING && isProvider && (
             <Button
               variant={isSummaryConfirmed ? "outline" : "secondary"}
               size="sm"
@@ -1313,7 +1316,7 @@ export default function VideoRoomPage() {
       </footer>
 
       {/* Consultation Summary Dialog (desktop, provider only) */}
-      {isProvider && booking && (
+      {SHOW_LEGACY_SUMMARY_AUTHORING && isProvider && booking && (
         <Dialog open={showSummaryDialog} onOpenChange={setShowSummaryDialog}>
           <DialogContent className="max-w-xl max-h-[90vh] flex flex-col p-0">
             <DialogHeader className="px-6 pt-6 pb-2 shrink-0">

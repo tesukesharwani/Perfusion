@@ -69,7 +69,7 @@ function ReviewDownloads({ bookingId }: { bookingId: string }) {
             className="w-full gap-2 border-indigo-500/30 text-indigo-700 hover:bg-indigo-500/5"
           >
             <Download className="h-4 w-4" />
-            Review Summary #{r.reviewNumber}
+            Review Advisory #{r.reviewNumber}
           </Button>
         </a>
       ))}
@@ -529,7 +529,7 @@ export default function UserDashboard() {
                                   data-testid={`button-download-prescription-${booking.id}`}
                                 >
                                   <Download className="h-4 w-4" />
-                                  Download Consultation Summary
+                                  Download Clinical Advisory
                                 </Button>
                               </a>
                               <ReviewDownloads bookingId={booking.id} />
