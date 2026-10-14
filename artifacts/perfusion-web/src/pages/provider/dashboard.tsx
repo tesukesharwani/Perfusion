@@ -26,7 +26,9 @@ import {
   FolderOpen,
   ChevronDown,
 } from "lucide-react";
-import { getCallWindow, callWindowLabel, toISTTimeString, getPostRxStatus } from "@/lib/call-window";
+import { getPostRxStatus } from "@/lib/call-window";
+import { consultationCallsAvailable, consultationCallReason } from "@/lib/consultation-call-lifecycle";
+import { ConsultationStatusControl } from "@/components/consultation-status-control";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -310,29 +312,12 @@ function RevenueSection({ revenue, isLoading, label = "All earnings" }: { revenu
 function CallSeekerButton({ booking }: { booking: ActiveConsultation }) {
   const { toast } = useToast();
   const [, navigate] = useLocation();
-  const prescriptionApprovedAt = (booking as any).prescriptionApprovedAt;
-  const rxStatus = getPostRxStatus(booking as any);
-  const win = getCallWindow(booking as any);
   const callDevice = (booking as any).callbackDevice || (booking as any).assignedCallbackDevice;
   const hasAssignedCallbackDevice = !!((booking as any).callbackDeviceId || callDevice?.deviceId || callDevice?.id);
-  const canCall = prescriptionApprovedAt
-    ? rxStatus.inWindow && rxStatus.callsEnabled && hasAssignedCallbackDevice
-    : (booking as any).status === "booked" && win.open && hasAssignedCallbackDevice;
+  const canCall = consultationCallsAvailable(booking) && hasAssignedCallbackDevice;
   const disabledReason = !hasAssignedCallbackDevice
     ? "No call-back device is assigned to this consultation"
-    : prescriptionApprovedAt
-    ? !rxStatus.inWindow
-        ? "Post-consultation 24-hour window has expired"
-        : !rxStatus.callsEnabled
-          ? "Calls are disabled — toggle on from the post-consultation controls below"
-          : undefined
-    : (booking as any).status !== "booked"
-    ? "Only available for active (booked) consultations"
-    : win.reason === "before_window" && win.windowStart
-    ? `Call window opens at ${toISTTimeString(win.windowStart)} IST`
-    : win.reason === "expired"
-    ? "Slot has ended — contact admin to extend if needed"
-    : undefined;
+    : !canCall ? consultationCallReason(booking) : undefined;
   const callMutation = useMutation({
     mutationFn: () => apiRequest("POST", `/api/call/ring/${booking.id}`, { callType: "voice" }),
     onSuccess: () => {
@@ -434,7 +419,7 @@ function PostRxTogglesInner({ booking, expiresAt }: { booking: ActiveConsultatio
         <span className="text-xs text-muted-foreground">~{hoursLeft}h remaining</span>
       </div>
       <div className="grid grid-cols-3 gap-2">
-        {toggles.map(({ key, label, enabled, field }) => (
+        {toggles.filter(({ field }) => booking.bookingType !== "consultation" || field === "uploadsEnabled").map(({ key, label, enabled, field }) => (
           <button
             key={key}
             onClick={() => handleToggle(field)}
@@ -538,18 +523,15 @@ function ActiveConsultationCard({
         </div>
         <div className="provider-status-cell">
           <span className="field-label">Status</span>
-          <Badge variant="outline" className="text-xs uppercase bg-muted/30">{booking.status.replace(/_/g, " ")}</Badge>
+          <ConsultationStatusControl booking={booking} />
         </div>
         <div className="provider-actions-cell">
           <span className="field-label">Actions</span>
           <div className="perf-primary-actions" onClick={(event) => event.stopPropagation()}>
           <CallSeekerButton booking={booking} />
             {booking.videoRoomId ? (() => {
-              const prescriptionApprovedAt = (booking as any).prescriptionApprovedAt;
-              const rxStatus = getPostRxStatus(booking as any);
-              const win = getCallWindow(booking as any);
               const assigned = !!((booking as any).callbackDeviceId || (booking as any).callbackDevice?.deviceId || (booking as any).callbackDevice?.id || (booking as any).assignedCallbackDevice?.deviceId || (booking as any).assignedCallbackDevice?.id);
-              const videoOpen = assigned && (prescriptionApprovedAt ? rxStatus.inWindow && rxStatus.videoEnabled : win.open);
+              const videoOpen = assigned && consultationCallsAvailable(booking);
               if (videoOpen) {
                 return (
                   <TooltipProvider>
@@ -584,9 +566,7 @@ function ActiveConsultationCard({
                       >
                         <Video className="h-4 w-4 shrink-0" />
                         <span className="truncate">
-                          {prescriptionApprovedAt
-                            ? rxStatus.inWindow ? "Video Disabled" : "Consult Ended"
-                            : callWindowLabel(win)}
+                          {booking.status === "paused" ? "Paused" : booking.status === "completed" ? "Consult Ended" : "Video Unavailable"}
                         </span>
                       </Button>
                       </span>
@@ -594,15 +574,7 @@ function ActiveConsultationCard({
                     <TooltipContent>
                       {!assigned
                         ? "No call-back device is assigned to this consultation"
-                        : prescriptionApprovedAt
-                        ? rxStatus.inWindow
-                          ? "Video is disabled — toggle on from the post-consultation controls"
-                          : "Post-consultation 24-hour window has expired"
-                        : win.reason === "before_window" && win.windowStart
-                        ? `Call opens at ${toISTTimeString(win.windowStart)} IST`
-                        : win.reason === "expired" && win.windowEnd
-                        ? `Slot ended at ${toISTTimeString(win.windowEnd)} IST`
-                        : "Call window is not active"}
+                        : consultationCallReason(booking)}
                     </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
@@ -925,6 +897,15 @@ export default function ProviderDashboard() {
   const { user } = useAuth();
   const { data, isLoading, isError, refetch } = useQuery<DashboardData>({
     queryKey: ["/api/provider/dashboard"],
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+  });
+  const lifecycleBookings = useQuery<Array<Booking & { consultationLifecycleAvailable?: boolean }>>({
+    queryKey: ["/api/provider/bookings"],
+    enabled: data?.providerType === "consultant" || data?.providerType === "hospital",
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+    staleTime: 0,
   });
 
   const [showSummaryDialog, setShowSummaryDialog] = useState(false);
@@ -970,7 +951,7 @@ export default function ProviderDashboard() {
       setSummaryBooking(null);
       setPostRxBooking(data as ActiveConsultation);
       setShowPostRxDialog(true);
-      toast({ title: "Summary Confirmed & Signed", description: "Clinical advisory locked. You can re-enable video, calls, or uploads for up to 24 hours." });
+      toast({ title: "Summary Confirmed & Signed", description: "Clinical advisory locked. Calls continue to follow the consultation status." });
     },
     onError: (error: any) => {
       toast({ title: "Confirmation Failed", description: error?.message || "Failed to confirm consultation summary.", variant: "destructive" });
@@ -1020,7 +1001,15 @@ export default function ProviderDashboard() {
   };
 
   const providerType = data?.providerType;
-  const activeConsultations = data?.activeConsultations ?? [];
+  const lifecycleById = new Map((lifecycleBookings.data ?? []).map((booking) => [booking.id, booking]));
+  const activeConsultations = (data?.activeConsultations ?? []).map((booking) => {
+    const lifecycle = lifecycleById.get(booking.id);
+    return {
+      ...booking,
+      status: lifecycle?.status ?? booking.status,
+      consultationLifecycleAvailable: !lifecycleBookings.isError && !!lifecycle && lifecycle.consultationLifecycleAvailable !== false,
+    };
+  });
   const revenue = data?.revenue ?? { total: 0, paid: 0, pending: 0 };
   const isApproved = !!(summaryBooking as any)?.prescriptionApprovedAt;
   const isBusy = saveDraftMutation.isPending || confirmMutation.isPending;
@@ -1184,7 +1173,7 @@ export default function ProviderDashboard() {
             <DialogHeader>
               <DialogTitle>Post-Consultation Access</DialogTitle>
               <DialogDescription>
-                All features are now off. Re-enable video, calls, or uploads for the patient for up to 24 hours.
+                Manage upload access here. Consultation calls follow the Ongoing or Paused status and the original 24-hour window.
               </DialogDescription>
             </DialogHeader>
             {postRxBooking && <PostRxToggles booking={postRxBooking} />}
@@ -1309,7 +1298,7 @@ export default function ProviderDashboard() {
           <DialogHeader>
             <DialogTitle>Post-Consultation Access</DialogTitle>
             <DialogDescription>
-              All features are now off. Re-enable video, calls, or uploads for the patient for up to 24 hours.
+              Manage upload access here. Consultation calls follow the Ongoing or Paused status and the original 24-hour window.
             </DialogDescription>
           </DialogHeader>
           {postRxBooking && <PostRxToggles booking={postRxBooking} />}

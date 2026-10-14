@@ -16,7 +16,7 @@ import { InCallSummaryForm } from "@/components/in-call-summary-form";
 import { StreamCallMedia, type StreamCallCredentials } from "@/components/stream-call-media";
 import type { Booking } from "@shared/schema";
 
-import { getCallWindow, toISTTimeString, getPostRxStatus } from "@/lib/call-window";
+import { toISTTimeString } from "@/lib/call-window";
 import "./provider-call.css";
 
 // Web-only cleanup: retain legacy editors, but use the Advise workspace.
@@ -138,6 +138,22 @@ export default function VideoRoomPage() {
     },
     enabled: !!roomId,
   });
+  const callWindow = useQuery<{
+    open: boolean;
+    reason: string;
+    windowStart: string | null;
+    windowEnd: string | null;
+  }>({
+    queryKey: ["web-consultation-call-window", booking?.id],
+    queryFn: async () => {
+      const response = await apiRequest("GET", `/api/bookings/${booking!.id}/call-window`);
+      return response.json();
+    },
+    enabled: !!booking?.id,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+    staleTime: 0,
+  });
   const isProvider =
     booking?.participantRole === "provider" ||
     (!booking?.participantRole && returnPathSuggestsProvider);
@@ -221,19 +237,16 @@ export default function VideoRoomPage() {
     }
   }, [joinedAsCallee, phase]);
 
-  // Call window check — after advisory confirmation use post-rx gate; before confirmation use slot window
+  // The server owns the 24-hour lifecycle; a slot ending or advisory signing
+  // must not replace that authority. Refresh also observes pause/resume.
   useEffect(() => {
-    if (booking && phase === "precall" && !joinedAsCallee) {
-      const prescriptionApprovedAt = (booking as any).prescriptionApprovedAt;
-      if (prescriptionApprovedAt) {
-        const rxStatus = getPostRxStatus(booking as any);
-        if (!rxStatus.videoEnabled) setPhase("window_closed");
-      } else {
-        const win = getCallWindow(booking as any);
-        if (!win.open) setPhase("window_closed");
-      }
+    if (!booking || !callWindow.data || callWindow.isError) return;
+    if (!callWindow.data.open && phase === "precall") {
+      setPhase("window_closed");
+    } else if (callWindow.data.open && phase === "window_closed") {
+      setPhase("precall");
     }
-  }, [booking, phase, joinedAsCallee]);
+  }, [booking, phase, callWindow.data, callWindow.isError]);
 
   // Conference-room model: no ring timers needed
   function clearRingTimer() {}
@@ -435,6 +448,13 @@ export default function VideoRoomPage() {
   // Ring the other participant, then wait for their acceptance before entering.
   const handleEnterRoom = useCallback(async () => {
     if (!booking) return;
+    // Re-check at the click boundary rather than relying on a cached snapshot.
+    const freshWindow = await callWindow.refetch();
+    if (freshWindow.isError || !freshWindow.data?.open) {
+      if (freshWindow.data && !freshWindow.isError) setPhase("window_closed");
+      else toast({ title: "Call status unavailable", description: "Please retry.", variant: "destructive" });
+      return;
+    }
     try {
       await ringOtherParticipant();
     } catch {
@@ -454,16 +474,17 @@ export default function VideoRoomPage() {
     }
 
     setPhase("ringing");
-  }, [booking, isProvider, onCallDoctorName, onCallDoctorDesignation, ringOtherParticipant]);
+  }, [booking, isProvider, onCallDoctorName, onCallDoctorDesignation, ringOtherParticipant, callWindow.refetch, toast]);
 
   // Provider-initiated and already-rang routes both wait for the callee's answer.
   useEffect(() => {
     if (!isProvider || joinedAsCallee || phase !== "precall" || !booking) return;
+    if (callWindow.isError || !callWindow.data?.open) return;
     void ringOtherParticipant()
       .then(() => setPhase("ringing"))
       .catch(() => setPhase("unavailable"));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isProvider, joinedAsCallee, booking?.id, phase, ringOtherParticipant]);
+  }, [isProvider, joinedAsCallee, booking?.id, phase, ringOtherParticipant, callWindow.data?.open, callWindow.isError]);
 
   const handleCancelRing = async () => {
     clearRingTimer();
@@ -646,8 +667,9 @@ export default function VideoRoomPage() {
 
   // ─── Window Closed Screen ────────────────────────────────────────────────
   if (phase === "window_closed") {
-    const win = booking ? getCallWindow(booking as any) : null;
+    const win = callWindow.data;
     const isBeforeWindow = win?.reason === "before_window";
+    const isPaused = win?.reason === "paused";
     return (
       <div className={`${providerConsultationCallClass}flex h-screen flex-col items-center justify-center bg-background gap-6 px-4`}>
         <div className="flex h-24 w-24 items-center justify-center rounded-full bg-muted">
@@ -655,20 +677,17 @@ export default function VideoRoomPage() {
         </div>
         <div className="text-center space-y-2 max-w-sm">
           <h2 className="text-xl font-bold">
-            {isBeforeWindow ? "Call hasn't opened yet" : "Call window has ended"}
+            {isPaused ? "Consultation is paused" : isBeforeWindow ? "Call hasn't opened yet" : "Consultation calls unavailable"}
           </h2>
           <p className="text-muted-foreground text-sm">
             {isBeforeWindow && win?.windowStart
-              ? `This consultation is scheduled to open at ${toISTTimeString(win.windowStart)} IST.`
+              ? `This consultation is scheduled to open at ${toISTTimeString(new Date(win.windowStart))} IST.`
+              : isPaused
+              ? "Calls will become available when the Provider resumes this consultation, within its original 24-hour window."
               : win?.windowEnd
-              ? `The scheduled call window ended at ${toISTTimeString(win.windowEnd)} IST.`
-              : "This call is outside its scheduled time window."}
+              ? `The consultation call window ends at ${toISTTimeString(new Date(win.windowEnd))} IST. Calls are no longer available for this consultation.`
+              : "A usable consultation schedule is not available."}
           </p>
-          {!isBeforeWindow && (
-            <p className="text-xs text-muted-foreground">
-              If you need to continue, ask your administrator to extend the call window.
-            </p>
-          )}
         </div>
         <Button onClick={() => navigate(returnTo)} data-testid="button-go-back">
           Go Back
@@ -742,6 +761,14 @@ export default function VideoRoomPage() {
       <div className={`${providerConsultationCallClass}flex h-screen items-center justify-center bg-background p-4`}>
         <Card className="w-full max-w-lg">
           <CardContent className="pt-6">
+            {callWindow.isError && (
+              <div role="alert" className="mb-4 rounded-xl border p-3 text-sm">
+                Call availability could not be refreshed.
+                <Button variant="outline" size="sm" className="ml-2" onClick={() => void callWindow.refetch()}>
+                  Retry
+                </Button>
+              </div>
+            )}
             <div className="mb-6">
               <div className="flex items-center gap-2 mb-2">
                 <Stethoscope className="h-5 w-5 text-primary" />
@@ -790,7 +817,7 @@ export default function VideoRoomPage() {
               </Button>
               <Button
                 onClick={handleEnterRoom}
-                disabled={!onCallDoctorName.trim()}
+                disabled={!onCallDoctorName.trim() || callWindow.isError || !callWindow.data?.open}
                 className="flex-1"
                 data-testid="button-enter-room"
               >

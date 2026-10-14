@@ -11,10 +11,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { StatusBadge } from "@/components/status-badge";
+import { ConsultationStatusControl } from "@/components/consultation-status-control";
+import { consultationCallsAvailable } from "@/lib/consultation-call-lifecycle";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { ClipboardList, RefreshCw, Video, Upload, Stethoscope, FlaskConical, ScanLine, FileText, Download, Paperclip, FileSignature, Loader2, File, ShieldCheck, Lock, Clock, Image, ExternalLink, FilePlus, FolderOpen, ChevronDown } from "lucide-react";
-import { getCallWindow, callWindowLabel, toISTTimeString, getPostRxStatus } from "@/lib/call-window";
+import { getPostRxStatus } from "@/lib/call-window";
 import { Link } from "wouter";
 import type { Booking, BookingStatus, BookingType, Provider, PrescriptionReview } from "@shared/schema";
 import { format } from "date-fns";
@@ -156,7 +158,7 @@ function PostRxTogglesInner({ booking, expiresAt }: { booking: Booking; expiresA
         <span className="text-xs text-muted-foreground">~{hoursLeft}h left</span>
       </div>
       <div className="flex gap-2">
-        {toggles.map(({ key, label, enabled, field }) => (
+        {toggles.filter(({ field }) => booking.bookingType !== "consultation" || field === "uploadsEnabled").map(({ key, label, enabled, field }) => (
           <button
             key={key}
             onClick={() => handleToggle(field)}
@@ -238,6 +240,9 @@ export default function ProviderBookingsPage() {
 
   const { data: bookings, isLoading, isError, refetch } = useQuery<Booking[]>({
     queryKey: ["/api/provider/bookings"],
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+    staleTime: 0,
   });
 
   const filteredBookings = bookings?.filter((b) => allowedBookingTypes.includes(b.bookingType)) ?? [];
@@ -448,7 +453,7 @@ export default function ProviderBookingsPage() {
       setShowPostRxDialog(true);
       toast({
         title: "Summary Confirmed & Signed",
-        description: "Clinical advisory locked. You can re-enable video, calls, or uploads for up to 24 hours.",
+        description: "Clinical advisory locked. Calls continue to follow the consultation status.",
       });
     },
     onError: (error: any) => {
@@ -491,8 +496,8 @@ export default function ProviderBookingsPage() {
     }
   };
 
-  const pendingBookings = filteredBookings.filter((b) => ["booked", "pending", "confirmed"].includes(b.status));
-  const activeBookings = filteredBookings.filter((b) => ["sample_collected", "processing"].includes(b.status));
+  const pendingBookings = filteredBookings.filter((b) => ["booked", "pending", "confirmed", "scheduled"].includes(b.status));
+  const activeBookings = filteredBookings.filter((b) => ["sample_collected", "processing", "ongoing", "paused"].includes(b.status));
   const completedBookings = filteredBookings.filter((b) => ["report_ready", "completed", "cancelled"].includes(b.status));
 
   const [expandedBookingIds, setExpandedBookingIds] = useState<Set<string>>(new Set());
@@ -531,7 +536,9 @@ export default function ProviderBookingsPage() {
                   Follow Up
                 </Badge>
               )}
-              <StatusBadge status={booking.status} />
+              {booking.bookingType === "consultation"
+                ? <ConsultationStatusControl booking={booking} />
+                : <StatusBadge status={booking.status} />}
               {booking.bookingType === "consultation" && (
                 <button
                   onClick={() => toggleExpand(booking.id)}
@@ -580,10 +587,8 @@ export default function ProviderBookingsPage() {
         {booking.bookingType === "consultation" && isExpanded && (
           <div id={`booking-actions-${booking.id}`} className="flex flex-col gap-2 items-end w-full sm:w-auto pt-2 border-t sm:border-t-0 sm:pt-0">
             {booking.videoRoomId ? (() => {
-              const prescriptionApprovedAt = (booking as any).prescriptionApprovedAt;
-              const rxStatus = getPostRxStatus(booking as any);
-              const win = getCallWindow(booking as any);
-              const videoOpen = prescriptionApprovedAt ? rxStatus.videoEnabled : win.open;
+              const assigned = !!((booking as any).callbackDeviceId || (booking as any).callbackDevice?.deviceId || (booking as any).callbackDevice?.id || (booking as any).assignedCallbackDevice?.deviceId || (booking as any).assignedCallbackDevice?.id);
+              const videoOpen = assigned && consultationCallsAvailable(booking);
               if (videoOpen) {
                 return (
                   <div className="flex flex-col items-end gap-0.5 w-full sm:w-auto">
@@ -593,20 +598,13 @@ export default function ProviderBookingsPage() {
                         Join Video Room
                       </Button>
                     </Link>
-                    {!prescriptionApprovedAt && win.reason === "extended" && win.extendedUntil && (
-                      <span className="text-xs text-amber-600 dark:text-amber-400">
-                        Extended until {toISTTimeString(win.extendedUntil)}
-                      </span>
-                    )}
                   </div>
                 );
               }
               return (
                 <Button size="sm" variant="outline" className="w-full sm:w-auto" disabled data-testid={`button-join-video-${booking.id}`}>
                   <Clock className="mr-2 h-3.5 w-3.5" />
-                  {prescriptionApprovedAt
-                    ? rxStatus.inWindow ? "Video Disabled" : "Consult Ended"
-                    : callWindowLabel(win)}
+                  {booking.status === "paused" ? "Paused" : booking.status === "completed" ? "Consult Ended" : "Video Unavailable"}
                 </Button>
               );
             })() : (
@@ -1167,7 +1165,7 @@ export default function ProviderBookingsPage() {
           <DialogHeader>
             <DialogTitle>Post-Consultation Access</DialogTitle>
             <DialogDescription>
-              All features are now disabled. Re-enable video, calls, or uploads for the patient for up to 24 hours.
+              Manage upload access here. Consultation calls follow the Ongoing or Paused status and the original 24-hour window.
             </DialogDescription>
           </DialogHeader>
           {postRxBooking && <PostRxToggles booking={postRxBooking} />}

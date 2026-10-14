@@ -11,6 +11,12 @@ Availability windows are not reservations. The existing consultation flow does n
 
 **How to apply:** Keep lifecycle derivation in the API. Any compatibility responses or controls that still use legacy call/video fields should reflect or transition the same status, while preserving existing ring/accept routing and unrelated upload/advisory data. Before implementing slot conflicts, agree on blocking statuses, time-window overlap rules, legacy schedule parsing, and race-safe booking enforcement.
 
+The user approved bringing Web call controls into alignment with Mobile without modifying Mobile or the shared backend. Preserve the existing scheduled-start definition of the 24-hour lifecycle; do not reinterpret "call-start" as the first answered media call.
+
+**Why:** Mobile already behaves correctly for the user, and Web's legacy slot-end and post-summary gates must not introduce a different clock.
+
+**How to apply:** Reuse lifecycle-aware existing responses and pause/resume APIs on Web. Independent voice/video switches must not compete with consultation status; upload access remains separate.
+
 Treat the exact locale-formatted appointment label as a compatibility contract until schedules have a structured persisted timestamp. Reject newly generated slots at booking time if the lifecycle parser cannot read them, while preserving parsing of already saved labels.
 
 **Why:** A valid en-IN label included punctuation after the month that the parser did not accept. The booking was saved, but the shared fail-closed result then disabled Case File writes, calls, and booked-slot exclusion together.
