@@ -1,0 +1,67 @@
+## TASK: Audit Duplicate Features and Conflicting UI Actions — Web Only
+
+### Problem
+
+The Perfusion web interface contains duplicate buttons or actions for the same functionality, particularly where the original web UI and newer UI changes coexist.
+
+Example:
+- **Generate Summary** — existing web feature.
+- **Advise** — newer feature serving the intended clinical advisory workflow.
+
+We intend to remove the obsolete **Generate Summary** button and retain **Advise**.
+
+There may be other duplicates across the Dashboard, Case File, consultation screens, and video-call interface.
+
+## STEP 0 — UNDERSTAND + IMPACT CHECK
+
+Before making any changes, briefly explain:
+1. What you understood.
+2. Which screens and components you will inspect.
+3. How you will distinguish genuine duplicate actions from different features that happen to look similar.
+4. Whether the affected UI components or logic are shared between web and mobile, and how you will protect mobile.
+
+**Do not change any code during this audit.**
+
+## STEP 1 — AUDIT ONLY
+
+Inspect the following web interfaces for duplicate, redundant, or conflicting actions:
+
+- Seeker Dashboard
+- Provider Dashboard
+- Consultation cards and details
+- Case File
+- Clinical Summary and Clinical Advisory sections
+- Video-call screen and call controls
+- Related dialogs, menus, side panels, and action toolbars
+
+Identify buttons that perform the same or substantially overlapping functions, including cases where an older implementation remains alongside a newer one.
+
+### Report findings in one table
+
+| SCREEN / LOCATION | EXISTING ACTIONS | DUPLICATE / CONFLICT | RECOMMENDED ACTION | BEHAVIORAL RISK |
+|---|---|---|---|---|
+
+For every finding:
+- Explain briefly why the actions appear redundant.
+- Recommend which action to retain and which to remove or hide.
+- Flag uncertain cases where the functions may differ.
+- Distinguish UI duplication from duplicated backend functionality.
+
+**Specific instruction:** Flag the old **Generate Summary** button for removal and retain **Advise**, but do not implement this or any other removal during the audit.
+
+## STEP 2 — WAIT FOR APPROVAL
+
+After presenting the audit, stop and wait for my approval before making changes.
+
+Once approved, remove or hide only the explicitly approved obsolete UI actions. Do not delete underlying functions, handlers, APIs, or backend logic unless separately approved.
+
+## NON-NEGOTIABLE RULES
+
+- This is an audit first, not an implementation task.
+- Preserve all distinct functionality and existing workflows.
+- Do not assume two similar-looking buttons are duplicates without tracing what they do.
+- Do not add any consumer-facing messages that I have not explicitly requested.
+- Do not modify the mobile app, Twilio code, its feature flag, or database columns.
+- If an approved change requires a structural redesign or could meaningfully affect mobile, explain the impact and wait for confirmation.
+- Make the smallest targeted changes; no unrelated refactoring.
+- Do not spend time testing after implementation—I will test it myself.
