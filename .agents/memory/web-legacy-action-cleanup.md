@@ -9,7 +9,7 @@ Use Advise as the Web clinical-authoring entry point. The user approved hiding o
 
 **How to apply:** Keep future cleanup Web-local and preserve distinct historical records and their downloads.
 
-The user explicitly deferred decisions on Case File Advise versus advisory-history access, read-only Clinical Summary shortcuts, the already-hidden dashboard New Booking section, historical details/download access, and voice/video call controls. Leave these unchanged until reviewed again with the user.
+The user explicitly deferred decisions on read-only Clinical Summary shortcuts, the already-hidden dashboard New Booking section, historical details/download access, and voice/video call controls. Leave these unchanged until reviewed again with the user.
 
 **Why:** These audited areas contain distinct functions or uncertain overlap; the user requested another discussion after the approved cleanup.
 
@@ -26,3 +26,9 @@ The user approved removing additional Web upload UI in the video-call Reports pa
 **Why:** Only booking-form and Case File Chat upload entry points should remain on Web. Existing documents must not disappear as a side effect of removing older controls.
 
 **How to apply:** Keep the Reports panel read-only for existing files, preserve chat/booking uploads and advisory history, and do not extend this approval to Mobile or backend enforcement.
+
+The Web Case File should not have a separate Clinical Advisory trail panel; Chat provides the advisory history. Keep the Advise authoring button and advisory entries/downloads in Chat.
+
+**Why:** The user explicitly chose Chat as the place to view this consultation's advisory history instead of showing the same entries again in a separate panel.
+
+**How to apply:** Do not restore the separate Web trail panel without approval. This does not authorize removing past-consultation records, advisory data, or Mobile history UI.

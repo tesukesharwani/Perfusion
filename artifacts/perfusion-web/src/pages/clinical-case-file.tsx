@@ -849,19 +849,6 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
                 <span>View patient profile & all recorded details</span><ArrowUpRight size={15} />
               </button>
             </section>
-            <section className="cf-panel">
-              <div className="cf-panel-head"><div><h2>Clinical Advisory trail</h2><p>Permanent, signed entries for this consultation.</p></div><ShieldCheck size={17} className="text-[#7A2E4D]" /></div>
-              {advisoriesQuery.isLoading ? <div className="grid gap-3 p-4"><div className="cf-skeleton-line w-2/3" /><div className="cf-skeleton-line w-1/2" /></div> :
-                advisoriesQuery.isError ? <div className="cf-inline-error" role="alert">Advisory trail unavailable.<br /><button className="cf-retry" type="button" onClick={() => void advisoriesQuery.refetch()}>Retry trail</button></div> :
-                  caseAdvisories.length === 0 ? <div className="cf-empty">No Clinical Advisories recorded.</div> :
-                    [...caseAdvisories].sort((a, b) => new Date(a.authoredAt).getTime() - new Date(b.authoredAt).getTime()).map((advisory) => (
-                      <article className="border-b border-[#F0E8E2] px-4 py-3 last:border-0" key={advisory.id}>
-                        <div className="flex items-center justify-between gap-2 text-[10px] font-bold text-[#7A2E4D]"><span>Signed · {formatDate(advisory.authoredAt)}</span><LockKeyhole size={12} /></div>
-                        <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-[#2E2220]">{advisory.narrative}</p>
-                        {advisory.documentAttachments?.map((file) => <PrivateAttachmentButton key={file.id} bookingId={rawBookingId} attachmentId={file.id} filename={file.originalFilename} />)}
-                      </article>
-                    ))}
-            </section>
           </aside>
         </div>
       </main>
