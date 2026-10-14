@@ -9,7 +9,7 @@ Use Advise as the Web clinical-authoring entry point. The user approved hiding o
 
 **How to apply:** Keep future cleanup Web-local and preserve distinct historical records and their downloads.
 
-The user explicitly deferred decisions on read-only Clinical Summary shortcuts, the already-hidden dashboard New Booking section, historical details/download access, and voice/video call controls. Leave these unchanged until reviewed again with the user.
+The user explicitly deferred decisions on the already-hidden dashboard New Booking section, historical details/download access, and voice/video call controls. Leave these unchanged until reviewed again with the user.
 
 **Why:** These audited areas contain distinct functions or uncertain overlap; the user requested another discussion after the approved cleanup.
 
@@ -32,3 +32,9 @@ The Web Case File should not have a separate Clinical Advisory trail panel; Chat
 **Why:** The user explicitly chose Chat as the place to view this consultation's advisory history instead of showing the same entries again in a separate panel.
 
 **How to apply:** Do not restore the separate Web trail panel without approval. This does not authorize removing past-consultation records, advisory data, or Mobile history UI.
+
+Keep all existing read-only Clinical Summary shortcuts in the Web Case File.
+
+**Why:** After reviewing their shared destination, the user explicitly chose to keep the shortcuts unchanged.
+
+**How to apply:** Do not consolidate these entry points as part of duplicate-action cleanup without new approval.
