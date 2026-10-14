@@ -57,6 +57,8 @@ import { ConsultantSlotEditor } from "@/components/consultant-slot-editor";
 const SHOW_LEGACY_SUMMARY_AUTHORING = false;
 // Patient details and documents are available through Case File.
 const SHOW_LEGACY_DETAIL_SHORTCUTS = false;
+// Availability management is kept in Profile; retain this editor for restoration.
+const SHOW_DASHBOARD_AVAILABILITY = false;
 
 interface ActiveConsultation extends Booking {
   seekerHospitalName: string;
@@ -1248,7 +1250,7 @@ export default function ProviderDashboard() {
           </div>
         ) : (
           <>
-            {data?.consultant && (
+            {SHOW_DASHBOARD_AVAILABILITY && data?.consultant && (
               <AvailabilityEditor consultant={data.consultant} />
             )}
 

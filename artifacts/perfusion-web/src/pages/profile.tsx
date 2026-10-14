@@ -28,6 +28,7 @@ import type { ConsultationDevice } from "@workspace/api-client-react";
 import { Camera, Loader2, Save, Building, User, Upload, FileText, X, Clock, PenLine, AlertCircle, CheckCircle2, Info, Phone, Plus, Pencil, Trash2, KeyRound, LogOut } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ConsultantSlotEditor } from "@/components/consultant-slot-editor";
+import { enabledScheduleDays } from "@/components/profile-day-slots";
 import type { SlotSeries } from "@shared/schema";
 import { useAuth } from "@/hooks/use-auth";
 import "./clinical-profile-billing.css";
@@ -664,7 +665,7 @@ export default function ProfilePage() {
         consultationFee: String(data.consultationFee),
         availabilityFrom: firstSlot?.from,
         availabilityTo: firstSlot?.to,
-        availableDays: firstSlot?.days,
+        availableDays: data.slotSeries ? enabledScheduleDays(data.slotSeries) : undefined,
       };
       if (consultant?.id) {
         const res = await apiRequest("PATCH", `/api/provider/consultants/${consultant.id}`, payload);
@@ -1117,11 +1118,13 @@ export default function ProfilePage() {
                 <p className="text-sm font-medium">Availability</p>
               </div>
               <ConsultantSlotEditor
+                dayBasedProfile
                 consultantId={consultant?.id}
                 initialFrom={consultant?.availabilityFrom}
                 initialTo={consultant?.availabilityTo}
                 initialDays={consultant?.availableDays ?? undefined}
                 initialSlotSeries={consultant ? (consultant as any).slotSeries ?? undefined : pendingSlotSeries}
+                initialAvailableSlots={consultant?.availableSlots}
                 invalidateKeys={[["/api/provider/my-consultants"], ["/api/provider/dashboard"]]}
                 onDraftChange={({ slotSeries }) => setPendingSlotSeries(slotSeries)}
               />

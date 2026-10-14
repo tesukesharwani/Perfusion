@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -7,6 +7,7 @@ import { Loader2, X, CalendarDays, Info, Plus, Check } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { SlotSeries } from "@shared/schema";
+import { ProfileDaySlots, enabledScheduleDays, profileInitialSeries } from "@/components/profile-day-slots";
 
 const TIMES = [
   "12:00 AM", "12:30 AM",
@@ -27,12 +28,14 @@ const TIMES = [
 const DAYS_OF_WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 interface ConsultantSlotEditorProps {
+  dayBasedProfile?: boolean;
   consultantId?: string;
   consultantName?: string;
   initialFrom?: string | null;
   initialTo?: string | null;
   initialDays?: string[] | null;
   initialSlotSeries?: SlotSeries[] | null;
+  initialAvailableSlots?: string[] | null;
   invalidateKeys?: string[][];
   onSaved?: () => void;
   onDraftChange?: (schedule: {
@@ -55,9 +58,11 @@ export function ConsultantSlotEditor({
   initialTo,
   initialDays,
   initialSlotSeries,
+  initialAvailableSlots,
   invalidateKeys = [],
   onSaved,
   onDraftChange,
+  dayBasedProfile = false,
 }: ConsultantSlotEditorProps) {
   const { toast } = useToast();
   const isDraftMode = !consultantId;
@@ -66,6 +71,7 @@ export function ConsultantSlotEditor({
 
   // Series-based state for Default Schedule tab
   const [series, setSeries] = useState<SlotSeries[]>(() => {
+    if (dayBasedProfile) return profileInitialSeries(initialSlotSeries, initialAvailableSlots, initialDays, initialFrom, initialTo);
     if (initialSlotSeries && initialSlotSeries.length > 0) return initialSlotSeries;
     if (initialDays && initialDays.length > 0 && initialFrom) {
       return [{ days: initialDays, from: initialFrom, to: initialTo || "05:00 PM" }];
@@ -75,6 +81,12 @@ export function ConsultantSlotEditor({
   const [draftDays, setDraftDays] = useState<string[]>([]);
   const [draftFrom, setDraftFrom] = useState("09:00 AM");
   const [draftTo, setDraftTo] = useState("05:00 PM");
+  const [selectedDay, setSelectedDay] = useState("Mon");
+
+  useEffect(() => {
+    if (!dayBasedProfile || open) return;
+    setSeries(profileInitialSeries(initialSlotSeries, initialAvailableSlots, initialDays, initialFrom, initialTo));
+  }, [dayBasedProfile, open, consultantId, initialSlotSeries, initialAvailableSlots, initialDays, initialFrom, initialTo]);
 
   // Calendar override state
   const [calendarMonth, setCalendarMonth] = useState(() => { const d = new Date(); d.setDate(1); return d; });
@@ -98,7 +110,7 @@ export function ConsultantSlotEditor({
   };
 
   const updateSlotsMutation = useMutation({
-    mutationFn: async (payload: { slotSeries: SlotSeries[]; availabilityFrom?: string; availabilityTo?: string; availableDays?: string[] }) => {
+    mutationFn: async (payload: { slotSeries: SlotSeries[]; availabilityFrom?: string; availabilityTo?: string; availableDays?: string[]; availableSlots?: string[] }) => {
       if (!consultantId) throw new Error("Consultant profile has not been created");
       const res = await apiRequest("PATCH", `/api/consultants/${consultantId}/slots`, payload);
       return res.json();
@@ -156,9 +168,10 @@ export function ConsultantSlotEditor({
     const first = series[0];
     const schedule = {
       slotSeries: series,
-      availabilityFrom: first?.from,
-      availabilityTo: first?.to,
-      availableDays: first?.days,
+      availabilityFrom: first?.from ?? (dayBasedProfile ? "" : undefined),
+      availabilityTo: first?.to ?? (dayBasedProfile ? "" : undefined),
+      availableDays: dayBasedProfile ? enabledScheduleDays(series) : first?.days,
+      ...(dayBasedProfile && series.length === 0 ? { availableSlots: [] } : {}),
     };
     if (isDraftMode) {
       onDraftChange?.(schedule);
@@ -238,7 +251,10 @@ export function ConsultantSlotEditor({
   // ── Collapsed summary view ──
   if (!open) {
     return (
-      <div className="clinical-availability-editor flex items-start justify-between gap-3 rounded-lg border bg-muted/30 px-4 py-3">
+      <div className={`clinical-availability-editor ${dayBasedProfile ? "space-y-3" : "flex items-start justify-between gap-3"} rounded-lg border bg-muted/30 px-4 py-3`}>
+        {dayBasedProfile ? (
+          <ProfileDaySlots series={series} onChange={setSeries} day={selectedDay} onDayChange={setSelectedDay} times={TIMES} compact />
+        ) : (
         <div className="flex items-start gap-2 min-w-0">
           <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground mt-0.5" />
           <div className="min-w-0 space-y-0.5">
@@ -259,6 +275,7 @@ export function ConsultantSlotEditor({
             )}
           </div>
         </div>
+        )}
         <Button
           size="sm"
           variant="outline"
@@ -299,6 +316,9 @@ export function ConsultantSlotEditor({
 
           {/* ── Default Schedule tab ── */}
           <TabsContent value="schedule" className="space-y-4 pt-3">
+            {dayBasedProfile ? (
+              <ProfileDaySlots series={series} onChange={setSeries} day={selectedDay} onDayChange={setSelectedDay} times={TIMES} disabled={updateSlotsMutation.isPending} />
+            ) : <>
 
             {/* Saved series list */}
             {series.length > 0 && (
@@ -402,11 +422,12 @@ export function ConsultantSlotEditor({
               </Button>
             </div>
 
+            </>}
             {/* Save */}
             <Button
               className="w-full"
               onClick={handleSaveSchedule}
-              disabled={updateSlotsMutation.isPending || series.length === 0}
+              disabled={updateSlotsMutation.isPending || (!dayBasedProfile && series.length === 0)}
               data-testid="button-save-schedule"
             >
               {updateSlotsMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
