@@ -5,6 +5,7 @@
 - [Callback-device privacy](callback-device-privacy.md) — reveal personal device numbers only for an active consultation through the audited, no-store admin emergency flow.
 - [Clinical Advisory history](prescription-history.md) — user-facing records use advisory terminology; signed follow-ups stay immutable and cumulative PDFs show the complete chronological trail.
 - [Advisory upload boundary](case-file-advisory-attachments.md) — Advise documents stay privately linked to advisories; ordinary chat uploads and historical signed-review PDFs remain separate.
+- [Booking image optimization scope](booking-image-optimization.md) — optimize images only in new-consultation patient uploads; retain dimensions and capture time, and leave chat/Case File uploads unchanged.
 - [Code backup scope](code-backup-policy.md) — code snapshots include source and project assets, but exclude runtime uploads, historical backups, dependencies, secrets, and Git metadata.
 - [Shared mobile backend](shared-mobile-backend.md) — web and mobile use one API and database; clients never connect directly to PostgreSQL or maintain parallel user/booking data.
 - [Consultation call routing](consultation-call-routing.md) — Stream after ring/accept; missed calls belong in the Dashboard bell; Ward/cellular stay dormant.

@@ -1867,10 +1867,10 @@ export async function registerRoutes(
       const cursor = req.query.cursor ? new Date(String(req.query.cursor)) : null;
       const pool = getPool();
       const result = cursor
-        ? await pool.query(`SELECT m.*, a.id AS attachment_id, a.original_filename, a.mime_type, a.byte_size, a.duration_seconds, a.object_path, a.legacy_url, a.source, a.category, a.created_at AS attachment_created_at
+        ? await pool.query(`SELECT m.*, a.id AS attachment_id, a.original_filename, a.mime_type, a.byte_size, a.captured_at, a.duration_seconds, a.object_path, a.legacy_url, a.source, a.category, a.created_at AS attachment_created_at
           FROM case_file_messages m LEFT JOIN case_file_attachments a ON a.message_id = m.id
           WHERE m.booking_id = $1 AND m.created_at < $2 ORDER BY m.created_at DESC, m.id DESC LIMIT $3`, [access.booking.id, cursor, limit + 1])
-        : await pool.query(`SELECT m.*, a.id AS attachment_id, a.original_filename, a.mime_type, a.byte_size, a.duration_seconds, a.object_path, a.legacy_url, a.source, a.category, a.created_at AS attachment_created_at
+        : await pool.query(`SELECT m.*, a.id AS attachment_id, a.original_filename, a.mime_type, a.byte_size, a.captured_at, a.duration_seconds, a.object_path, a.legacy_url, a.source, a.category, a.created_at AS attachment_created_at
           FROM case_file_messages m LEFT JOIN case_file_attachments a ON a.message_id = m.id
           WHERE m.booking_id = $1 ORDER BY m.created_at DESC, m.id DESC LIMIT $2`, [access.booking.id, limit + 1]);
       const hasMore = result.rows.length > limit;
@@ -1880,7 +1880,7 @@ export async function registerRoutes(
         kind: row.kind, body: row.body, createdAt: row.created_at,
         attachment: row.attachment_id ? {
           id: row.attachment_id, bookingId: row.booking_id, messageId: row.id, uploaderUserId: row.sender_user_id,
-          uploaderRole: row.sender_role, originalFilename: row.original_filename, mimeType: row.mime_type, byteSize: row.byte_size, durationSeconds: row.duration_seconds,
+          uploaderRole: row.sender_role, originalFilename: row.original_filename, mimeType: row.mime_type, byteSize: row.byte_size, capturedAt: row.captured_at ?? null, durationSeconds: row.duration_seconds,
           objectPath: null, legacyUrl: null, source: row.source, category: row.category, createdAt: row.attachment_created_at,
         } : null,
       }));
@@ -2360,6 +2360,11 @@ export async function registerRoutes(
       const source = ["camera", "photo_gallery", "document"].includes(String(req.body?.source || "document"))
         ? String(req.body?.source || "document")
         : "document";
+      const rawCapturedAt = typeof req.body?.capturedAt === "string" ? req.body.capturedAt.trim() : "";
+      const capturedAt = rawCapturedAt.length <= 64 &&
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})?$/.test(rawCapturedAt)
+        ? rawCapturedAt
+        : null;
 
       const digest = createHash("sha256");
       for (const part of [access.booking.id, req.user.id, source, category, req.file.originalname, req.file.mimetype]) {
@@ -2372,8 +2377,8 @@ export async function registerRoutes(
       const pool = getPool();
       const findExisting = async () => (await pool.query(
         `SELECT m.id AS message_id, m.booking_id, m.sender_user_id, m.sender_role, m.kind, m.body,
-                m.created_at AS message_created_at, a.id AS attachment_id, a.original_filename,
-                a.mime_type, a.byte_size, a.duration_seconds, a.source, a.category, a.uploader_user_id, a.uploader_role,
+                 m.created_at AS message_created_at, a.id AS attachment_id, a.original_filename,
+                 a.mime_type, a.byte_size, a.captured_at, a.duration_seconds, a.source, a.category, a.uploader_user_id, a.uploader_role,
                 a.created_at AS attachment_created_at
          FROM case_file_attachments a
          JOIN case_file_messages m ON m.id = a.message_id
@@ -2397,6 +2402,7 @@ export async function registerRoutes(
           originalFilename: row.original_filename,
           mimeType: row.mime_type,
           byteSize: row.byte_size,
+          capturedAt: row.captured_at ?? null,
           durationSeconds: row.duration_seconds,
           objectPath: null,
           legacyUrl: null,
@@ -2431,7 +2437,7 @@ export async function registerRoutes(
       try {
         await client.query("BEGIN");
         await client.query("INSERT INTO case_file_messages (id, booking_id, sender_user_id, sender_role, kind, created_at) VALUES ($1,$2,$3,$4,'attachment',$5)", [messageId, access.booking.id, req.user.id, req.user.role, now]);
-        await client.query("INSERT INTO case_file_attachments (id, booking_id, message_id, uploader_user_id, uploader_role, original_filename, mime_type, byte_size, duration_seconds, object_path, playback_path, source, category, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)", [attachmentId, access.booking.id, messageId, req.user.id, req.user.role, req.file.originalname, req.file.mimetype, req.file.size, durationSeconds, fileUrl, playbackPath, source, category, now]);
+        await client.query("INSERT INTO case_file_attachments (id, booking_id, message_id, uploader_user_id, uploader_role, original_filename, mime_type, byte_size, captured_at, duration_seconds, object_path, playback_path, source, category, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)", [attachmentId, access.booking.id, messageId, req.user.id, req.user.role, req.file.originalname, req.file.mimetype, req.file.size, capturedAt, durationSeconds, fileUrl, playbackPath, source, category, now]);
         const bookingDocumentUrl = `/api/bookings/${encodeURIComponent(access.booking.id)}/case-file/attachments/${encodeURIComponent(attachmentId)}/download`;
         if (category === "general") {
           await client.query(

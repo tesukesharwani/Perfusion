@@ -1313,6 +1313,10 @@ export const GetCaseFileMessagesQueryParams = zod.object({
   "limit": zod.coerce.number().min(1).max(getCaseFileMessagesQueryLimitMax).default(getCaseFileMessagesQueryLimitDefault)
 })
 
+export const getCaseFileMessagesResponseMessagesItemAttachmentOneCapturedAtMax = 64;
+
+
+
 export const GetCaseFileMessagesResponse = zod.object({
   "messages": zod.array(zod.object({
   "id": zod.string(),
@@ -1331,6 +1335,7 @@ export const GetCaseFileMessagesResponse = zod.object({
   "originalFilename": zod.string().nullish(),
   "mimeType": zod.string().nullish(),
   "byteSize": zod.number().nullish(),
+  "capturedAt": zod.string().max(getCaseFileMessagesResponseMessagesItemAttachmentOneCapturedAtMax).nullish(),
   "durationSeconds": zod.number().nullish(),
   "objectPath": zod.string().nullish(),
   "legacyUrl": zod.string().nullish(),
@@ -1469,11 +1474,20 @@ export const CreateCaseFileAttachmentParams = zod.object({
   "bookingId": zod.coerce.string()
 })
 
+export const createCaseFileAttachmentBodyCapturedAtMax = 64;
+
+
+
 export const CreateCaseFileAttachmentBody = zod.object({
   "file": zod.instanceof(File),
   "source": zod.enum(['camera', 'photo_gallery', 'document']).optional(),
-  "category": zod.enum(['lab', 'radiology', 'treatment_chart', 'general', 'uncategorized']).optional()
+  "category": zod.enum(['lab', 'radiology', 'treatment_chart', 'general', 'uncategorized']).optional(),
+  "capturedAt": zod.string().max(createCaseFileAttachmentBodyCapturedAtMax).optional()
 })
+
+export const createCaseFileAttachmentResponseAttachmentOneCapturedAtMax = 64;
+
+
 
 export const CreateCaseFileAttachmentResponse = zod.object({
   "id": zod.string(),
@@ -1492,6 +1506,7 @@ export const CreateCaseFileAttachmentResponse = zod.object({
   "originalFilename": zod.string().nullish(),
   "mimeType": zod.string().nullish(),
   "byteSize": zod.number().nullish(),
+  "capturedAt": zod.string().max(createCaseFileAttachmentResponseAttachmentOneCapturedAtMax).nullish(),
   "durationSeconds": zod.number().nullish(),
   "objectPath": zod.string().nullish(),
   "legacyUrl": zod.string().nullish(),

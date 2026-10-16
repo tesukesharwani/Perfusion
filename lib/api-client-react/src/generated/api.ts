@@ -4472,6 +4472,9 @@ if(caseFileAttachmentInput.source !== undefined) {
 if(caseFileAttachmentInput.category !== undefined) {
  formData.append(`category`, caseFileAttachmentInput.category);
  }
+if(caseFileAttachmentInput.capturedAt !== undefined) {
+ formData.append(`capturedAt`, caseFileAttachmentInput.capturedAt);
+ }
 
   return customFetch<CaseFileMessage>(getCreateCaseFileAttachmentUrl(bookingId),
   {

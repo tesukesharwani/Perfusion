@@ -12,4 +12,6 @@ export interface CaseFileAttachmentInput {
   file: Blob;
   source?: CaseFileAttachmentInputSource;
   category?: CaseFileAttachmentInputCategory;
+  /** @maxLength 64 */
+  capturedAt?: string;
 }

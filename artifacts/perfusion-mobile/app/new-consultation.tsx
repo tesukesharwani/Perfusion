@@ -35,6 +35,7 @@ import {
   pickCaseFileAttachment,
   uploadCaseFileAttachment,
 } from "@/lib/case-file-attachments";
+import { prepareBookingAttachment } from "@/lib/booking-image-optimization";
 import { isSeekerRole } from "@/lib/mobile-models";
 import { safeApiErrorMessage } from "@/lib/safe-api-error";
 import { PatientRegistrySelector } from "@/components/PatientRegistrySelector";
@@ -159,6 +160,7 @@ export default function NewConsultationScreen() {
   const [allergyNotSpecified, setAllergyNotSpecified] = useState(true);
   const [reportFiles, setReportFiles] = useState<AttachmentDraft[]>([]);
   const [chartFiles, setChartFiles] = useState<AttachmentDraft[]>([]);
+  const [preparingAttachments, setPreparingAttachments] = useState(false);
   const [createdBooking, setCreatedBooking] = useState<{ id?: string; perfusionPatientId?: string } | null>(null);
   const [attachmentUploadError, setAttachmentUploadError] = useState<string | null>(null);
   const [attachmentUploadBlocked, setAttachmentUploadBlocked] = useState(false);
@@ -318,9 +320,14 @@ export default function NewConsultationScreen() {
   };
 
   const chooseBookingDocument = async (kind: "report" | "chart", source: "camera" | "photo_gallery" | "document") => {
+    setPreparingAttachments(true);
     try {
-      const file = await pickCaseFileAttachment(source);
-      if (!file) return;
+      const pickedFile = await pickCaseFileAttachment(source, {
+        allowPreCompression: true,
+        includeCaptureTime: true,
+      });
+      if (!pickedFile) return;
+      const file = await prepareBookingAttachment(pickedFile);
       const addFile = (current: AttachmentDraft[]) => current.some((existing) =>
         existing.uri === file.uri || (existing.name === file.name && existing.size === file.size)
       ) ? current : [...current, file];
@@ -343,6 +350,8 @@ export default function NewConsultationScreen() {
         }
       }
       AppAlert.alert("Could not add file", error instanceof Error ? error.message : "Choose a supported document and try again.");
+    } finally {
+      setPreparingAttachments(false);
     }
   };
 
@@ -446,7 +455,7 @@ export default function NewConsultationScreen() {
   const ageValid = patientRegistryContext.data?.enabled
     ? form.patientAge !== "" && Number.isInteger(ageValue) && ageValue >= 0 && ageValue <= 150
     : !!form.patientAge;
-  const valid = !!selected && (!seeker || (!!effectiveCallbackDeviceId && !callbackDevicesLoading && !currentInstallation.isLoading)) && registryKnown && registryReady && !!form.patientName.trim() && ageValid && !!form.patientGender && !!form.patientPhone.trim() && !!form.presentingComplaint.trim() && (allergyNotSpecified || !!form.allergies.trim());
+  const valid = !preparingAttachments && !!selected && (!seeker || (!!effectiveCallbackDeviceId && !callbackDevicesLoading && !currentInstallation.isLoading)) && registryKnown && registryReady && !!form.patientName.trim() && ageValid && !!form.patientGender && !!form.patientPhone.trim() && !!form.presentingComplaint.trim() && (allergyNotSpecified || !!form.allergies.trim());
   const update = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }));
   const submitBooking = () => {
     if (seeker && (!registryKnown || !registryReady)) return;
@@ -690,6 +699,7 @@ export default function NewConsultationScreen() {
             </View>
           )}
           <Text style={[styles.patientIdNote, { color: palette.mutedForeground }]}>Selected files are added to the private Case File after the booking is created.</Text>
+          {preparingAttachments && <Text accessibilityRole="status" style={[styles.patientIdNote, { color: palette.mutedForeground }]}>Preparing selected images for upload…</Text>}
           <Text style={[styles.patientIdNote, { color: palette.mutedForeground }]}>A unique Perfusion Patient ID will be generated for a new patient and saved for future consultations.</Text>
           <Pressable testID="review-consultation-booking" disabled={!valid} onPress={() => setConfirming(true)} style={[styles.bookButton, { backgroundColor: valid ? palette.primary : palette.muted }]}>
             <Text style={[styles.bookButtonText, { color: valid ? palette.primaryForeground : palette.mutedForeground }]}>Book Consultation</Text>
@@ -950,8 +960,8 @@ export default function NewConsultationScreen() {
               onPress={() => createdBooking
                 ? attachmentUploadBlocked ? finishBooking(createdBooking) : void uploadBookingDocuments(createdBooking)
                 : submitBooking()}
-              disabled={book.isPending || uploadingAttachments}
-              style={[styles.bookButton, { backgroundColor: palette.primary, opacity: book.isPending || uploadingAttachments ? 0.75 : 1 }]}
+              disabled={book.isPending || uploadingAttachments || preparingAttachments}
+              style={[styles.bookButton, { backgroundColor: palette.primary, opacity: book.isPending || uploadingAttachments || preparingAttachments ? 0.75 : 1 }]}
             >
               {book.isPending || uploadingAttachments
                 ? <ActivityIndicator color={palette.primaryForeground} />

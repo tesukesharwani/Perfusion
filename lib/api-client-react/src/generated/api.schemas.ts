@@ -723,6 +723,11 @@ export interface CaseFileAttachment {
   mimeType?: string | null;
   /** @nullable */
   byteSize?: number | null;
+  /**
+     * @maxLength 64
+     * @nullable
+     */
+  capturedAt?: string | null;
   /** @nullable */
   durationSeconds?: number | null;
   /** @nullable */
@@ -843,6 +848,8 @@ export interface CaseFileAttachmentInput {
   file: Blob;
   source?: CaseFileAttachmentInputSource;
   category?: CaseFileAttachmentInputCategory;
+  /** @maxLength 64 */
+  capturedAt?: string;
 }
 
 export interface CaseFileFollowUpAccessInput {

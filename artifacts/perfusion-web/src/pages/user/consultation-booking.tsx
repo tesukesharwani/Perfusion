@@ -19,6 +19,7 @@ import { useRazorpay } from "@/hooks/use-razorpay";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DocumentShareConfirmation } from "@/components/document-share-confirmation";
+import { prepareBookingImage } from "@/lib/booking-image-optimization";
 import { ArrowLeft, Check, CreditCard, Briefcase, Video, Upload, FileText, X, ChevronLeft, ChevronRight, CalendarDays, Clock, Phone } from "lucide-react";
 import { useCreateCaseFileAttachment, type BookingCallInfo } from "@workspace/api-client-react";
 import {
@@ -81,7 +82,8 @@ const numericInputPattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
 
 type BookingFormData = z.infer<typeof bookingSchema>;
 type BookingDocumentCategory = "general" | "treatment_chart";
-type BookingDocumentUpload = { file: File; category: BookingDocumentCategory };
+type PreparedBookingImage = { file: File; capturedAt?: string };
+type BookingDocumentUpload = { file: File; capturedAt?: string; category: BookingDocumentCategory };
 type BookingDocumentQueue = { booking: any; documents: BookingDocumentUpload[]; index: number };
 
 // ── Slot helpers ──────────────────────────────────────────────────────────────
@@ -107,8 +109,9 @@ export default function ConsultationBookingPage() {
   const [perfusionPatientId, setPerfusionPatientId] = useState<string | null>(null);
   const [consultationCategory, setConsultationCategory] = useState<BookingCallInfo["consultationCategory"]>(null);
   const [bookedPatientCharge, setBookedPatientCharge] = useState<string | null>(null);
-  const [reportFiles, setReportFiles] = useState<File[]>([]);
-  const [chartFiles, setChartFiles] = useState<File[]>([]);
+  const [reportFiles, setReportFiles] = useState<PreparedBookingImage[]>([]);
+  const [chartFiles, setChartFiles] = useState<PreparedBookingImage[]>([]);
+  const [preparingBookingImages, setPreparingBookingImages] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [pendingBooking, setPendingBooking] = useState<any | null>(null);
   const [attachmentUploadError, setAttachmentUploadError] = useState<string | null>(null);
@@ -421,28 +424,46 @@ export default function ConsultationBookingPage() {
     />
   );
 
-  const handleReportFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleReportFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    setReportFiles(prev => [
-      ...prev,
-      ...files.filter((file) => !prev.some((existing) =>
-        existing.name === file.name && existing.size === file.size && existing.lastModified === file.lastModified
-      )),
-    ]);
     e.target.value = "";
+    if (!files.length) return;
+    setPreparingBookingImages(true);
+    try {
+      const prepared = await Promise.all(files.map(prepareBookingImage));
+      setReportFiles(prev => [
+        ...prev,
+        ...prepared.filter(({ file }) => !prev.some((existing) =>
+          existing.file.name === file.name && existing.file.size === file.size && existing.file.lastModified === file.lastModified
+        )),
+      ]);
+    } catch (error) {
+      toast({ title: "Could not prepare image", description: error instanceof Error ? error.message : "Choose the file again and retry.", variant: "destructive" });
+    } finally {
+      setPreparingBookingImages(false);
+    }
   };
   const removeReportFile = (index: number) => {
     setReportFiles(prev => prev.filter((_, i) => i !== index));
   };
-  const handleChartFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleChartFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    setChartFiles(prev => [
-      ...prev,
-      ...files.filter((file) => !prev.some((existing) =>
-        existing.name === file.name && existing.size === file.size && existing.lastModified === file.lastModified
-      )),
-    ]);
     e.target.value = "";
+    if (!files.length) return;
+    setPreparingBookingImages(true);
+    try {
+      const prepared = await Promise.all(files.map(prepareBookingImage));
+      setChartFiles(prev => [
+        ...prev,
+        ...prepared.filter(({ file }) => !prev.some((existing) =>
+          existing.file.name === file.name && existing.file.size === file.size && existing.file.lastModified === file.lastModified
+        )),
+      ]);
+    } catch (error) {
+      toast({ title: "Could not prepare image", description: error instanceof Error ? error.message : "Choose the file again and retry.", variant: "destructive" });
+    } finally {
+      setPreparingBookingImages(false);
+    }
   };
   const removeChartFile = (index: number) => {
     setChartFiles(prev => prev.filter((_, i) => i !== index));
@@ -511,7 +532,12 @@ export default function ConsultationBookingPage() {
       try {
         await caseFileAttachmentMutation.mutateAsync({
           bookingId: queue.booking.id,
-          data: { file: document.file, source: "document", category: document.category },
+          data: {
+            file: document.file,
+            source: "document",
+            category: document.category,
+            ...(document.capturedAt ? { capturedAt: document.capturedAt } : {}),
+          },
         });
       } catch (error) {
         const reason = error instanceof Error ? error.message : "Please try uploading the selected files again.";
@@ -537,8 +563,8 @@ export default function ConsultationBookingPage() {
       return;
     }
     const documents: BookingDocumentUpload[] = [
-      ...reportFiles.map((file) => ({ file, category: "general" as const })),
-      ...chartFiles.map((file) => ({ file, category: "treatment_chart" as const })),
+      ...reportFiles.map(({ file, capturedAt }) => ({ file, capturedAt, category: "general" as const })),
+      ...chartFiles.map(({ file, capturedAt }) => ({ file, capturedAt, category: "treatment_chart" as const })),
     ];
     if (documents.length === 0) {
       setPendingBooking(null);
@@ -1203,7 +1229,7 @@ export default function ConsultationBookingPage() {
                       <div className="flex flex-col items-center gap-2">
                         <Upload className="h-6 w-6 text-muted-foreground" />
                         <p className="text-sm text-muted-foreground">Select one or more files</p>
-                        <Input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onChange={handleReportFiles} multiple className="max-w-xs" data-testid="input-report-upload" disabled={!!bookingDocumentQueue} />
+                        <Input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onChange={handleReportFiles} multiple className="max-w-xs" data-testid="input-report-upload" disabled={!!bookingDocumentQueue || preparingBookingImages} />
                       </div>
                       {reportFiles.length > 0 && (
                         <div className="mt-3 space-y-1">
@@ -1211,9 +1237,9 @@ export default function ConsultationBookingPage() {
                             <div key={i} className="flex items-center justify-between rounded border p-2 text-sm">
                               <div className="flex min-w-0 flex-1 items-center gap-2">
                                 <FileText className="h-3 w-3" />
-                                <span className="min-w-0 truncate max-w-[200px]">{file.name}</span>
+                              <span className="min-w-0 truncate max-w-[200px]">{file.file.name}</span>
                               </div>
-                              <Button type="button" variant="ghost" size="icon" onClick={() => removeReportFile(i)} data-testid={`button-remove-report-${i}`} disabled={!!bookingDocumentQueue}>
+                              <Button type="button" variant="ghost" size="icon" onClick={() => removeReportFile(i)} data-testid={`button-remove-report-${i}`} disabled={!!bookingDocumentQueue || preparingBookingImages}>
                                 <X className="h-3 w-3" />
                               </Button>
                             </div>
@@ -1231,7 +1257,7 @@ export default function ConsultationBookingPage() {
                       <div className="flex flex-col items-center gap-2">
                         <Upload className="h-6 w-6 text-muted-foreground" />
                         <p className="text-sm text-muted-foreground">Select one or more files</p>
-                        <Input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onChange={handleChartFiles} multiple className="max-w-xs" data-testid="input-chart-upload" disabled={!!bookingDocumentQueue} />
+                        <Input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onChange={handleChartFiles} multiple className="max-w-xs" data-testid="input-chart-upload" disabled={!!bookingDocumentQueue || preparingBookingImages} />
                       </div>
                       {chartFiles.length > 0 && (
                         <div className="mt-3 space-y-1">
@@ -1239,9 +1265,9 @@ export default function ConsultationBookingPage() {
                             <div key={i} className="flex items-center justify-between rounded border p-2 text-sm">
                               <div className="flex min-w-0 flex-1 items-center gap-2">
                                 <FileText className="h-3 w-3" />
-                                <span className="min-w-0 truncate max-w-[200px]">{file.name}</span>
+                              <span className="min-w-0 truncate max-w-[200px]">{file.file.name}</span>
                               </div>
-                              <Button type="button" variant="ghost" size="icon" onClick={() => removeChartFile(i)} data-testid={`button-remove-chart-${i}`} disabled={!!bookingDocumentQueue}>
+                              <Button type="button" variant="ghost" size="icon" onClick={() => removeChartFile(i)} data-testid={`button-remove-chart-${i}`} disabled={!!bookingDocumentQueue || preparingBookingImages}>
                                 <X className="h-3 w-3" />
                               </Button>
                             </div>
@@ -1275,6 +1301,7 @@ export default function ConsultationBookingPage() {
                     </div>
                   </div>
 
+                  {preparingBookingImages && <p role="status" className="text-xs text-muted-foreground">Preparing selected images for upload…</p>}
                   {attachmentUploadError && pendingBooking && (
                     <p role="alert" className="text-sm text-destructive">
                       Your booking is saved, but some files did not upload. Retry to add them to this Case File. {attachmentUploadError}
@@ -1283,7 +1310,7 @@ export default function ConsultationBookingPage() {
                   <Button
                     type="button"
                     className="w-full"
-                    disabled={bookingMutation.isPending || uploading}
+                    disabled={bookingMutation.isPending || uploading || preparingBookingImages}
                     onClick={handleFollowUpSubmit}
                     data-testid="button-confirm-followup"
                   >
@@ -1991,7 +2018,7 @@ export default function ConsultationBookingPage() {
                       <div className="flex flex-col items-center gap-2">
                         <Upload className="h-6 w-6 text-muted-foreground" />
                         <p className="text-sm text-muted-foreground">Select one or more files</p>
-                        <Input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onChange={handleReportFiles} multiple className="max-w-xs" data-testid="input-report-upload" disabled={!!bookingDocumentQueue} />
+                        <Input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onChange={handleReportFiles} multiple className="max-w-xs" data-testid="input-report-upload" disabled={!!bookingDocumentQueue || preparingBookingImages} />
                       </div>
                       {reportFiles.length > 0 && (
                         <div className="mt-3 space-y-1">
@@ -1999,9 +2026,9 @@ export default function ConsultationBookingPage() {
                             <div key={i} className="flex items-center justify-between rounded border p-2 text-sm">
                               <div className="flex min-w-0 flex-1 items-center gap-2">
                                 <FileText className="h-3 w-3" />
-                                <span className="min-w-0 truncate max-w-[200px]">{file.name}</span>
+                              <span className="min-w-0 truncate max-w-[200px]">{file.file.name}</span>
                               </div>
-                              <Button type="button" variant="ghost" size="icon" onClick={() => removeReportFile(i)} data-testid={`button-remove-report-${i}`} disabled={!!bookingDocumentQueue}>
+                              <Button type="button" variant="ghost" size="icon" onClick={() => removeReportFile(i)} data-testid={`button-remove-report-${i}`} disabled={!!bookingDocumentQueue || preparingBookingImages}>
                                 <X className="h-3 w-3" />
                               </Button>
                             </div>
@@ -2018,7 +2045,7 @@ export default function ConsultationBookingPage() {
                       <div className="flex flex-col items-center gap-2">
                         <Upload className="h-6 w-6 text-muted-foreground" />
                         <p className="text-sm text-muted-foreground">Select one or more files</p>
-                        <Input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onChange={handleChartFiles} multiple className="max-w-xs" data-testid="input-chart-upload" disabled={!!bookingDocumentQueue} />
+                        <Input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onChange={handleChartFiles} multiple className="max-w-xs" data-testid="input-chart-upload" disabled={!!bookingDocumentQueue || preparingBookingImages} />
                       </div>
                       {chartFiles.length > 0 && (
                         <div className="mt-3 space-y-1">
@@ -2026,9 +2053,9 @@ export default function ConsultationBookingPage() {
                             <div key={i} className="flex items-center justify-between rounded border p-2 text-sm">
                               <div className="flex min-w-0 flex-1 items-center gap-2">
                                 <FileText className="h-3 w-3" />
-                                <span className="min-w-0 truncate max-w-[200px]">{file.name}</span>
+                              <span className="min-w-0 truncate max-w-[200px]">{file.file.name}</span>
                               </div>
-                              <Button type="button" variant="ghost" size="icon" onClick={() => removeChartFile(i)} data-testid={`button-remove-chart-${i}`} disabled={!!bookingDocumentQueue}>
+                              <Button type="button" variant="ghost" size="icon" onClick={() => removeChartFile(i)} data-testid={`button-remove-chart-${i}`} disabled={!!bookingDocumentQueue || preparingBookingImages}>
                                 <X className="h-3 w-3" />
                               </Button>
                             </div>
@@ -2038,6 +2065,7 @@ export default function ConsultationBookingPage() {
                     </div>
                   </div>
 
+                  {preparingBookingImages && <p role="status" className="text-xs text-muted-foreground">Preparing selected images for upload…</p>}
                   {attachmentUploadError && pendingBooking && (
                     <p role="alert" className="text-sm text-destructive">
                       Your booking is saved, but some files did not upload. Retry to add them to this Case File. {attachmentUploadError}
@@ -2152,7 +2180,7 @@ export default function ConsultationBookingPage() {
                     <Button
                       type="submit"
                       className="flex-1"
-                      disabled={bookingMutation.isPending || uploading}
+                      disabled={bookingMutation.isPending || uploading || preparingBookingImages}
                       data-testid="button-confirm-booking"
                     >
                       {uploading ? "Uploading patient documents..." : pendingBooking && attachmentUploadError ? "Retry file uploads" : bookingMutation.isPending ? "Processing..." : paymentMethod === "pay_now" ? "Confirm & Pay" : "Confirm Booking"}

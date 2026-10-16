@@ -50,6 +50,7 @@ export const caseFileAttachments = pgTable("case_file_attachments", {
   originalFilename: varchar("original_filename", { length: 255 }),
   mimeType: varchar("mime_type", { length: 150 }),
   byteSize: integer("byte_size"),
+  capturedAt: varchar("captured_at", { length: 64 }),
   durationSeconds: doublePrecision("duration_seconds"),
   playbackPath: text("playback_path"),
   objectPath: text("object_path"),

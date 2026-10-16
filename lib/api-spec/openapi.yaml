@@ -1707,6 +1707,7 @@ components:
         originalFilename: { type: ["string", "null"] }
         mimeType: { type: ["string", "null"] }
         byteSize: { type: ["integer", "null"] }
+        capturedAt: { type: ["string", "null"], maxLength: 64 }
         durationSeconds: { type: ["number", "null"] }
         objectPath: { type: ["string", "null"] }
         legacyUrl: { type: ["string", "null"] }
@@ -1813,6 +1814,7 @@ components:
           format: binary
         source: { type: string, enum: [camera, photo_gallery, document] }
         category: { type: string, enum: [lab, radiology, treatment_chart, general, uncategorized] }
+        capturedAt: { type: string, maxLength: 64 }
     CaseFileFollowUpAccessInput:
       type: object
       properties:

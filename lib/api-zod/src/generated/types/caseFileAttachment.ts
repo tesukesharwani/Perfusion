@@ -19,6 +19,11 @@ export interface CaseFileAttachment {
   mimeType?: string | null;
   /** @nullable */
   byteSize?: number | null;
+  /**
+     * @maxLength 64
+     * @nullable
+     */
+  capturedAt?: string | null;
   /** @nullable */
   durationSeconds?: number | null;
   /** @nullable */
