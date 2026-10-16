@@ -175,6 +175,13 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
   const { toast } = useToast();
   const [, navigate] = useLocation();
   const [dialog, setDialog] = useState<DialogView>(null);
+  const [inCallChatFocused, setInCallChatFocused] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const params = new URLSearchParams(window.location.search);
+    return window.name === "perfusion-clinical-workspace"
+      && params.get("clinicalEmbed") === "1"
+      && params.get("focus") === "chat";
+  });
   const [messageDraft, setMessageDraft] = useState("");
   const [advisoryDraft, setAdvisoryDraft] = useState("");
   const [vitalDraft, setVitalDraft] = useState<VitalDraft>(emptyVitalDraft);
@@ -225,6 +232,25 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
       if (bodyHadDarkClass) body.classList.add("dark");
       else body.classList.remove("dark");
     };
+  }, []);
+
+  useEffect(() => {
+    if (window.name !== "perfusion-clinical-workspace") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("clinicalEmbed") !== "1") return;
+
+    const switchWorkspace = (event: MessageEvent) => {
+      if (
+        event.origin !== window.location.origin
+        || event.source !== window.parent
+        || event.data?.type !== "PERFUSION_CLINICAL_TAB"
+      ) return;
+      setInCallChatFocused(event.data.tab === "chat");
+    };
+
+    window.addEventListener("message", switchWorkspace);
+    window.parent.postMessage({ type: "PERFUSION_CLINICAL_READY" }, window.location.origin);
+    return () => window.removeEventListener("message", switchWorkspace);
   }, []);
 
   useEffect(() => {
@@ -616,7 +642,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
   };
 
   return (
-    <div className="clinical-case-file">
+    <div className={`clinical-case-file${inCallChatFocused ? " clinical-case-file--in-call-chat" : ""}`}>
       <header className="cf-topbar">
         <div className="flex min-w-0 items-center gap-8">
           <Link href={returnPath} className="cf-brand" aria-label="Back to consultations">

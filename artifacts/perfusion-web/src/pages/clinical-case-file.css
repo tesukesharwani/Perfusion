@@ -1226,3 +1226,61 @@ button.cf-follow-up {
   .cf-chart-link { padding-inline: 8px; }
   .cf-form-grid, .cf-profile-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.clinical-case-file--in-call-chat {
+  display: flex;
+  height: 100dvh;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.clinical-case-file--in-call-chat > .cf-topbar,
+.clinical-case-file--in-call-chat > .cf-identity,
+.clinical-case-file--in-call-chat .cf-body > :not(.cf-grid) {
+  display: none !important;
+}
+
+.clinical-case-file--in-call-chat .cf-body {
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 0%;
+  flex-direction: column;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+}
+
+.clinical-case-file--in-call-chat .cf-grid {
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 0%;
+  gap: 0;
+  align-items: stretch;
+}
+
+.clinical-case-file--in-call-chat .cf-grid > .cf-aside-stack {
+  display: none;
+}
+
+.clinical-case-file--in-call-chat .cf-grid > .cf-panel[aria-label="Secure Case File timeline"] {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 0%;
+  flex-direction: column;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.clinical-case-file--in-call-chat .cf-feed {
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 0%;
+}
+
+.clinical-case-file--in-call-chat .cf-compose {
+  flex: none;
+}
