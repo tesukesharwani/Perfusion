@@ -1,0 +1,385 @@
+# PERFUSION — REPORT UPLOAD STATUS VISIBILITY
+
+## BUG
+
+**Location:** Care Seeker → Consultation → Reports
+
+### Current Issue
+
+There is currently no clear way for the Care Seeker to identify:
+
+- Which reports have already been uploaded successfully.
+- Which reports are still pending.
+- Which reports are currently being uploaded/processed, if applicable.
+
+The Care Seeker should be able to clearly see the upload status of each report associated with the consultation.
+
+---
+
+# REQUIRED BEHAVIOR
+
+The Reports section should clearly distinguish between reports based on their current status.
+
+For example:
+
+| Report | Status | Available Action |
+|---|---|---|
+| Blood Report | Uploaded | View |
+| X-Ray | Pending | Upload |
+| MRI Report | Uploaded | View |
+| ECG | Pending | Upload |
+
+If the existing system supports an intermediate upload state, it may also display:
+
+**Uploading / Processing**
+
+The exact UI should follow the existing application's design and components. Do not redesign the screen.
+
+### Important
+
+The system must determine the status from the **actual existing upload/data state**, not from a manually maintained or hardcoded list.
+
+A report should only be shown as **Uploaded** when the system has successfully stored/registered the corresponding report.
+
+---
+
+# PERFUSION — MANDATORY REPLIT EXECUTION RULES
+
+**Apply every rule below to this task. These instructions are mandatory and take precedence over convenience or assumptions.**
+
+## 1. CONFIRM THE TARGET PLATFORM FIRST
+
+Before implementation, establish the intended target:
+
+- Mobile app
+- Web app
+- Both mobile and web
+
+The person requesting the change must explicitly decide the scope.
+
+If the target platform is missing or ambiguous, **STOP and ask before proceeding. Never assume the target platform.**
+
+---
+
+## 2. UNDERSTAND AND DIAGNOSE BEFORE CODING
+
+Before making any changes, briefly report:
+
+1. What you understood.
+2. The likely root cause or areas you will inspect.
+3. The relevant files, components, APIs, backend services, database structures, or dependencies.
+4. The smallest change you propose.
+5. The expected impact on existing functionality.
+
+Do not modify code, configuration, or data during this initial stage.
+
+**Wait for explicit approval before implementation.**
+
+---
+
+## 3. MANDATORY CROSS-PLATFORM IMPACT CHECK
+
+Determine whether the affected code or dependencies are shared between mobile and web, including:
+
+- Components
+- Styling
+- APIs
+- Backend services
+- Database logic
+- Authentication
+- Permissions
+- Packages
+- Notifications
+- Calling systems
+- Shared report/upload services
+
+Explicitly state:
+
+- Whether the proposed change could affect the other platform.
+- What could be affected.
+- How the change will be isolated or protected.
+
+If meaningful cross-platform impact exists, explain the risk and obtain approval before proceeding.
+
+Even when both platforms are selected, identify shared dependencies and potential regressions.
+
+Protect existing working functionality, especially the nearly-ready mobile app.
+
+---
+
+## 4. FIND THE ACTUAL ROOT CAUSE
+
+Trace the existing report workflow before choosing a solution.
+
+Investigate:
+
+**Consultation → Reports → Report list → Upload → Backend/storage → Report status**
+
+Determine how reports are currently:
+
+- Created.
+- Associated with a consultation/patient.
+- Uploaded.
+- Stored.
+- Retrieved.
+- Displayed.
+
+Determine why the UI currently cannot distinguish between uploaded and pending reports.
+
+Do not guess based only on the visible symptom.
+
+Compare the existing data/model/API state with the UI behavior where useful.
+
+Clearly distinguish:
+
+**Confirmed findings**  
+from  
+**Hypotheses.**
+
+Stop unnecessary investigation once sufficient evidence is available.
+
+---
+
+## 5. MAKE THE SMALLEST TARGETED CHANGE
+
+Implement only what is necessary to solve the approved issue.
+
+Prefer extending the existing:
+
+- Report component.
+- Report data model.
+- Existing upload state.
+- Existing API response.
+- Existing report retrieval logic.
+
+Do not introduce:
+
+- Unrelated refactoring.
+- Cleanup.
+- Duplicate report systems.
+- Unnecessary dependencies.
+- Unnecessary database changes.
+- Parallel upload logic.
+
+Prefer existing components and logic over building parallel implementations.
+
+---
+
+## 6. PRESERVE EXISTING FUNCTIONALITY
+
+Unless explicitly approved, do not change:
+
+- Consultation workflow.
+- Report upload functionality.
+- Existing report files.
+- Report viewing/downloading.
+- Patient booking.
+- User roles.
+- Provider workflow.
+- Admin workflow.
+- Authentication.
+- Permissions.
+- Database structures.
+- API contracts.
+- Calling functionality.
+- Navigation.
+- Other screens using the same components.
+
+The fix must only improve **visibility of report upload status**.
+
+---
+
+## 7. CHECK AFFECTED PARTIES AND REGRESSION RISKS
+
+Identify relevant impacts on:
+
+- Care Seeker.
+- Provider/Consultant.
+- Admin.
+- Consultation workflow.
+- Existing uploaded reports.
+- Pending reports.
+- Report viewing/downloading.
+- Existing records.
+- Shared report components.
+- Mobile and web if applicable.
+
+Keep this assessment focused on the approved task.
+
+Do not turn this into a broad application audit.
+
+---
+
+## 8. NEVER ADD UNREQUESTED CONSUMER-FACING MESSAGES
+
+Do not independently introduce or modify:
+
+- Notifications.
+- Alerts.
+- Pop-ups.
+- Error text.
+- Validation messages.
+- Loading states.
+- Empty states.
+- Tooltips.
+- Banners.
+- Emails.
+- SMS.
+- Push notifications.
+- Button labels.
+- Confirmation dialogs.
+
+If a new user-facing message appears necessary, first show the requester:
+
+1. Exact proposed wording.
+2. Where it will appear.
+3. When it will be triggered.
+4. Why it is necessary.
+
+**Wait for approval before adding it.**
+
+Use wording explicitly provided in the approved task without asking again for the same wording.
+
+---
+
+## 9. RESPECT EXPLICIT EXCLUSIONS
+
+Never modify a system explicitly excluded from the task.
+
+Examples:
+
+- Mobile app during a web-only task.
+- Specific integrations.
+- Feature flags.
+- Database columns.
+- Unrelated workflows.
+
+If a necessary fix appears to require touching an excluded system, explain why and obtain approval first.
+
+---
+
+## 10. DO NOT REDESIGN WITHOUT APPROVAL
+
+For UI changes:
+
+- Follow the existing application design.
+- Preserve the existing layout.
+- Reuse existing components.
+- Make only targeted changes necessary to display report status.
+
+Do not perform a significant structural redesign.
+
+Do not change the overall Reports page layout unless explicitly approved.
+
+---
+
+## 11. AUDIT-ONLY MEANS NO IMPLEMENTATION
+
+If the requester asks for an audit, investigation, diagnosis, or report only:
+
+- Do not change code.
+- Do not change configuration.
+- Do not change data.
+- Report findings and recommendations.
+- Identify risks and proposed fixes.
+- Wait for approval before implementation.
+
+---
+
+## 12. KEEP WORK COST-CONSCIOUS
+
+Avoid:
+
+- Unnecessary exploration.
+- Repeated investigation.
+- Broad refactoring.
+- Overengineering.
+- Unrelated changes.
+
+Use one focused implementation for this small bug.
+
+---
+
+## 13. RECHECK APPROVAL IF SCOPE CHANGES
+
+Approval applies only to the described implementation scope.
+
+If diagnosis reveals that the fix requires:
+
+- Materially different behavior.
+- A new feature.
+- Structural redesign.
+- Database restructuring.
+- API contract changes.
+- Modification of an excluded system.
+- Meaningful cross-platform impact.
+
+**STOP and explain the difference.**
+
+Wait for approval before expanding the scope.
+
+---
+
+## 14. NO POST-IMPLEMENTATION TESTING
+
+**Do not spend time testing after implementation—the requester will test it themselves.**
+
+Focus on:
+
+- Correct diagnosis.
+- Root-cause correction.
+- Approved implementation.
+- Regression-aware code changes.
+
+Do not claim that tests were run or that behavior was verified if they were not.
+
+---
+
+## 15. REQUIRED EXECUTION SEQUENCE
+
+Follow this exact sequence:
+
+**Understand → Confirm target platform → Diagnose → Assess shared dependencies and impact → Propose the smallest fix → Wait for approval → Implement only the approved change.**
+
+If the target platform is unspecified, ask.
+
+If approval is missing, wait.
+
+If unrequested messaging is needed, ask.
+
+If the scope changes, obtain approval again.
+
+**The requester controls scope and implementation decisions. Do not make those decisions independently.**
+
+---
+
+# EXPECTED OUTPUT
+
+After implementation, the Care Seeker should be able to open:
+
+**Care Seeker → Consultation → Reports**
+
+and immediately understand the state of each report.
+
+The final behavior should look conceptually like:
+
+**Blood Report — Uploaded**  
+**X-Ray — Pending**  
+**MRI — Uploaded**  
+**ECG — Pending**
+
+Where applicable:
+
+**Report — Uploading/Processing**
+
+The status must be driven by the actual existing report/upload state.
+
+Do not hardcode report statuses.
+
+Do not create duplicate report records.
+
+Do not change the existing report upload mechanism unless the diagnosis proves it is necessary.
+
+The primary objective is:
+
+> **Make it immediately clear to the Care Seeker which reports have been successfully uploaded and which reports are still pending, using the existing report and upload data wherever possible.**
