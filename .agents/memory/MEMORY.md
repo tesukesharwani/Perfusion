@@ -57,3 +57,4 @@
 - [Case File access experience](case-file-access-experience.md) — existing consultation participants open attachments directly; do not add a separate approval or permission workflow.
 - [Web legacy action cleanup](web-legacy-action-cleanup.md) — retain Advise and history; document controls, summary shortcuts and calling controls await separate review.
 - [Web booking draft privacy](web-booking-draft-privacy.md) — session-only form values/selections; selected file bytes stay out unless the user approves broader storage.
+- [Foreground booking uploads](async-booking-uploads.md) — booking must not wait for selected reports/charts; temporary upload status stays client-side until upload succeeds.

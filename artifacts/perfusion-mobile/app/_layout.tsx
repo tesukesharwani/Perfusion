@@ -32,6 +32,7 @@ import { navigationStartupState } from "@/lib/navigation-startup";
 import { PersistentCallScreen } from "@/app/call/[bookingId]";
 import { AppThemeProvider } from "@/contexts/AppThemeContext";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { BookingAttachmentUploadProvider } from "@/contexts/BookingAttachmentUploadContext";
 import { CallProvider, useCall } from "@/contexts/CallContext";
 import { useColors } from "@/hooks/useColors";
 import { getBaseUrl, getStoredCookie } from "@/hooks/useApi";
@@ -501,10 +502,12 @@ export default function RootLayout() {
             <GestureHandlerRootView style={{ flex: 1 }}>
               <KeyboardProvider>
                 <AuthProvider>
-                  <CallProvider>
-                    <RootLayoutNav fontsReady={fontsReady} />
-                    <AppAlertHost />
-                  </CallProvider>
+                  <BookingAttachmentUploadProvider>
+                    <CallProvider>
+                      <RootLayoutNav fontsReady={fontsReady} />
+                      <AppAlertHost />
+                    </CallProvider>
+                  </BookingAttachmentUploadProvider>
                 </AuthProvider>
               </KeyboardProvider>
             </GestureHandlerRootView>

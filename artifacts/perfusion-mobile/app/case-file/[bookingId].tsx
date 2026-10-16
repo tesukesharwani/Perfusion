@@ -27,6 +27,7 @@ import { getGetCaseFileQueryKey, useGetCaseFile } from "@workspace/api-client-re
 
 import { AppAlert } from "@/components/AppAlert";
 import { useAuth } from "@/contexts/AuthContext";
+import { useBookingAttachmentUploads } from "@/contexts/BookingAttachmentUploadContext";
 import { useScreenActive } from "@/hooks/useScreenActive";
 import { draftAfterSend } from "@/lib/chat-draft";
 import { ringConsultation } from "@/lib/consultation-call";
@@ -100,6 +101,7 @@ export default function CaseFileScreen() {
   const palette = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
+  const bookingAttachmentUploads = useBookingAttachmentUploads();
   const queryClient = useQueryClient();
   const screenActive = useScreenActive();
   const sendInFlight = useRef(false);
@@ -476,6 +478,32 @@ export default function CaseFileScreen() {
           <VitalCell label="GCS" value={latest?.gcs != null ? `${latest.gcs}/15` : "—"} detail={latest?.observedAt ? new Date(latest.observedAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "Not recorded"} accent={palette.warning} tint={palette.goldTint} />
         </View>
       </View>
+
+      {seeker && bookingAttachmentUploads.items.some((item) => item.bookingId === bookingId) && (
+        <View style={[styles.bookingUploadQueue, { backgroundColor: palette.card, borderColor: palette.border }]} accessibilityLiveRegion="polite">
+          <Text style={[styles.bookingUploadTitle, { color: palette.foreground }]}>Booking attachments</Text>
+          {bookingAttachmentUploads.items.filter((item) => item.bookingId === bookingId).map((item) => (
+            <View key={item.id} style={[styles.bookingUploadRow, { borderColor: palette.border }]}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={1} style={[styles.bookingUploadName, { color: palette.foreground }]}>{item.file.name}</Text>
+                <Text style={[styles.bookingUploadStatus, { color: item.status === "failed" ? palette.warning : palette.mutedForeground }]}>
+                  {item.category === "treatment_chart" ? "Treatment chart" : "Report"} · {item.status === "pending" ? "Pending" : item.status === "uploading" ? "Uploading…" : item.status === "uploaded" ? "Uploaded" : "Failed"}
+                </Text>
+              </View>
+              {item.status === "failed" && item.retryable && (
+                <Pressable onPress={() => bookingAttachmentUploads.retry(item.id)} style={styles.bookingUploadAction} accessibilityRole="button">
+                  <Text style={[styles.bookingUploadActionText, { color: palette.primary }]}>Retry</Text>
+                </Pressable>
+              )}
+              {item.status === "failed" && !item.retryable && (
+                <Pressable onPress={() => bookingAttachmentUploads.dismiss(item.id)} style={styles.bookingUploadAction} accessibilityRole="button" accessibilityLabel="Dismiss upload status">
+                  <Feather name="x" size={16} color={palette.mutedForeground} />
+                </Pressable>
+              )}
+            </View>
+          ))}
+        </View>
+      )}
 
       {sortedMessages.length === 0 ? (
         <View style={styles.chat}>
@@ -1583,6 +1611,13 @@ const styles = StyleSheet.create({
   addVitalGradient: { flex: 1, alignItems: "center", justifyContent: "center" },
   compactAddVital: { alignItems: "center", justifyContent: "center" },
   compactAddVitalGradient: { flex: 0, width: 32, height: 32, borderRadius: 16 },
+  bookingUploadQueue: { marginHorizontal: 14, marginTop: 8, marginBottom: 6, padding: 11, borderWidth: 1, borderRadius: 14, gap: 7 },
+  bookingUploadTitle: { fontSize: 11, fontFamily: "Inter_700Bold" },
+  bookingUploadRow: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 7 },
+  bookingUploadName: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  bookingUploadStatus: { fontSize: 10, marginTop: 2, fontFamily: "Inter_400Regular" },
+  bookingUploadAction: { minHeight: 36, minWidth: 42, alignItems: "center", justifyContent: "center", paddingHorizontal: 7 },
+  bookingUploadActionText: { fontSize: 11, fontFamily: "Inter_700Bold" },
   chat: { flex: 1 },
   chatContent: { paddingHorizontal: 16, paddingVertical: 12, gap: 11 },
   dateDivider: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginBottom: 6 },

@@ -60,6 +60,7 @@ import { PlatformAccessGate } from "@/components/platform-access-gate";
 import CaseFilePage from "@/pages/case-file";
 import PatientsPage from "@/pages/patients";
 import { useAuth } from "@/hooks/use-auth";
+import { BookingAttachmentUploadProvider } from "@/contexts/BookingAttachmentUploadContext";
 
 function withUserLayout(Component: React.ComponentType) {
   return function WrappedComponent() {
@@ -166,16 +167,18 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider defaultTheme="light" storageKey="perfusion-theme">
         <TooltipProvider>
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-            <CallProvider>
-              <AgreementGate>
-                <PlatformAccessGate>
-                  <Router />
-                </PlatformAccessGate>
-              </AgreementGate>
-              <Toaster />
-            </CallProvider>
-          </WouterRouter>
+          <BookingAttachmentUploadProvider>
+            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+              <CallProvider>
+                <AgreementGate>
+                  <PlatformAccessGate>
+                    <Router />
+                  </PlatformAccessGate>
+                </AgreementGate>
+                <Toaster />
+              </CallProvider>
+            </WouterRouter>
+          </BookingAttachmentUploadProvider>
         </TooltipProvider>
       </ThemeProvider>
     </QueryClientProvider>

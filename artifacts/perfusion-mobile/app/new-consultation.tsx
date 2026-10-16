@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppAlert } from "@/components/AppAlert";
 import { useAuth } from "@/contexts/AuthContext";
+import { useBookingAttachmentUploads } from "@/contexts/BookingAttachmentUploadContext";
 import { apiFetch, getBaseUrl } from "@/hooks/useApi";
 import { useColors } from "@/hooks/useColors";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
@@ -31,9 +32,7 @@ import { designTokens } from "@/constants/designTokens";
 import { getPushDeviceId } from "@/lib/push-device";
 import {
   type AttachmentDraft,
-  CaseFileAttachmentUploadError,
   pickCaseFileAttachment,
-  uploadCaseFileAttachment,
 } from "@/lib/case-file-attachments";
 import { prepareBookingAttachment } from "@/lib/booking-image-optimization";
 import { isSeekerRole } from "@/lib/mobile-models";
@@ -144,6 +143,7 @@ export default function NewConsultationScreen() {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { user, callbackDevices, callbackDevicesLoading, callbackDevicesError, refreshCallbackDevices } = useAuth();
+  const { enqueueAndUpload } = useBookingAttachmentUploads();
   const seeker = isSeekerRole(user?.role);
   const [step, setStep] = useState<"explore" | "details">("explore");
   const [specialty, setSpecialty] = useState("All");
@@ -161,10 +161,6 @@ export default function NewConsultationScreen() {
   const [reportFiles, setReportFiles] = useState<AttachmentDraft[]>([]);
   const [chartFiles, setChartFiles] = useState<AttachmentDraft[]>([]);
   const [preparingAttachments, setPreparingAttachments] = useState(false);
-  const [createdBooking, setCreatedBooking] = useState<{ id?: string; perfusionPatientId?: string } | null>(null);
-  const [attachmentUploadError, setAttachmentUploadError] = useState<string | null>(null);
-  const [attachmentUploadBlocked, setAttachmentUploadBlocked] = useState(false);
-  const [uploadingAttachments, setUploadingAttachments] = useState(false);
   const [selectedCallbackDeviceId, setSelectedCallbackDeviceId] = useState<string | null>(null);
   const [selectedRegistryPatient, setSelectedRegistryPatient] = useState<RegistryPatient | null>(null);
   const bookingRequestRef = useRef<{ fingerprint: string; id: string } | null>(null);
@@ -282,41 +278,12 @@ export default function NewConsultationScreen() {
 
   const finishBooking = (booking: { id?: string; perfusionPatientId?: string }) => {
     if (!booking.id) {
-      setAttachmentUploadError("The booking response did not include a Case File ID. Check your consultations before submitting again.");
-      setAttachmentUploadBlocked(true);
+      AppAlert.alert("Booking saved", "The booking response did not include a Case File ID. Check your consultations before submitting again.");
       return;
     }
     queryClient.invalidateQueries({ queryKey: ["consultations"] });
     setConfirming(false);
     router.replace(`/case-file/${booking.id}`);
-  };
-
-  const uploadBookingDocuments = async (booking: { id?: string; perfusionPatientId?: string }) => {
-    if (!booking.id) {
-      setAttachmentUploadError("The booking was saved, but its Case File could not be identified.");
-      setAttachmentUploadBlocked(true);
-      return;
-    }
-    setUploadingAttachments(true);
-    setAttachmentUploadError(null);
-    setAttachmentUploadBlocked(false);
-    try {
-      for (const file of reportFiles) {
-        await uploadCaseFileAttachment(booking.id, file, "general");
-        setReportFiles((current) => current.filter((item) => item !== file));
-      }
-      for (const file of chartFiles) {
-        await uploadCaseFileAttachment(booking.id, file, "treatment_chart");
-        setChartFiles((current) => current.filter((item) => item !== file));
-      }
-      setCreatedBooking(null);
-      finishBooking(booking);
-    } catch (error) {
-      setAttachmentUploadError(error instanceof Error ? error.message : "Please retry the document uploads.");
-      setAttachmentUploadBlocked(error instanceof CaseFileAttachmentUploadError && error.status >= 400 && error.status < 500);
-    } finally {
-      setUploadingAttachments(false);
-    }
   };
 
   const chooseBookingDocument = async (kind: "report" | "chart", source: "camera" | "photo_gallery" | "document") => {
@@ -436,12 +403,13 @@ export default function NewConsultationScreen() {
       bookingRequestRef.current = null;
       void queryClient.invalidateQueries({ queryKey: ["mobile-hospital-patients"] });
       void queryClient.invalidateQueries({ queryKey: ["consultations"] });
-      if (reportFiles.length || chartFiles.length) {
-        setCreatedBooking(booking);
-        void uploadBookingDocuments(booking);
-      } else {
-        finishBooking(booking);
+      if (booking.id && (reportFiles.length || chartFiles.length)) {
+        enqueueAndUpload(booking.id, [
+          ...reportFiles.map((file) => ({ file, category: "general" as const })),
+          ...chartFiles.map((file) => ({ file, category: "treatment_chart" as const })),
+        ]);
       }
+      finishBooking(booking);
     },
     onError: (error) => {
       void queryClient.invalidateQueries({ queryKey: ["mobile-bookable-slots"] });
@@ -913,19 +881,16 @@ export default function NewConsultationScreen() {
         transparent
         visible={confirming}
         animationType="slide"
-        onRequestClose={() => {
-          if (!createdBooking && !uploadingAttachments) setConfirming(false);
-        }}
+        onRequestClose={() => setConfirming(false)}
       >
         <View style={styles.backdrop}>
           <Pressable
             style={StyleSheet.absoluteFill}
-            disabled={!!createdBooking || uploadingAttachments}
             onPress={() => setConfirming(false)}
           />
           <View style={[styles.confirmSheet, { backgroundColor: palette.card, paddingBottom: Math.max(insets.bottom, 18) }]}>
             <Text style={[styles.confirmTitle, { color: palette.foreground }]}>Confirm consultation</Text>
-            <Text style={[styles.confirmLine, { color: palette.foreground }]}>{form.patientName}{createdBooking?.perfusionPatientId || selectedRegistryPatient?.perfusionPatientId ? ` [${createdBooking?.perfusionPatientId || selectedRegistryPatient?.perfusionPatientId}]` : ""}</Text>
+            <Text style={[styles.confirmLine, { color: palette.foreground }]}>{form.patientName}{selectedRegistryPatient?.perfusionPatientId ? ` [${selectedRegistryPatient.perfusionPatientId}]` : ""}</Text>
             <Text style={[styles.confirmMeta, { color: palette.mutedForeground }]}>{selected?.consultant.specialization} · {selected?.consultant.displayName || selected?.consultant.name}</Text>
             <Text style={[styles.confirmMeta, { color: palette.mutedForeground }]}>{selected ? `${prettyDate(selected.slot.date)} · ${timeLabel(selected.slot.start)}` : ""}</Text>
             <View style={[styles.postpaid, { backgroundColor: palette.accent }]}>
@@ -949,26 +914,15 @@ export default function NewConsultationScreen() {
                 <Text style={{ color: palette.primary, fontSize: 12, fontFamily: "Inter_700Bold" }}>Refresh availability and choose another slot</Text>
               </Pressable>}
             </>}
-            {!!attachmentUploadError && (
-              <Text accessibilityRole="alert" style={[styles.error, { color: palette.primary }]}>
-                {attachmentUploadBlocked
-                  ? `Booking saved, but remaining files could not be added: ${attachmentUploadError}`
-                  : `Booking saved, but some files need a retry: ${attachmentUploadError}`}
-              </Text>
-            )}
             <Pressable
-              onPress={() => createdBooking
-                ? attachmentUploadBlocked ? finishBooking(createdBooking) : void uploadBookingDocuments(createdBooking)
-                : submitBooking()}
-              disabled={book.isPending || uploadingAttachments || preparingAttachments}
-              style={[styles.bookButton, { backgroundColor: palette.primary, opacity: book.isPending || uploadingAttachments || preparingAttachments ? 0.75 : 1 }]}
+              onPress={submitBooking}
+              disabled={book.isPending || preparingAttachments}
+              style={[styles.bookButton, { backgroundColor: palette.primary, opacity: book.isPending || preparingAttachments ? 0.75 : 1 }]}
             >
-              {book.isPending || uploadingAttachments
+              {book.isPending
                 ? <ActivityIndicator color={palette.primaryForeground} />
                 : <Text style={[styles.bookButtonText, { color: palette.primaryForeground }]}>
-                    {createdBooking && attachmentUploadBlocked
-                      ? "Open Case File"
-                      : createdBooking && attachmentUploadError ? "Retry document uploads" : "Confirm Booking"}
+                    Confirm Booking
                   </Text>}
             </Pressable>
           </View>

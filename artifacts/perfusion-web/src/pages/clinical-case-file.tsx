@@ -37,6 +37,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { getWebCaseFileAttachmentAccess } from "@/lib/case-file-attachment-access";
 import { CaseFileChatMedia } from "@/components/case-file-chat-media";
 import { DocumentShareConfirmation } from "@/components/document-share-confirmation";
+import { useBookingAttachmentUploads } from "@/contexts/BookingAttachmentUploadContext";
 import { PortalNotificationsMenu } from "@/components/portal-notifications-menu";
 import { getCallWindow, getPostRxStatus } from "@/lib/call-window";
 import {
@@ -65,6 +66,7 @@ type PendingAttachmentShare = {
   file: File;
   category: string;
   source: "camera" | "photo_gallery" | "document";
+  bookingUploadId?: string;
 };
 
 const emptyVitalDraft: VitalDraft = {
@@ -169,6 +171,7 @@ function CaseFileLoading() {
 export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { bookingId: string; isConsultantProvider: boolean }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const bookingAttachmentUploads = useBookingAttachmentUploads();
   const { toast } = useToast();
   const [, navigate] = useLocation();
   const [dialog, setDialog] = useState<DialogView>(null);
@@ -183,6 +186,11 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
   const [attachCategory, setAttachCategory] = useState<string>("");
   const [attachChecking, setAttachChecking] = useState(false);
   const [pendingAttachmentShare, setPendingAttachmentShare] = useState<PendingAttachmentShare | null>(null);
+  const bookingUploadItems = useMemo(
+    () => bookingAttachmentUploads.items.filter((item) => item.bookingId === bookingId),
+    [bookingAttachmentUploads.items, bookingId],
+  );
+  const bookingUploadActive = bookingUploadItems.some((item) => item.status === "uploading");
   const cameraInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
   const documentInput = useRef<HTMLInputElement>(null);
@@ -526,8 +534,13 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
 
   const confirmAttachmentShare = () => {
     const pending = pendingAttachmentShare;
-    if (!pending || attachmentMutation.isPending) return;
+    if (!pending) return;
+    if (!pending.bookingUploadId && attachmentMutation.isPending) return;
     setPendingAttachmentShare(null);
+    if (pending.bookingUploadId) {
+      void bookingAttachmentUploads.confirm(pending.bookingUploadId);
+      return;
+    }
     attachmentMutation.mutate({
       bookingId,
       data: {
@@ -742,6 +755,57 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
               {readOnly && <span className="cf-status-tag">Read only</span>}
             </div>
             <div className="cf-feed" aria-live="polite">
+              {isSeeker && bookingUploadItems.length > 0 && (
+                <div className="mb-3 rounded-xl border border-border bg-card p-3 shadow-sm" aria-label="Booking attachment uploads">
+                  <h3 className="mb-2 text-xs font-semibold">Booking attachments</h3>
+                  <div className="space-y-2">
+                    {bookingUploadItems.map((item) => {
+                      const statusLabel = item.status === "pending_confirmation"
+                        ? "Pending confirmation"
+                        : item.status === "uploading" ? "Uploading…" : item.status === "uploaded" ? "Uploaded" : "Failed";
+                      return (
+                        <div key={item.id} className="flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-2">
+                          <div className="min-w-0 flex-1">
+                            <span className="block truncate text-xs font-medium" title={item.file.name}>{item.file.name}</span>
+                            <span className="text-[10px] text-muted-foreground">{item.category === "treatment_chart" ? "Treatment chart" : "Report"}</span>
+                          </div>
+                          <span className="shrink-0 text-[11px] text-muted-foreground">{statusLabel}</span>
+                          {item.status === "pending_confirmation" && (
+                            <button
+                              className="cf-secondary-button"
+                              type="button"
+                              disabled={bookingUploadActive}
+                              onClick={() => setPendingAttachmentShare({
+                                file: item.file,
+                                category: item.category,
+                                source: "document",
+                                bookingUploadId: item.id,
+                              })}
+                            >
+                              Review
+                            </button>
+                          )}
+                          {item.status === "failed" && (
+                            <button
+                              className="cf-secondary-button"
+                              type="button"
+                              disabled={bookingUploadActive}
+                              onClick={() => setPendingAttachmentShare({
+                                file: item.file,
+                                category: item.category,
+                                source: "document",
+                                bookingUploadId: item.id,
+                              })}
+                            >
+                              Retry
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               {hasNextPage && (
                 <button className="cf-load-more" type="button" onClick={() => void fetchNextPage()} disabled={isFetchingNextPage}>
                   {isFetchingNextPage ? "Loading earlier entries…" : "Load earlier entries"}
@@ -1037,8 +1101,10 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
         fileName={pendingAttachmentShare?.file.name ?? ""}
         category={categories.find(([value]) => value === pendingAttachmentShare?.category)?.[1] ?? "General"}
         onCancel={() => {
+          const pending = pendingAttachmentShare;
           setPendingAttachmentShare(null);
-          clearAttachment();
+          if (pending?.bookingUploadId) bookingAttachmentUploads.dismiss(pending.bookingUploadId);
+          else clearAttachment();
         }}
         onConfirm={confirmAttachmentShare}
       />
