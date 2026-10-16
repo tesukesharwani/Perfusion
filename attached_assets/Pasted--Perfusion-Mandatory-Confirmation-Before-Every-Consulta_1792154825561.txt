@@ -1,0 +1,91 @@
+# Perfusion: Mandatory Confirmation Before Every Consultation Document Transfer
+
+## 1. Understand First — Do Not Implement Yet
+
+I want to prevent accidental document sharing during consultations.
+
+Before any document is uploaded or transferred in a consultation, the sender must receive a mandatory confirmation prompt. This must apply to both roles:
+
+- Care Seeker
+- Care Provider
+
+It must cover every supported document category, including:
+- Lab reports
+- Radiology reports
+- Treatment charts
+- Clinical reports
+- General/Other documents
+- Any other document category currently supported by the existing application
+
+The purpose is to ensure that no document is accidentally transferred to the other consultation participant.
+
+## 2. Required User Experience
+
+Before the application actually uploads or transfers a document:
+
+1. The sender selects a document and its existing category, if applicable.
+2. The application displays a confirmation dialog identifying the selected document and its category.
+3. The dialog clearly states that confirming will share the document with the other participant in the consultation.
+4. The sender must explicitly confirm or cancel.
+5. **Confirm:** Continue the existing upload and sharing workflow exactly as intended.
+6. **Cancel:** Abort the upload/transfer. The document must not be uploaded or shared as a result of that cancelled action.
+
+The confirmation must occur for **every individual document**, not merely once per session, consultation, or category.
+
+The confirmation must not be bypassed by repeated uploads, drag-and-drop, alternative upload buttons, or another existing document-upload entry point.
+
+### Suggested confirmation wording
+
+**Title:** Confirm document sharing
+
+**Message:** You are about to share “[filename]” as “[document category]” with the other participant in this consultation. Please confirm that you selected the correct document before continuing.
+
+**Actions:**
+- Cancel
+- Confirm and Share
+
+Use the actual filename and category where available. Keep the wording clear and consistent with the existing Perfusion UI.
+
+## 3. Mandatory Restrictions
+
+1. **Do not modify the mobile application.** The mobile app must remain completely untouched.
+2. **Do not modify the backend, database, APIs, shared contracts, storage, or server configuration without my explicit approval.**
+3. Restrict the initial investigation to the existing web consultation document-upload and sharing workflow.
+4. Do not modify unrelated consultation functionality, document categories, file validation, permissions, or existing access controls.
+5. Preserve existing document storage, recipient visibility, category assignment, and upload behavior after confirmation.
+6. Do not introduce a new document-sharing mechanism or change who is authorized to access documents.
+7. Do not perform unnecessary repository-wide checks, install packages, or refactor unrelated code.
+8. **Diagnosis first:** Do not edit files or implement anything until you have reported the findings and I have explicitly approved the proposed implementation.
+
+## 4. Focused Investigation
+
+Inspect only the relevant web components and existing document-upload flow.
+
+Determine:
+
+- Where Care Seekers upload consultation documents.
+- Where Care Providers upload consultation documents.
+- Which existing components or handlers perform the upload and initiate sharing.
+- Whether all document categories use the same upload mechanism or have separate entry points.
+- Whether cancellation can reliably prevent the upload from starting.
+- Whether any existing upload paths bypass the main upload component.
+- Whether the proposed confirmation can be implemented entirely in the web frontend without affecting existing storage or transfer behavior.
+
+### Important security and scope consideration
+
+A frontend confirmation dialog can prevent accidental clicks through the web interface, but it cannot guarantee that every possible transfer path requires confirmation if other clients or backend endpoints can bypass it.
+
+Do not change backend enforcement or shared infrastructure. If ensuring the requirement across all clients requires backend or mobile changes, explain the limitation and request my explicit approval before making any such changes.
+
+## 5. Required Report Before Implementation
+
+Report:
+
+1. The existing document-upload workflow for both Care Seeker and Care Provider.
+2. The exact web files and components responsible.
+3. Whether a single confirmation dialog can cover all supported document categories and upload entry points.
+4. The minimal proposed implementation.
+5. Whether the change can remain web-only.
+6. Any limitations in guaranteeing that no document is transferred without confirmation across other clients or upload paths.
+
+**Stop after the diagnosis. Wait for my explicit approval before modifying any code.**
