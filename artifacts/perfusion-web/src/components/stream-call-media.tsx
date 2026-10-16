@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  ParticipantView,
   SpeakerLayout,
   StreamCall,
   StreamVideo,
   StreamVideoClient,
+  useCallStateHooks,
 } from "@stream-io/video-react-sdk";
 import "@stream-io/video-react-sdk/dist/css/styles.css";
 import { Mic, MicOff, Video, VideoOff } from "lucide-react";
@@ -35,9 +37,6 @@ export function StreamCallMedia({ credentials, voiceCall }: Props) {
   const [client, setClient] = useState<StreamVideoClient | null>(null);
   const [call, setCall] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
-  const [micEnabled, setMicEnabled] = useState(true);
-  const [cameraEnabled, setCameraEnabled] = useState(!voiceCall);
-  const [controlsVisible, setControlsVisible] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -98,34 +97,6 @@ export function StreamCallMedia({ credentials, voiceCall }: Props) {
     voiceCall,
   ]);
 
-  useEffect(() => {
-    if (!controlsVisible) return;
-    const timer = window.setTimeout(() => setControlsVisible(false), 3500);
-    return () => window.clearTimeout(timer);
-  }, [controlsVisible]);
-
-  const toggleMicrophone = async () => {
-    if (!call) return;
-    try {
-      if (micEnabled) await call.microphone.disable();
-      else await call.microphone.enable();
-      setMicEnabled(!micEnabled);
-    } catch (toggleError) {
-      setError(mediaErrorMessage(toggleError, "Could not change microphone state."));
-    }
-  };
-
-  const toggleCamera = async () => {
-    if (!call) return;
-    try {
-      if (cameraEnabled) await call.camera.disable();
-      else await call.camera.enable();
-      setCameraEnabled(!cameraEnabled);
-    } catch (toggleError) {
-      setError(mediaErrorMessage(toggleError, "Could not change camera state."));
-    }
-  };
-
   if (error) {
     return (
       <div className="absolute inset-0 flex items-center justify-center bg-neutral-950 px-6 text-white">
@@ -152,43 +123,145 @@ export function StreamCallMedia({ credentials, voiceCall }: Props) {
   return (
     <StreamVideo client={client}>
       <StreamCall call={call}>
-        <div
-          className="absolute inset-0 flex flex-col bg-neutral-950"
-          onPointerMove={() => setControlsVisible(true)}
-          onTouchStart={() => setControlsVisible(true)}
-        >
-          {!micEnabled && <div className="absolute left-4 top-4 z-20 inline-flex items-center gap-2 rounded-full bg-[#3A2530]/90 px-3 py-1.5 text-xs font-semibold text-white"><MicOff className="h-3.5 w-3.5 text-red-300" />Microphone muted</div>}
-          <div className="min-h-0 flex-1">
-            <SpeakerLayout participantsBarPosition="bottom" />
-          </div>
-          <div
-            aria-hidden={!controlsVisible}
-            onFocusCapture={() => setControlsVisible(true)}
-            className={`flex shrink-0 items-center justify-center gap-3 bg-black/70 px-3 py-2 transition-opacity duration-300 ${controlsVisible ? "opacity-100" : "pointer-events-none opacity-0"}`}
-          >
-            <button
-              type="button"
-              onClick={() => void toggleMicrophone()}
-              tabIndex={controlsVisible ? 0 : -1}
-              aria-label={micEnabled ? "Mute microphone" : "Enable microphone"}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
-            >
-              {micEnabled ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5 text-red-300" />}
-            </button>
-            {!voiceCall && (
-              <button
-                type="button"
-                onClick={() => void toggleCamera()}
-                tabIndex={controlsVisible ? 0 : -1}
-                aria-label={cameraEnabled ? "Turn camera off" : "Turn camera on"}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
-              >
-                {cameraEnabled ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5 text-red-300" />}
-              </button>
-            )}
-          </div>
-        </div>
+        <StreamCallSurface
+          voiceCall={voiceCall}
+          localDisplayName={credentials.userName}
+          onControlError={(toggleError, fallback) => setError(mediaErrorMessage(toggleError, fallback))}
+        />
       </StreamCall>
     </StreamVideo>
+  );
+}
+
+function StreamCallSurface({
+  voiceCall,
+  localDisplayName,
+  onControlError,
+}: {
+  voiceCall: boolean;
+  localDisplayName: string;
+  onControlError: (error: unknown, fallback: string) => void;
+}) {
+  const {
+    useCameraState,
+    useLocalParticipant,
+    useMicrophoneState,
+    useRemoteParticipants,
+  } = useCallStateHooks();
+  const localParticipant = useLocalParticipant();
+  const remoteParticipants = useRemoteParticipants();
+  const microphoneState = useMicrophoneState({ optimisticUpdates: false });
+  const cameraState = useCameraState({ optimisticUpdates: false });
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const microphoneToggleInFlight = useRef(false);
+  const cameraToggleInFlight = useRef(false);
+
+  useEffect(() => {
+    if (!controlsVisible) return;
+    const timer = window.setTimeout(() => setControlsVisible(false), 3500);
+    return () => window.clearTimeout(timer);
+  }, [controlsVisible]);
+
+  const toggleMicrophone = async () => {
+    if (microphoneState.isTogglePending || microphoneToggleInFlight.current) return;
+    microphoneToggleInFlight.current = true;
+    try {
+      await microphoneState.microphone.toggle();
+    } catch (toggleError) {
+      onControlError(toggleError, "Could not change microphone state.");
+    } finally {
+      microphoneToggleInFlight.current = false;
+    }
+  };
+
+  const toggleCamera = async () => {
+    if (cameraState.isTogglePending || cameraToggleInFlight.current) return;
+    cameraToggleInFlight.current = true;
+    try {
+      await cameraState.camera.toggle();
+    } catch (toggleError) {
+      onControlError(toggleError, "Could not change camera state.");
+    } finally {
+      cameraToggleInFlight.current = false;
+    }
+  };
+
+  const participants = [
+    ...remoteParticipants.map((participant) => ({
+      participant,
+      key: `remote-${participant.sessionId}`,
+      label: participant.name || participant.userId,
+      mirror: false,
+    })),
+    ...(localParticipant ? [{
+      participant: localParticipant,
+      key: `local-${localParticipant.sessionId}`,
+      label: localParticipant.name || localDisplayName || localParticipant.userId,
+      mirror: true,
+    }] : []),
+  ];
+
+  return (
+    <div
+      className="absolute inset-0 flex flex-col bg-neutral-950"
+      onPointerMove={() => setControlsVisible(true)}
+      onTouchStart={() => setControlsVisible(true)}
+    >
+      {microphoneState.isMute && (
+        <div className="absolute left-4 top-4 z-20 inline-flex items-center gap-2 rounded-full bg-[#3A2530]/90 px-3 py-1.5 text-xs font-semibold text-white">
+          <MicOff className="h-3.5 w-3.5 text-red-300" />
+          Microphone muted
+        </div>
+      )}
+      {voiceCall ? (
+        <div className="min-h-0 flex-1">
+          <SpeakerLayout participantsBarPosition="bottom" />
+        </div>
+      ) : (
+        <div className="pf-web-stream-call__stage" aria-label="Consultation participants">
+          {participants.map(({ participant, key, label, mirror }) => (
+            <div className="pf-web-stream-call__tile" key={key}>
+              <ParticipantView
+                participant={participant}
+                ParticipantViewUI={null}
+                className="pf-web-stream-call__participant"
+                mirror={mirror}
+              />
+              <div className="pf-web-stream-call__namebar" title={label}>{label}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div
+        aria-hidden={!controlsVisible}
+        onFocusCapture={() => setControlsVisible(true)}
+        className={`flex shrink-0 items-center justify-center gap-3 bg-black/70 px-3 py-2 transition-opacity duration-300 ${controlsVisible ? "opacity-100" : "pointer-events-none opacity-0"}`}
+      >
+        <button
+          type="button"
+          onClick={() => void toggleMicrophone()}
+          disabled={!microphoneState.hasBrowserPermission || microphoneState.isTogglePending}
+          tabIndex={controlsVisible ? 0 : -1}
+          aria-label={microphoneState.isMute ? "Enable microphone" : "Mute microphone"}
+          aria-pressed={!microphoneState.isMute}
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {microphoneState.isMute ? <MicOff className="h-5 w-5 text-red-300" /> : <Mic className="h-5 w-5" />}
+        </button>
+        {!voiceCall && (
+          <button
+            type="button"
+            onClick={() => void toggleCamera()}
+            disabled={!cameraState.hasBrowserPermission || cameraState.isTogglePending}
+            tabIndex={controlsVisible ? 0 : -1}
+            aria-label={cameraState.isMute ? "Turn camera on" : "Turn camera off"}
+            aria-pressed={!cameraState.isMute}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {cameraState.isMute ? <VideoOff className="h-5 w-5 text-red-300" /> : <Video className="h-5 w-5" />}
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
