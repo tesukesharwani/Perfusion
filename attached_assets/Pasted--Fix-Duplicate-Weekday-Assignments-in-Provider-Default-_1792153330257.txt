@@ -1,0 +1,87 @@
+# Fix Duplicate Weekday Assignments in Provider Default Schedule — Web Only
+
+## 1. Understand First — Do Not Implement Yet
+
+**Navigation:** Care Provider account → My Profile → Account Details → Availability → Default Schedule.
+
+There are only seven days in a week, but the current interface allows a provider to create multiple time windows for the same weekday.
+
+### Current incorrect behavior
+
+For example, a provider can:
+- Create one window for Monday from 9:00 AM to 12:00 PM.
+- Create another window for Monday from 2:00 PM to 5:00 PM.
+
+This is not the intended behavior.
+
+### Required behavior
+
+**Each weekday can be assigned to only one default-schedule window.**
+
+1. Each window must allow the provider to select exactly one weekday.
+2. A weekday already assigned to one window must not be selectable in another window.
+3. If Monday is assigned to an existing window, Monday must be disabled or excluded from the day-selection options of all other windows.
+4. The same rule must apply to all seven weekdays: Monday through Sunday.
+5. The provider must be able to create additional windows only for weekdays that have not already been assigned.
+6. Once all seven days have been assigned, the provider must not be able to create another valid window for an additional day.
+7. If the provider removes a window or changes its assigned day, the previously assigned day must become available again, provided no other window uses it.
+8. Existing saved schedules must be handled safely. Do not silently delete, overwrite, or modify existing availability data.
+
+### Example
+
+If the provider has assigned Monday through Saturday to six separate windows, only Sunday should remain available for a new window.
+
+If all seven days have already been assigned, the provider must not be able to add another window for a duplicate weekday.
+
+## 2. Mandatory Restrictions
+
+1. **Web application only.** Do not modify the mobile app, its files, components, or functionality.
+2. **No backend changes without explicit approval.** Do not modify backend code, API handlers, database queries, database schemas, migrations, shared API contracts, storage, or server configuration.
+3. Restrict the investigation and any eventual implementation to the Provider Default Schedule UI and its directly related weekday-selection logic.
+4. Do not modify consultation booking, existing appointments, appointment availability calculations, time-slot generation, or unrelated profile settings.
+5. Preserve the existing time inputs, validation, styling, save behavior, and responsive layout.
+6. Do not install packages, conduct a broad repository audit, or refactor unrelated code.
+7. **Do not implement yet.** First investigate the existing behavior, report the root cause and proposed fix, and wait for my explicit approval.
+
+## 3. Focused Investigation
+
+Inspect only the relevant web components and directly related schedule state-management logic.
+
+Determine:
+
+- Which component renders the default-schedule windows.
+- How weekdays are selected and stored for each window.
+- Why the current implementation permits the same weekday to be selected in multiple windows.
+- Whether the UI can prevent duplicate weekday assignments using existing frontend state.
+- How adding, editing, and removing windows currently works.
+- Whether saved schedules containing duplicate weekdays already exist and how the UI can handle them without data loss.
+
+The intended rule is one weekday per window and one window per weekday.
+
+Do not assume that frontend validation is the only necessary safeguard if the existing save flow can bypass it. If you believe backend or shared validation changes are necessary, stop and explain why before proposing any such changes.
+
+## 4. Acceptance Criteria
+
+After implementation is approved, the fix must satisfy all of the following:
+
+- Every window accepts exactly one weekday.
+- A weekday can belong to only one window.
+- Weekdays already assigned elsewhere cannot be selected again.
+- Removing or changing a window correctly releases its previous weekday.
+- No more than seven valid weekday windows can exist.
+- Existing schedules are not silently changed or deleted.
+- Existing time-selection and schedule-saving functionality continues to work.
+- No mobile, backend, database, or unrelated feature is changed without separate explicit approval.
+
+## 5. Required Response Before Implementation
+
+Provide:
+
+1. The confirmed root cause.
+2. The exact web file or component responsible.
+3. The minimal proposed UI/state-validation fix.
+4. How duplicate weekday options will be prevented while adding or editing windows.
+5. How existing duplicate schedules will be handled safely.
+6. Confirmation of whether the fix can remain entirely frontend-only.
+
+**Stop after this report and wait for my explicit approval before editing any files.**
