@@ -32,6 +32,12 @@ export function enabledScheduleDays(series: ProfileSlotSeries[]) {
   ));
 }
 
+export function scheduleDaysWithDuplicates(series: ProfileSlotSeries[]) {
+  return WEEK_DAYS.filter(day =>
+    series.filter(window => window.days.some(value => matchesDay(value, day))).length > 1,
+  ).map(day => DAY_NAMES[WEEK_DAYS.indexOf(day)]);
+}
+
 export function ProfileDaySlots({ series, onChange, day, onDayChange, times, compact = false, disabled = false }: {
   series: ProfileSlotSeries[];
   onChange: (series: ProfileSlotSeries[]) => void;
@@ -113,9 +119,9 @@ export function ProfileDaySlots({ series, onChange, day, onDayChange, times, com
       ))}
       {!compact && (
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" disabled={disabled} onClick={() => onChange([
+          <Button type="button" variant="outline" disabled={disabled || windows.length > 0} onClick={() => onChange([
             ...series,
-            { days: [day], from: "09:00 AM", to: "05:00 PM", ...(windows.length && !enabled ? { disabled: true } : {}) },
+            { days: [day], from: "09:00 AM", to: "05:00 PM" },
           ])}>
             <Plus className="mr-2 h-4 w-4" />Add Window
           </Button>

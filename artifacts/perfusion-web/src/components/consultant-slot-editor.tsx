@@ -7,7 +7,7 @@ import { Loader2, X, CalendarDays, Info, Plus, Check } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { SlotSeries } from "@shared/schema";
-import { ProfileDaySlots, enabledScheduleDays, profileInitialSeries } from "@/components/profile-day-slots";
+import { ProfileDaySlots, enabledScheduleDays, profileInitialSeries, scheduleDaysWithDuplicates } from "@/components/profile-day-slots";
 
 const TIMES = [
   "12:00 AM", "12:30 AM",
@@ -82,6 +82,7 @@ export function ConsultantSlotEditor({
   const [draftFrom, setDraftFrom] = useState("09:00 AM");
   const [draftTo, setDraftTo] = useState("05:00 PM");
   const [selectedDay, setSelectedDay] = useState("Mon");
+  const duplicateDays = dayBasedProfile ? scheduleDaysWithDuplicates(series) : [];
 
   useEffect(() => {
     if (!dayBasedProfile || open) return;
@@ -165,6 +166,14 @@ export function ConsultantSlotEditor({
   };
 
   const handleSaveSchedule = () => {
+    if (duplicateDays.length > 0) {
+      toast({
+        title: "Resolve duplicate weekdays",
+        description: `Keep only one window for each day: ${duplicateDays.join(", ")}.`,
+        variant: "destructive",
+      });
+      return;
+    }
     const first = series[0];
     const schedule = {
       slotSeries: series,
@@ -423,11 +432,16 @@ export function ConsultantSlotEditor({
             </div>
 
             </>}
+            {duplicateDays.length > 0 && (
+              <p className="text-sm text-destructive" role="alert">
+                Keep one window per weekday before saving. Resolve: {duplicateDays.join(", ")}.
+              </p>
+            )}
             {/* Save */}
             <Button
               className="w-full"
               onClick={handleSaveSchedule}
-              disabled={updateSlotsMutation.isPending || (!dayBasedProfile && series.length === 0)}
+              disabled={updateSlotsMutation.isPending || (!dayBasedProfile && series.length === 0) || duplicateDays.length > 0}
               data-testid="button-save-schedule"
             >
               {updateSlotsMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
