@@ -755,6 +755,34 @@ export default function VideoRoomPage() {
     );
   }
 
+  // Providers enter the existing auto-ring flow without seeing the Seeker setup form.
+  if (phase === "precall" && isProvider) {
+    return (
+      <div className={`${providerConsultationCallClass}flex h-screen items-center justify-center bg-background p-4`}>
+        <Card className="w-full max-w-md">
+          <CardContent className="space-y-5 pt-8 text-center">
+            {callWindow.isError ? (
+              <div role="alert" className="space-y-4">
+                <p className="text-sm text-muted-foreground">Call availability could not be refreshed.</p>
+                <Button variant="outline" onClick={() => void callWindow.refetch()}>
+                  Retry
+                </Button>
+              </div>
+            ) : (
+              <div className="text-center">
+                <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+                <p className="text-sm text-muted-foreground">Connecting…</p>
+              </div>
+            )}
+            <Button variant="ghost" onClick={() => navigate(returnTo)}>
+              Cancel
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   // ─── Pre-Call Setup (Seeker Only) ─────────────────────────────────────────
   if (phase === "precall") {
     return (
