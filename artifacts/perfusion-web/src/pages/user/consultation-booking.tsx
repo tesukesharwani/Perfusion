@@ -76,6 +76,8 @@ const followUpBookingSchema = z.object({
   investigations: z.string().optional(),
 });
 
+const numericInputPattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+
 type BookingFormData = z.infer<typeof bookingSchema>;
 
 // ── Slot helpers ──────────────────────────────────────────────────────────────
@@ -254,6 +256,64 @@ export default function ConsultationBookingPage() {
       investigations: "",
     },
   });
+
+  const validateAgeInput = (value: unknown) => {
+    const rawValue = String(value ?? "").trim();
+    let message: string | undefined;
+
+    if (!rawValue) {
+      if (!isFollowUpMode) message = "Age is required.";
+    } else if (!numericInputPattern.test(rawValue)) {
+      message = "Please enter a valid numeric age.";
+    } else {
+      const age = Number(rawValue);
+      if (!Number.isFinite(age)) {
+        message = "Please enter a valid numeric age.";
+      } else if (age < 0) {
+        message = "Age cannot be negative.";
+      } else if (!isFollowUpMode && age > 150) {
+        message = "Invalid age";
+      } else if (patientRegistryContext.data?.enabled && !Number.isInteger(age)) {
+        message = "Age must be a whole number";
+      } else if (!isFollowUpMode && !selectedRegistryPatient && age < 1) {
+        message = "Age must be at least 1";
+      }
+    }
+
+    if (message) {
+      form.setError("patientAge", { type: "validate", message });
+      return false;
+    }
+    form.clearErrors("patientAge");
+    return true;
+  };
+
+  const validateWeightInput = (value: unknown) => {
+    const rawValue = String(value ?? "").trim();
+    let message: string | undefined;
+
+    if (!rawValue) {
+      message = undefined;
+    } else if (!numericInputPattern.test(rawValue)) {
+      message = "Please enter a valid numeric weight.";
+    } else {
+      const weight = Number(rawValue);
+      if (!Number.isFinite(weight)) {
+        message = "Please enter a valid numeric weight.";
+      } else if (weight < 0) {
+        message = "Weight cannot be negative.";
+      } else if (weight === 0) {
+        message = "Weight must be greater than 0.";
+      }
+    }
+
+    if (message) {
+      form.setError("patientWeight", { type: "validate", message });
+      return false;
+    }
+    form.clearErrors("patientWeight");
+    return true;
+  };
 
   const patientAwareBooking = !isFollowUpMode && !!patientRegistryContext.data?.enabled && !!patientRegistryContext.data?.ready;
   const watchedAppointmentSlot = form.watch("appointmentSlot") || "";
@@ -567,6 +627,9 @@ export default function ConsultationBookingPage() {
       if (!isFollowUpMode && patientRegistryContext.data?.enabled && !patientRegistryContext.data.ready) {
         toast({ title: "Hospital City required", description: "Add your hospital City in Profile. The hospital account must also be approved.", variant: "destructive" });
         return;
+      }
+      if (!validateAgeInput(form.getValues("patientAge")) || !validateWeightInput(form.getValues("patientWeight"))) {
+        return false;
       }
       if (patientRegistryContext.data?.enabled && !Number.isInteger(Number(form.getValues("patientAge")))) {
         form.setError("patientAge", { message: "Age must be a whole number" });
@@ -1597,9 +1660,14 @@ export default function ConsultationBookingPage() {
                           <FormLabel>Age *</FormLabel>
                           <FormControl>
                             <Input
-                              type="number"
+                              type="text"
+                              inputMode="decimal"
                               placeholder="Age"
                               {...field}
+                              onChange={event => {
+                                field.onChange(event);
+                                validateAgeInput(event.currentTarget.value);
+                              }}
                               disabled={!!selectedRegistryPatient}
                               data-testid="input-patient-age"
                             />
@@ -1662,8 +1730,14 @@ export default function ConsultationBookingPage() {
                           <FormLabel>Weight (kg)</FormLabel>
                           <FormControl>
                             <Input
+                              type="text"
+                              inputMode="decimal"
                               placeholder="e.g., 72"
                               {...field}
+                              onChange={event => {
+                                field.onChange(event);
+                                validateWeightInput(event.currentTarget.value);
+                              }}
                               data-testid="input-patient-weight"
                             />
                           </FormControl>
