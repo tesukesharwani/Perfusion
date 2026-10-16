@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useParams, Link } from "wouter";
 import { useForm } from "react-hook-form";
@@ -20,8 +20,14 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DocumentShareConfirmation } from "@/components/document-share-confirmation";
 import { prepareBookingImage } from "@/lib/booking-image-optimization";
+import {
+  getConsultationBookingDraftKey,
+  readConsultationBookingDraft,
+  removeConsultationBookingDraft,
+  writeConsultationBookingDraft,
+} from "@/lib/consultation-booking-draft";
 import { ArrowLeft, Check, CreditCard, Briefcase, Video, Upload, FileText, X, ChevronLeft, ChevronRight, CalendarDays, Clock, Phone } from "lucide-react";
-import { useCreateCaseFileAttachment, type BookingCallInfo } from "@workspace/api-client-react";
+import { useCreateCaseFileAttachment, useSearchHospitalPatients, type BookingCallInfo } from "@workspace/api-client-react";
 import {
   getListCallbackDeviceRemindersQueryKey,
   getListConsultationDevicesQueryKey,
@@ -85,6 +91,20 @@ type BookingDocumentCategory = "general" | "treatment_chart";
 type PreparedBookingImage = { file: File; capturedAt?: string };
 type BookingDocumentUpload = { file: File; capturedAt?: string; category: BookingDocumentCategory };
 type BookingDocumentQueue = { booking: any; documents: BookingDocumentUpload[]; index: number };
+type BookingDraftStep = "details" | "clinical" | "payment";
+type ConsultationBookingDraft = {
+  version: 1;
+  userId: string;
+  consultantId: string;
+  parentBookingId: string | null;
+  values: Partial<BookingFormData>;
+  step: BookingDraftStep;
+  selectedDate: string | null;
+  calendarYear: number;
+  calendarMonth: number;
+  paymentMethod: "pay_now" | "pay_later";
+  selectedRegistryPatient: Pick<RegistryPatient, "id" | "perfusionPatientId" | "fullName" | "age" | "sex" | "mobileNumbers" | "createdAt"> | null;
+};
 
 // ── Slot helpers ──────────────────────────────────────────────────────────────
 const IST_DAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -104,6 +124,7 @@ export default function ConsultationBookingPage() {
   const isFollowUpMode = !!parentBookingId;
   const { toast } = useToast();
   const { user } = useAuth();
+  const draftKey = getConsultationBookingDraftKey(user?.id, id, parentBookingId);
   const [step, setStep] = useState<"details" | "clinical" | "payment" | "confirmation">("details");
   const [bookingId, setBookingId] = useState<string | null>(null);
   const [perfusionPatientId, setPerfusionPatientId] = useState<string | null>(null);
@@ -127,6 +148,9 @@ export default function ConsultationBookingPage() {
   const caseFileAttachmentMutation = useCreateCaseFileAttachment();
   const queryClient = useQueryClient();
   const [selectedRegistryPatient, setSelectedRegistryPatient] = useState<RegistryPatient | null>(null);
+  const [draftPatientToRefresh, setDraftPatientToRefresh] = useState<{ id: string; perfusionPatientId: string } | null>(null);
+  const draftHydratedKeyRef = useRef<string | null>(null);
+  const previousDraftKeyRef = useRef<string | null>(null);
   const registryRequestRef = useRef<{ fingerprint: string; id: string } | null>(null);
   const registryScopeRef = useRef<{ accountId: string | null; enabled: boolean | null; ready: boolean | null } | null>(null);
   const registryHospitalAccountId = user?.id ? String(user.id) : undefined;
@@ -138,6 +162,19 @@ export default function ConsultationBookingPage() {
         : ["/api/patients/context", "missing-hospital-account"],
       enabled: !isFollowUpMode && !!registryHospitalAccountId,
       retry: false,
+    },
+  });
+  const draftPatientSearchParams = draftPatientToRefresh && registryHospitalAccountId
+    ? { q: draftPatientToRefresh.perfusionPatientId, hospitalAccountId: registryHospitalAccountId }
+    : undefined;
+  const draftPatientSearch = useSearchHospitalPatients(draftPatientSearchParams, {
+    query: {
+      queryKey: draftPatientSearchParams
+        ? getSearchHospitalPatientsQueryKey(draftPatientSearchParams)
+        : ["/api/patients", "consultation-draft-restore-disabled"],
+      enabled: !!draftPatientSearchParams && !!patientRegistryContext.data?.enabled && !!patientRegistryContext.data?.ready,
+      retry: false,
+      staleTime: 0,
     },
   });
   const {
@@ -265,6 +302,156 @@ export default function ConsultationBookingPage() {
       investigations: "",
     },
   });
+
+  const draftUiStateRef = useRef({
+    step,
+    selectedDate,
+    calendarMonth,
+    paymentMethod,
+    selectedRegistryPatient,
+  });
+  draftUiStateRef.current = {
+    step,
+    selectedDate,
+    calendarMonth,
+    paymentMethod,
+    selectedRegistryPatient,
+  };
+
+  useEffect(() => {
+    const previousKey = previousDraftKeyRef.current;
+    if (previousKey && previousKey !== draftKey) removeConsultationBookingDraft(previousKey);
+    previousDraftKeyRef.current = draftKey;
+  }, [draftKey]);
+
+  useEffect(() => {
+    if (!draftKey || !user?.id || !id) {
+      draftHydratedKeyRef.current = null;
+      return;
+    }
+
+    draftHydratedKeyRef.current = null;
+    const saved = readConsultationBookingDraft(draftKey) as ConsultationBookingDraft | null;
+    if (
+      saved &&
+      saved.version === 1 &&
+      saved.userId === user.id &&
+      saved.consultantId === id &&
+      saved.parentBookingId === parentBookingId &&
+      saved.values &&
+      typeof saved.values === "object" &&
+      !Array.isArray(saved.values)
+    ) {
+      const restoredValues = { ...form.getValues(), ...saved.values } as BookingFormData;
+      const patient = saved.selectedRegistryPatient;
+      const validPatient = patient &&
+        typeof patient.id === "string" &&
+        typeof patient.perfusionPatientId === "string" &&
+        typeof patient.fullName === "string" &&
+        typeof patient.age === "number" &&
+        typeof patient.sex === "string" &&
+        Array.isArray(patient.mobileNumbers) &&
+        typeof patient.createdAt === "string"
+        ? { ...patient, mobileNumbers: patient.mobileNumbers.slice(0, 1) }
+        : null;
+
+      if (validPatient) {
+        restoredValues.patientName = validPatient.fullName;
+        restoredValues.patientAge = validPatient.age;
+        restoredValues.patientGender = validPatient.sex as BookingFormData["patientGender"];
+        if (validPatient.mobileNumbers[0]) restoredValues.contactNumber = validPatient.mobileNumbers[0];
+        setSelectedRegistryPatient(validPatient);
+        setDraftPatientToRefresh({ id: validPatient.id, perfusionPatientId: validPatient.perfusionPatientId });
+      } else {
+        setSelectedRegistryPatient(null);
+        setDraftPatientToRefresh(null);
+      }
+
+      form.reset(restoredValues);
+      if (saved.step === "details" || saved.step === "clinical" || saved.step === "payment") {
+        setStep(saved.step);
+      }
+      setSelectedDate(typeof saved.selectedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(saved.selectedDate)
+        ? saved.selectedDate
+        : null);
+      if (
+        Number.isInteger(saved.calendarYear) &&
+        Number.isInteger(saved.calendarMonth) &&
+        saved.calendarMonth >= 0 &&
+        saved.calendarMonth <= 11
+      ) {
+        setCalendarMonth(new Date(saved.calendarYear, saved.calendarMonth, 1));
+      }
+      if (saved.paymentMethod === "pay_now" || saved.paymentMethod === "pay_later") {
+        setPaymentMethod(saved.paymentMethod);
+      }
+    } else if (saved) {
+      removeConsultationBookingDraft(draftKey);
+    }
+
+    draftHydratedKeyRef.current = draftKey;
+  }, [draftKey, form.getValues, form.reset, id, parentBookingId, user?.id]);
+
+  useEffect(() => {
+    if (!draftPatientToRefresh || draftPatientSearch.isFetching) return;
+    if (draftPatientSearch.isError) {
+      setDraftPatientToRefresh(null);
+      return;
+    }
+    if (!draftPatientSearch.data) return;
+
+    const currentPatient = draftPatientSearch.data.find((patient) => patient.id === draftPatientToRefresh.id);
+    if (currentPatient && selectedRegistryPatient?.id === draftPatientToRefresh.id) {
+      setSelectedRegistryPatient(currentPatient);
+      form.setValue("patientName", currentPatient.fullName);
+      form.setValue("patientAge", currentPatient.age);
+      form.setValue("patientGender", currentPatient.sex as BookingFormData["patientGender"]);
+      if (currentPatient.mobileNumbers[0]) form.setValue("contactNumber", currentPatient.mobileNumbers[0]);
+    }
+    setDraftPatientToRefresh(null);
+  }, [draftPatientToRefresh, draftPatientSearch.data, draftPatientSearch.isError, draftPatientSearch.isFetching, form.setValue, selectedRegistryPatient?.id]);
+
+  const persistBookingDraft = useCallback((values: Partial<BookingFormData>) => {
+    if (!draftKey || !user?.id || !id || draftHydratedKeyRef.current !== draftKey) return;
+    const patient = draftUiStateRef.current.selectedRegistryPatient;
+    writeConsultationBookingDraft(draftKey, {
+      version: 1,
+      userId: user.id,
+      consultantId: id,
+      parentBookingId,
+      values,
+      step: draftUiStateRef.current.step === "confirmation" ? "payment" : draftUiStateRef.current.step,
+      selectedDate: draftUiStateRef.current.selectedDate,
+      calendarYear: draftUiStateRef.current.calendarMonth.getFullYear(),
+      calendarMonth: draftUiStateRef.current.calendarMonth.getMonth(),
+      paymentMethod: draftUiStateRef.current.paymentMethod,
+      selectedRegistryPatient: patient ? {
+        id: patient.id,
+        perfusionPatientId: patient.perfusionPatientId,
+        fullName: patient.fullName,
+        age: patient.age,
+        sex: patient.sex,
+        mobileNumbers: patient.mobileNumbers.slice(0, 1),
+        createdAt: patient.createdAt,
+      } : null,
+    } satisfies ConsultationBookingDraft);
+  }, [draftKey, id, parentBookingId, user?.id]);
+
+  useEffect(() => {
+    if (!draftKey) return;
+    const subscription = form.watch((values) => {
+      if (draftHydratedKeyRef.current === draftKey && values) {
+        persistBookingDraft(values as Partial<BookingFormData>);
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [draftKey, form.watch, persistBookingDraft]);
+
+  useEffect(() => {
+    if (draftKey && draftHydratedKeyRef.current === draftKey) {
+      persistBookingDraft(form.getValues());
+    }
+  }, [draftKey, step, selectedDate, calendarMonth, paymentMethod, selectedRegistryPatient, form.getValues, persistBookingDraft]);
 
   const validateAgeInput = (value: unknown) => {
     const rawValue = String(value ?? "").trim();
@@ -620,6 +807,9 @@ export default function ConsultationBookingPage() {
       return response.json();
     },
     onSuccess: (data) => {
+      removeConsultationBookingDraft(draftKey);
+      draftHydratedKeyRef.current = null;
+      setDraftPatientToRefresh(null);
       registryRequestRef.current = null;
       queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
       if (patientRegistryContext.data?.enabled) {

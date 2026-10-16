@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +14,7 @@ import { Search, Stethoscope, ArrowUpDown, Briefcase, Calendar, AlertTriangle, U
 import type { Consultant } from "@shared/schema";
 import ConsultantAvatar from "@/components/consultant-avatar";
 import { useConsultantCardList } from "@/hooks/use-consultant-card-list";
+import { clearConsultationBookingDrafts } from "@/lib/consultation-booking-draft";
 import "../clinical-consultations.css";
 
 // Availability previews are calculated by the shared API so web and mobile use
@@ -130,6 +131,10 @@ function ConsultantProfileSheet({
 }
 
 export default function ConsultationPage() {
+  useEffect(() => {
+    clearConsultationBookingDrafts();
+  }, []);
+
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedSpecialization, setSelectedSpecialization] = useState("All Specializations");
   const [sortBy, setSortBy] = useState<SortOption>("cost");
