@@ -40,7 +40,7 @@ function getFileName(url: string): string {
   }
 }
 
-function InlineDocument({ url, label }: { url: string; label: string }) {
+function InlineDocument({ url, label, isCareSeeker }: { url: string; label: string; isCareSeeker: boolean }) {
   const image = isImageFile(url);
   const isPdf = getFileExt(url) === "pdf";
   const isMobile = useIsMobile();
@@ -86,6 +86,11 @@ function InlineDocument({ url, label }: { url: string; label: string }) {
               : <FileText className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
             }
             <span className="text-xs text-muted-foreground truncate">{label}</span>
+            {isCareSeeker && (
+              <Badge variant="outline" className="shrink-0 border-green-600/30 py-0 text-[10px] text-green-600 dark:text-green-400">
+                Uploaded
+              </Badge>
+            )}
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -372,7 +377,7 @@ export function ClinicalPanel({ booking, isProvider, inCallDocs, onDocUploaded }
             <p className="text-xs text-muted-foreground italic">No documents uploaded before this call.</p>
           ) : (
             preCallDocs.map((url, i) => (
-              <InlineDocument key={url + i} url={url} label={getFileName(url)} />
+              <InlineDocument key={url + i} url={url} label={getFileName(url)} isCareSeeker={!isProvider} />
             ))
           )}
         </div>
@@ -387,7 +392,7 @@ export function ClinicalPanel({ booking, isProvider, inCallDocs, onDocUploaded }
           </div>
 
           {inCallDocs.map((doc, i) => (
-              <InlineDocument key={doc.url + i} url={doc.url} label={doc.name} />
+              <InlineDocument key={doc.url + i} url={doc.url} label={doc.name} isCareSeeker={!isProvider} />
           ))}
         </div>
         )}

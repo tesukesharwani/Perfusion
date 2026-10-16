@@ -512,6 +512,7 @@ export default function CaseFileScreen() {
               message={item}
               bookingId={bookingId}
               own={item.senderUserId === user?.id}
+              isCareSeeker={seeker}
               onAdvisory={() => setSheet("trail")}
               onOpenAttachment={setViewerAttachment}
             />
@@ -821,12 +822,14 @@ function MessageBubble({
   message,
   bookingId,
   own,
+  isCareSeeker,
   onAdvisory,
   onOpenAttachment,
 }: {
   message: CaseFileMessage;
   bookingId: string;
   own: boolean;
+  isCareSeeker: boolean;
   onAdvisory: () => void;
   onOpenAttachment: (attachment: NonNullable<CaseFileMessage["attachment"]>) => void;
 }) {
@@ -892,7 +895,7 @@ function MessageBubble({
             </View>
           )}
           <Text style={[styles.senderLabel, { color: palette.conversationMuted }]}>
-            {senderLabel}{attachmentCategoryLabel ? ` · ${attachmentCategoryLabel}` : ""} · {time}
+            {senderLabel}{attachmentCategoryLabel ? ` · ${attachmentCategoryLabel}` : ""}{isCareSeeker && message.kind === "attachment" ? " · Uploaded" : ""} · {time}
           </Text>
         </View>
       )}
