@@ -1,0 +1,489 @@
+# PERFUSION — DOCUMENT UPLOAD IMAGE COMPRESSION BUG
+
+## Issue
+
+**Location:** Web & Mobile → Care Seeker → Consultation → Patient Booking Form → Document Upload
+
+After a Care Seeker uploads a document/image, the upload is significantly delayed, particularly when the file size is large or the internet connection is slow.
+
+The desired solution is to **automatically compress/optimize the uploaded image before it is transmitted/stored, while preserving its visual and clinically relevant quality**.
+
+The user should not have to manually resize or compress the image.
+
+For medical/radiology images, compression must be conservative and must not compromise clinically relevant details.
+
+---
+
+# MANDATORY EXECUTION RULES
+
+Apply every rule below to this task. These instructions are mandatory and take precedence over convenience or assumptions.
+
+## 1. CONFIRM THE TARGET PLATFORM FIRST
+
+Before inspecting or modifying implementation, determine whether this fix is intended for:
+
+- Mobile app
+- Web app
+- Both mobile and web
+
+**Do not assume the scope.**
+
+If the target platform is not explicitly specified by the requester, **STOP and ask which platform should be changed before proceeding.**
+
+Do not modify any code before the target platform is confirmed.
+
+---
+
+## 2. UNDERSTAND AND DIAGNOSE BEFORE CODING
+
+Before making any changes, provide a concise diagnosis containing:
+
+### A. What you understood
+
+Explain that the requirement is to:
+
+- Automatically optimize/compress an image after the user selects or captures it.
+- Reduce the file size and therefore improve upload performance.
+- Preserve the image's visual quality.
+- Avoid compromising clinically relevant information, particularly in medical/radiology images.
+- Require no manual compression or resizing from the Care Seeker.
+- Preserve the image capture timestamp where applicable.
+
+### B. Likely root cause / areas to inspect
+
+Investigate the existing document upload flow and determine whether the delay is caused by one or more of:
+
+- Large image/file size.
+- No client-side image optimization.
+- Uploading the original file directly.
+- Image encoding/decoding behavior.
+- Network-dependent upload behavior.
+- Upload request implementation.
+- Backend processing.
+- Storage/transmission pipeline.
+- Existing image/document processing dependencies.
+
+Do not assume the root cause.
+
+Clearly distinguish:
+
+**Confirmed findings**  
+from  
+**Hypotheses requiring investigation.**
+
+### C. Relevant implementation
+
+Identify the actual files/components/services involved, including where applicable:
+
+- Care Seeker patient booking form.
+- Document upload component.
+- Camera/image capture component.
+- Image/file processing logic.
+- Upload API/service.
+- Backend upload endpoint.
+- Storage service.
+- Relevant packages/dependencies.
+- Any shared upload utility used by Web or Mobile.
+- Any database/document metadata involved.
+
+### D. Smallest proposed change
+
+Propose the minimum implementation required to introduce **automatic quality-preserving image compression/optimization** into the existing upload flow.
+
+Prefer extending the existing upload logic instead of creating a parallel upload system.
+
+### E. Expected impact
+
+Explain:
+
+- How upload performance should improve.
+- Whether file size will decrease.
+- How image quality will be protected.
+- Whether existing document upload behavior remains unchanged.
+- Whether any other users/workflows could be affected.
+
+**DO NOT MODIFY CODE, CONFIGURATION, DATABASE, OR DATA DURING THIS DIAGNOSTIC STAGE.**
+
+---
+
+# 3. MANDATORY CROSS-PLATFORM IMPACT CHECK
+
+Determine whether the affected upload component, API, backend service, dependency, or image-processing logic is shared between:
+
+- Web
+- Mobile
+
+Explicitly report:
+
+### Shared dependency status
+
+State whether the relevant implementation is:
+
+- Web-only
+- Mobile-only
+- Shared between Web and Mobile
+
+### Potential impact
+
+If shared, explain what could potentially be affected, including:
+
+- Care Seeker document upload.
+- Camera capture.
+- Existing document workflows.
+- Provider access to uploaded documents.
+- Admin access.
+- Backend APIs.
+- Storage.
+- Authentication/permissions.
+- Other screens using the same upload component/service.
+
+The mobile app is nearly ready for launch, so **protect existing working mobile functionality**.
+
+If this change is intended for only one platform but the underlying implementation is shared, **STOP and obtain approval before modifying the shared code.**
+
+---
+
+# 4. FIND THE ACTUAL ROOT CAUSE
+
+Trace the complete existing workflow before selecting the implementation:
+
+**User selects/captures image  
+→ Existing image processing  
+→ Existing upload logic  
+→ API  
+→ Backend  
+→ Storage**
+
+Determine where the delay actually occurs.
+
+Do not fix the visible symptom without understanding the underlying implementation.
+
+If useful, compare:
+
+- Small vs large images.
+- Existing documents vs camera-captured images.
+- Fast vs slow network scenarios.
+- Web vs Mobile behavior.
+
+Stop investigation once there is sufficient evidence to make a targeted fix.
+
+---
+
+# 5. APPROVED FUNCTIONAL REQUIREMENT
+
+The desired behavior is:
+
+### Current flow
+
+**User uploads image → Original large image → Upload → Long delay**
+
+### Desired flow
+
+**User uploads/captures image → Automatic image optimization/compression → Quality-preserving optimized image → Upload → Faster upload**
+
+The compression should happen automatically.
+
+The Care Seeker should not be required to:
+
+- Manually resize the image.
+- Manually compress the image.
+- Select a compression level.
+- Perform any additional technical action.
+
+---
+
+# 6. IMAGE QUALITY REQUIREMENT
+
+This is a healthcare application. **Do not optimize purely for maximum file-size reduction.**
+
+The primary requirement is:
+
+> Reduce image file size while maintaining clinically acceptable visual quality and preserving diagnostically relevant details.
+
+For normal document images, appropriate compression may be applied.
+
+For medical/radiology images, use a more conservative quality-preserving approach.
+
+Do not introduce aggressive compression that could:
+
+- Blur fine details.
+- Remove clinically relevant information.
+- Introduce visible artifacts.
+- Make text difficult to read.
+- Reduce diagnostic usefulness.
+
+If the existing application already has image-quality or document-type rules, reuse them instead of creating duplicate rules.
+
+---
+
+# 7. IMAGE CAPTURE TIMESTAMP
+
+If the image is captured using the application's camera:
+
+- Record the timestamp at the time the image is captured.
+- Do not treat upload completion time as capture time.
+- Preserve the capture timestamp through the existing upload flow where applicable.
+
+If timestamp functionality already exists, do not replace it unnecessarily.
+
+---
+
+# 8. IMPLEMENTATION PRINCIPLES
+
+If the diagnosis confirms that client-side image optimization is the appropriate solution:
+
+- Reuse the existing upload flow.
+- Compress/optimize the image before upload.
+- Preserve the appropriate image dimensions/resolution.
+- Use quality-controlled compression.
+- Avoid unnecessary dependencies.
+- Avoid creating a second upload system.
+- Avoid changing API contracts unless technically necessary.
+- Avoid database changes unless technically necessary.
+- Preserve existing authentication and permissions.
+- Preserve existing document types and booking workflow.
+
+If a backend change is required, explain why before implementation.
+
+---
+
+# 9. DO NOT ADD UNREQUESTED USER-FACING MESSAGES
+
+Do not independently add or modify:
+
+- Alerts
+- Pop-ups
+- Toasts
+- Error messages
+- Loading messages
+- Tooltips
+- Banners
+- Notifications
+- Emails
+- SMS
+- Push notifications
+- Button labels
+- Confirmation dialogs
+
+If a new user-facing message is technically necessary, STOP and provide:
+
+1. Exact proposed wording.
+2. Where it will appear.
+3. When it will appear.
+4. Why it is necessary.
+
+Wait for approval before adding it.
+
+Do not add unnecessary messaging simply to communicate that compression is happening.
+
+---
+
+# 10. PRESERVE EXISTING FUNCTIONALITY
+
+Unless explicitly approved, do not modify:
+
+- Booking workflow.
+- Consultation workflow.
+- Patient form fields.
+- Document types.
+- User roles.
+- Provider workflow.
+- Admin workflow.
+- Authentication.
+- Permissions.
+- Calling functionality.
+- Consultation states.
+- Existing APIs.
+- Existing database structures.
+- Existing notifications.
+- Existing navigation.
+- Existing mobile functionality.
+- Existing web functionality outside this upload issue.
+
+The goal is a **targeted fix to document upload performance**.
+
+---
+
+# 11. CHECK AFFECTED PARTIES
+
+Before implementation, identify whether the change can affect:
+
+- Care Seeker
+- Provider/Consultant
+- Admin
+- Uploaded document viewing
+- Document downloading
+- Clinical workflow
+- Existing records
+- Other screens using the upload component
+- Mobile devices
+- Web browsers
+
+Keep this assessment limited to this issue.
+
+Do not perform an unrelated application audit.
+
+---
+
+# 12. DO NOT REDESIGN
+
+Do not redesign the upload UI or booking form.
+
+Preserve the existing:
+
+- UI
+- Layout
+- Navigation
+- Upload controls
+- Camera flow
+- User interaction
+
+Only make the technical changes necessary to optimize the uploaded image.
+
+---
+
+# 13. SMALLEST TARGETED CHANGE
+
+Prefer this implementation concept:
+
+**Existing upload component**
+
+↓
+
+**Detect supported image**
+
+↓
+
+**Automatically optimize/compress**
+
+↓
+
+**Preserve clinically relevant quality**
+
+↓
+
+**Continue existing upload process**
+
+↓
+
+**Existing API/backend/storage**
+
+Do not create a new document-management system or separate upload architecture.
+
+---
+
+# 14. APPROVAL GATE
+
+After completing diagnosis and cross-platform impact analysis:
+
+**STOP.**
+
+Do not modify any code yet.
+
+Present:
+
+1. Understanding.
+2. Confirmed root cause.
+3. Relevant files/components.
+4. Platform scope.
+5. Shared dependency assessment.
+6. Cross-platform risks.
+7. Smallest proposed fix.
+8. Expected impact.
+9. Any dependency/API/backend changes required.
+
+Then ask for explicit approval to implement.
+
+**Implementation may begin only after explicit approval from the requester.**
+
+---
+
+# 15. RECHECK APPROVAL IF SCOPE CHANGES
+
+Approval applies only to the diagnosed and proposed solution.
+
+If implementation reveals that the fix requires:
+
+- A new feature.
+- A structural redesign.
+- A new architecture.
+- A database change.
+- An API contract change.
+- Modification of an excluded system.
+- A significant shared Web/Mobile change.
+- A different behavior from the approved requirement.
+
+STOP and explain the change.
+
+Obtain approval again before proceeding.
+
+---
+
+# 16. NO POST-IMPLEMENTATION TESTING
+
+After implementation:
+
+- Do not spend time performing a separate testing phase.
+- Do not claim tests were run if they were not.
+- Do not claim the behavior was verified if it was not.
+
+Focus on implementing the approved change carefully and preserving existing functionality.
+
+The requester will perform testing.
+
+---
+
+# 17. REQUIRED EXECUTION SEQUENCE
+
+Follow this exact sequence:
+
+**Understand  
+→ Confirm target platform  
+→ Diagnose  
+→ Identify actual root cause  
+→ Assess shared dependencies  
+→ Assess cross-platform impact  
+→ Propose smallest targeted fix  
+→ STOP  
+→ Wait for explicit approval  
+→ Implement only the approved change**
+
+---
+
+## FINAL SUCCESS CRITERIA
+
+The completed implementation should achieve the following:
+
+### User experience
+
+The Care Seeker simply:
+
+**Selects/Captures Image → Uploads Normally**
+
+No manual compression is required.
+
+### System behavior
+
+The system:
+
+**Receives Image → Automatically Optimizes/Compresses → Preserves Appropriate Quality → Uploads Optimized Image**
+
+### Performance objective
+
+The optimized image should have a **smaller file size and improved upload performance**, particularly for large images and slower network conditions.
+
+### Clinical quality objective
+
+The image must remain:
+
+- Clear.
+- Readable.
+- Visually usable.
+- Suitable for its intended clinical purpose.
+- Free from compression artifacts that could compromise relevant information.
+
+### Important
+
+Do not assume a fixed compression percentage or fixed final file size.
+
+The correct compression level should be determined based on **image quality preservation and actual application requirements**, not simply maximum file-size reduction.
