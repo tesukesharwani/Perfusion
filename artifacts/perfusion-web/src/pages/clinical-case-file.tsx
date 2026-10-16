@@ -788,6 +788,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
                     {bookingUploadItems.map((item) => {
                       const statusLabel = item.status === "pending_confirmation"
                         ? "Pending confirmation"
+                        : item.status === "pending" ? "Pending"
                         : item.status === "uploading" ? "Uploading…" : item.status === "uploaded" ? "Uploaded" : "Failed";
                       return (
                         <div key={item.id} className="flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-2">

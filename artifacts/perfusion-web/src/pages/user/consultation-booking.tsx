@@ -19,6 +19,7 @@ import { useRazorpay } from "@/hooks/use-razorpay";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useBookingAttachmentUploads, type BookingAttachmentUploadInput } from "@/contexts/BookingAttachmentUploadContext";
+import { DocumentShareConfirmation } from "@/components/document-share-confirmation";
 import { prepareBookingImage } from "@/lib/booking-image-optimization";
 import {
   getConsultationBookingDraftKey,
@@ -87,6 +88,12 @@ const followUpBookingSchema = z.object({
 const numericInputPattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
 
 type BookingFormData = z.infer<typeof bookingSchema>;
+type BookingSubmission = {
+  data: BookingFormData;
+  registryRequestId?: string;
+  documents: BookingAttachmentUploadInput[];
+};
+type BookingDocumentReview = { submission: BookingSubmission; index: number };
 type BookingDocumentCategory = "general" | "treatment_chart";
 type PreparedBookingImage = { file: File; capturedAt?: string };
 type BookingDraftStep = "details" | "clinical" | "payment";
@@ -135,6 +142,8 @@ export default function ConsultationBookingPage() {
   const [chartFiles, setChartFiles] = useState<PreparedBookingImage[]>([]);
   const [preparingBookingImages, setPreparingBookingImages] = useState(false);
   const [attachmentUploadError, setAttachmentUploadError] = useState<string | null>(null);
+  const [bookingDocumentReview, setBookingDocumentReview] = useState<BookingDocumentReview | null>(null);
+  const bookingDocumentReviewRef = useRef<BookingDocumentReview | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"pay_now" | "pay_later">("pay_later");
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const now = getIstClock();
@@ -690,17 +699,13 @@ export default function ConsultationBookingPage() {
     }
   };
 
-  const attachBookingDocuments = (booking: any) => {
+  const attachBookingDocuments = (booking: any, documents: BookingAttachmentUploadInput[]) => {
     if (!booking?.id) {
       setAttachmentUploadError("The booking was created, but its Case File could not be identified. Contact support before retrying.");
       setHasQueuedAttachments(false);
       finishBooking(booking);
       return;
     }
-    const documents: BookingAttachmentUploadInput[] = [
-      ...reportFiles.map(({ file, capturedAt }) => ({ file, capturedAt, category: "general" as const })),
-      ...chartFiles.map(({ file, capturedAt }) => ({ file, capturedAt, category: "treatment_chart" as const })),
-    ];
     if (documents.length > 0) {
       bookingAttachmentUploads.enqueue(booking.id, documents);
     }
@@ -710,7 +715,7 @@ export default function ConsultationBookingPage() {
   };
 
   const bookingMutation = useMutation({
-    mutationFn: async ({ data, registryRequestId }: { data: BookingFormData; registryRequestId?: string }) => {
+    mutationFn: async ({ data, registryRequestId }: BookingSubmission) => {
       if (!service) throw new Error("Service not found");
       const response = await apiRequest("POST", "/api/bookings", {
         bookingType: "consultation",
@@ -750,7 +755,7 @@ export default function ConsultationBookingPage() {
       });
       return response.json();
     },
-    onSuccess: (data) => {
+    onSuccess: (data, submission) => {
       removeConsultationBookingDraft(draftKey);
       draftHydratedKeyRef.current = null;
       setDraftPatientToRefresh(null);
@@ -759,7 +764,7 @@ export default function ConsultationBookingPage() {
       if (patientRegistryContext.data?.enabled) {
         queryClient.invalidateQueries({ queryKey: getSearchHospitalPatientsQueryKey() });
       }
-      attachBookingDocuments(data);
+      attachBookingDocuments(data, submission.documents);
     },
     onError: (error: any) => {
       const message = error?.message || "Something went wrong. Please try again.";
@@ -770,6 +775,51 @@ export default function ConsultationBookingPage() {
       });
     },
   });
+
+  const requestBooking = (data: BookingFormData, registryRequestId?: string) => {
+    if (bookingMutation.isPending || preparingBookingImages || bookingDocumentReviewRef.current) return;
+    const submission: BookingSubmission = {
+      data: { ...data },
+      registryRequestId,
+      documents: [
+        ...reportFiles.map(({ file, capturedAt }) => ({ file, capturedAt, category: "general" as const })),
+        ...chartFiles.map(({ file, capturedAt }) => ({ file, capturedAt, category: "treatment_chart" as const })),
+      ],
+    };
+    if (submission.documents.length === 0) {
+      bookingMutation.mutate(submission);
+      return;
+    }
+    const review = { submission, index: 0 };
+    bookingDocumentReviewRef.current = review;
+    setBookingDocumentReview(review);
+  };
+
+  const documentShareConfirmation = (
+    <DocumentShareConfirmation
+      open={!!bookingDocumentReview}
+      fileName={bookingDocumentReview?.submission.documents[bookingDocumentReview.index]?.file.name ?? ""}
+      category={bookingDocumentReview?.submission.documents[bookingDocumentReview.index]?.category === "treatment_chart" ? "Treatment Chart" : "General"}
+      onCancel={() => {
+        bookingDocumentReviewRef.current = null;
+        setBookingDocumentReview(null);
+      }}
+      onConfirm={() => {
+        const review = bookingDocumentReview;
+        if (!review || bookingDocumentReviewRef.current !== review) return;
+        const nextIndex = review.index + 1;
+        if (nextIndex < review.submission.documents.length) {
+          const next = { ...review, index: nextIndex };
+          bookingDocumentReviewRef.current = next;
+          setBookingDocumentReview(next);
+          return;
+        }
+        bookingDocumentReviewRef.current = null;
+        setBookingDocumentReview(null);
+        bookingMutation.mutate(review.submission);
+      }}
+    />
+  );
 
   const onSubmit = (data: BookingFormData) => {
     if (step === "details") {
@@ -803,7 +853,7 @@ export default function ConsultationBookingPage() {
         }
         registryRequestId = registryRequestRef.current.id;
       }
-      bookingMutation.mutate({ data, registryRequestId });
+      requestBooking(data, registryRequestId);
     }
   };
 
@@ -1016,7 +1066,7 @@ export default function ConsultationBookingPage() {
         form.setError("callbackDeviceId", { message: "Register your phone or tablet in the Perfusion app to receive calls for this consultation." });
         return;
       }
-      bookingMutation.mutate({ data: form.getValues() });
+      requestBooking(form.getValues());
     };
 
     return (
@@ -1450,6 +1500,7 @@ export default function ConsultationBookingPage() {
             </form>
           </Form>
         </div>
+        {documentShareConfirmation}
       </div>
     );
   }
@@ -2309,6 +2360,7 @@ export default function ConsultationBookingPage() {
           </form>
         </Form>
       </div>
+      {documentShareConfirmation}
     </div>
   );
 }

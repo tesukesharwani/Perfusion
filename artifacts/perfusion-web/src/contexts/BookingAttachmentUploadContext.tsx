@@ -12,7 +12,7 @@ export type BookingAttachmentUploadInput = {
 export type BookingAttachmentUploadItem = BookingAttachmentUploadInput & {
   id: string;
   bookingId: string;
-  status: "pending_confirmation" | "uploading" | "uploaded" | "failed";
+  status: "pending_confirmation" | "pending" | "uploading" | "uploaded" | "failed";
 };
 
 type BookingAttachmentUploadContextValue = {
@@ -30,76 +30,84 @@ export function BookingAttachmentUploadProvider({ children }: { children: ReactN
   const attachmentMutation = useCreateCaseFileAttachment();
   const [items, setItems] = useState<BookingAttachmentUploadItem[]>([]);
   const itemsRef = useRef(items);
-  const activeUploadRef = useRef<string | null>(null);
+  const drainingRef = useRef(false);
+  const queueGenerationRef = useRef(0);
   const previousUserId = useRef<string | null>(null);
 
-  useEffect(() => {
-    itemsRef.current = items;
-  }, [items]);
+  const replaceItems = useCallback((next: BookingAttachmentUploadItem[]) => {
+    itemsRef.current = next;
+    setItems(next);
+  }, []);
 
   useEffect(() => {
     const nextUserId = user?.id ?? null;
     if (previousUserId.current && previousUserId.current !== nextUserId) {
-      setItems([]);
-      itemsRef.current = [];
+      queueGenerationRef.current += 1;
+      replaceItems([]);
     }
     previousUserId.current = nextUserId;
-  }, [user?.id]);
+  }, [replaceItems, user?.id]);
 
+  const updateItem = useCallback((id: string, update: Partial<BookingAttachmentUploadItem>) => {
+    replaceItems(itemsRef.current.map((item) => item.id === id ? { ...item, ...update } : item));
+  }, [replaceItems]);
+
+  const dismiss = useCallback((id: string) => {
+    replaceItems(itemsRef.current.filter((item) => item.id !== id));
+  }, [replaceItems]);
+
+  const drainQueue = useCallback(async (): Promise<void> => {
+    if (drainingRef.current) return;
+    drainingRef.current = true;
+    const generation = queueGenerationRef.current;
+    try {
+      while (generation === queueGenerationRef.current) {
+        const item = itemsRef.current.find((queued) => queued.status === "pending");
+        if (!item) break;
+        updateItem(item.id, { status: "uploading" });
+        try {
+          await attachmentMutation.mutateAsync({
+            bookingId: item.bookingId,
+            data: {
+              file: item.file,
+              source: "document",
+              category: item.category,
+              ...(item.capturedAt ? { capturedAt: item.capturedAt } : {}),
+            },
+          });
+          if (generation !== queueGenerationRef.current) break;
+          updateItem(item.id, { status: "uploaded" });
+          void queryClient.invalidateQueries({ queryKey: getGetCaseFileMessagesQueryKey(item.bookingId) });
+          setTimeout(() => dismiss(item.id), 8000);
+        } catch {
+          if (generation !== queueGenerationRef.current) break;
+          updateItem(item.id, { status: "failed" });
+        }
+      }
+    } finally {
+      drainingRef.current = false;
+      if (itemsRef.current.some((item) => item.status === "pending")) void drainQueue();
+    }
+  }, [attachmentMutation, dismiss, queryClient, updateItem]);
+
+  // Booking files have already been individually confirmed before submission.
   const enqueue = useCallback((bookingId: string, files: BookingAttachmentUploadInput[]) => {
     const queued = files.map((file, index) => ({
       ...file,
       id: `${bookingId}-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}`,
       bookingId,
-      status: "pending_confirmation" as const,
+      status: "pending" as const,
     }));
-    setItems((current) => {
-      const next = [...current, ...queued];
-      itemsRef.current = next;
-      return next;
-    });
-  }, []);
-
-  const updateItem = useCallback((id: string, update: Partial<BookingAttachmentUploadItem>) => {
-    setItems((current) => {
-      const next = current.map((item) => item.id === id ? { ...item, ...update } : item);
-      itemsRef.current = next;
-      return next;
-    });
-  }, []);
-
-  const dismiss = useCallback((id: string) => {
-    setItems((current) => {
-      const next = current.filter((item) => item.id !== id);
-      itemsRef.current = next;
-      return next;
-    });
-  }, []);
+    replaceItems([...itemsRef.current, ...queued]);
+    void drainQueue();
+  }, [drainQueue, replaceItems]);
 
   const confirm = useCallback(async (id: string) => {
     const item = itemsRef.current.find((queued) => queued.id === id);
-    if (!item || activeUploadRef.current) return;
-    activeUploadRef.current = id;
-    updateItem(id, { status: "uploading" });
-    try {
-      await attachmentMutation.mutateAsync({
-        bookingId: item.bookingId,
-        data: {
-          file: item.file,
-          source: "document",
-          category: item.category,
-          ...(item.capturedAt ? { capturedAt: item.capturedAt } : {}),
-        },
-      });
-      await queryClient.invalidateQueries({ queryKey: getGetCaseFileMessagesQueryKey(item.bookingId) });
-      updateItem(id, { status: "uploaded" });
-      setTimeout(() => dismiss(id), 8000);
-    } catch {
-      updateItem(id, { status: "failed" });
-    } finally {
-      activeUploadRef.current = null;
-    }
-  }, [attachmentMutation, dismiss, queryClient, updateItem]);
+    if (!item || (item.status !== "failed" && item.status !== "pending_confirmation")) return;
+    updateItem(id, { status: "pending" });
+    void drainQueue();
+  }, [drainQueue, updateItem]);
 
   const value = useMemo(() => ({ items, enqueue, confirm, dismiss }), [items, enqueue, confirm, dismiss]);
   return (
