@@ -1288,7 +1288,7 @@ export default function ConsultationBookingPage() {
             <div
               className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-medium ${
                 i === currentStepIndex
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-primary text-primary-foreground !text-white"
                   : i < currentStepIndex
                   ? "bg-green-500 text-white"
                   : "bg-muted text-muted-foreground"
@@ -1774,6 +1774,7 @@ export default function ConsultationBookingPage() {
                             <Checkbox
                               checked={field.value}
                               onCheckedChange={field.onChange}
+                              className="border-primary bg-white data-[state=checked]:bg-primary data-[state=checked]:!text-white"
                               data-testid="checkbox-no-allergy"
                             />
                           </FormControl>
