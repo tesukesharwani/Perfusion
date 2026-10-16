@@ -36,6 +36,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { getWebCaseFileAttachmentAccess } from "@/lib/case-file-attachment-access";
 import { CaseFileChatMedia } from "@/components/case-file-chat-media";
+import { DocumentShareConfirmation } from "@/components/document-share-confirmation";
 import { PortalNotificationsMenu } from "@/components/portal-notifications-menu";
 import { getCallWindow, getPostRxStatus } from "@/lib/call-window";
 import {
@@ -59,6 +60,11 @@ type VitalDraft = {
   output: string;
   hourlyUrineOutput: string;
   gcs: string;
+};
+type PendingAttachmentShare = {
+  file: File;
+  category: string;
+  source: "camera" | "photo_gallery" | "document";
 };
 
 const emptyVitalDraft: VitalDraft = {
@@ -176,6 +182,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
   const [attachPreviewUrl, setAttachPreviewUrl] = useState<string | null>(null);
   const [attachCategory, setAttachCategory] = useState<string>("");
   const [attachChecking, setAttachChecking] = useState(false);
+  const [pendingAttachmentShare, setPendingAttachmentShare] = useState<PendingAttachmentShare | null>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
   const documentInput = useRef<HTMLInputElement>(null);
@@ -514,9 +521,20 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
 
   const sendAttachment = () => {
     if (!attachFile || !attachCategory || attachmentMutation.isPending || readOnly || !caps?.canAttach) return;
+    setPendingAttachmentShare({ file: attachFile, category: attachCategory, source: attachSource });
+  };
+
+  const confirmAttachmentShare = () => {
+    const pending = pendingAttachmentShare;
+    if (!pending || attachmentMutation.isPending) return;
+    setPendingAttachmentShare(null);
     attachmentMutation.mutate({
       bookingId,
-      data: { file: attachFile, source: attachSource, category: attachCategory as "lab" | "radiology" | "treatment_chart" | "general" },
+      data: {
+        file: pending.file,
+        source: pending.source,
+        category: pending.category as "lab" | "radiology" | "treatment_chart" | "general",
+      },
     }, {
       onSuccess: () => {
         clearAttachment();
@@ -1014,6 +1032,16 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
           </DialogPrimitive.Portal>
         )}
       </DialogPrimitive.Root>
+      <DocumentShareConfirmation
+        open={!!pendingAttachmentShare}
+        fileName={pendingAttachmentShare?.file.name ?? ""}
+        category={categories.find(([value]) => value === pendingAttachmentShare?.category)?.[1] ?? "General"}
+        onCancel={() => {
+          setPendingAttachmentShare(null);
+          clearAttachment();
+        }}
+        onConfirm={confirmAttachmentShare}
+      />
     </div>
   );
 }

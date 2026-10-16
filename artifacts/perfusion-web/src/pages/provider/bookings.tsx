@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Textarea } from "@/components/ui/textarea";
 import { StatusBadge } from "@/components/status-badge";
 import { ConsultationStatusControl } from "@/components/consultation-status-control";
+import { DocumentShareConfirmation } from "@/components/document-share-confirmation";
 import { consultationCallsAvailable } from "@/lib/consultation-call-lifecycle";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -217,6 +218,7 @@ export default function ProviderBookingsPage() {
   const [uploadMethod, setUploadMethod] = useState<"file" | "url">("file");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [reportShareConfirmation, setReportShareConfirmation] = useState<{ name: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: provider } = useQuery<Provider>({
@@ -317,7 +319,7 @@ export default function ProviderBookingsPage() {
     },
   });
 
-  const handleUploadReport = async () => {
+  const performUploadReport = async () => {
     if (!selectedBooking) return;
 
     setIsUploading(true);
@@ -369,6 +371,23 @@ export default function ProviderBookingsPage() {
     }
   };
 
+  const handleUploadReport = () => {
+    if (!selectedBooking) return;
+    if (selectedBooking.bookingType !== "consultation") {
+      void performUploadReport();
+      return;
+    }
+
+    const name = uploadMethod === "file" ? selectedFile?.name : reportUrl.trim();
+    if (!name) return;
+    setReportShareConfirmation({ name });
+  };
+
+  const confirmReportShare = () => {
+    setReportShareConfirmation(null);
+    void performUploadReport();
+  };
+
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -378,6 +397,7 @@ export default function ProviderBookingsPage() {
 
   const resetReportDialog = () => {
     setShowReportDialog(false);
+    setReportShareConfirmation(null);
     setSelectedBooking(null);
     setReportUrl("");
     setReportNotes("");
@@ -963,6 +983,13 @@ export default function ProviderBookingsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <DocumentShareConfirmation
+        open={!!reportShareConfirmation}
+        fileName={reportShareConfirmation?.name ?? ""}
+        category="Clinical report"
+        onCancel={() => setReportShareConfirmation(null)}
+        onConfirm={confirmReportShare}
+      />
 
       <Dialog open={showDocsDialog} onOpenChange={setShowDocsDialog}>
         <DialogContent className="max-w-2xl max-h-[88vh] flex flex-col">
