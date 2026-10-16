@@ -42,7 +42,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Users, Shield, Building, User, Loader2, Edit2, Camera, Upload, FileText } from "lucide-react";
+import { Users, Shield, Building, User, Loader2, Edit2, Camera, Upload, FileText, Search } from "lucide-react";
 import { ImageCropDialog } from "@/components/ui/image-crop-dialog";
 import { apiRequest } from "@/lib/queryClient";
 import { getGetPatientRegistryContextQueryKey, useSetHospitalPatientCity } from "@workspace/api-client-react";
@@ -73,6 +73,8 @@ export default function AdminUsersPage() {
   const [pendingPhotoUrl, setPendingPhotoUrl] = useState<string | null>(null);
   const [regDocUploading, setRegDocUploading] = useState(false);
   const [hospitalCity, setHospitalCity] = useState("");
+  const [userSearch, setUserSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState<"all" | "care_seeker" | "provider">("all");
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   const { data: users = [], isLoading } = useQuery<any[]>({
@@ -253,6 +255,29 @@ export default function AdminUsersPage() {
   const editingInitials = editingUser?.firstName && editingUser?.lastName
     ? `${editingUser.firstName[0]}${editingUser.lastName[0]}`
     : editingUser?.email?.[0]?.toUpperCase() || "U";
+  const normalizedSearch = userSearch.trim().toLowerCase();
+  const filteredUsers = users.filter((user: any) => {
+    if (roleFilter !== "all" && user.role !== roleFilter) return false;
+    if (!normalizedSearch) return true;
+
+    const searchableValues = [
+      user.id,
+      user.firstName,
+      user.lastName,
+      `${user.firstName || ""} ${user.lastName || ""}`,
+      user.email,
+      user.phone,
+      user.role,
+      user.hospitalName,
+      user.hospitalAddress,
+      user.hospitalCity,
+      user.hospitalRegistrationNo,
+      user.hospitalRegisteredOrg,
+    ];
+    return searchableValues.some((value) =>
+      String(value ?? "").toLowerCase().includes(normalizedSearch)
+    );
+  });
 
   return (
     <div className="space-y-6" data-testid="page-admin-users">
@@ -270,6 +295,29 @@ export default function AdminUsersPage() {
           <CardDescription>Total: {users.length} users</CardDescription>
         </CardHeader>
         <CardContent>
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={userSearch}
+                onChange={(event) => setUserSearch(event.target.value)}
+                placeholder="Search by name, email, phone, ID, or organization"
+                aria-label="Search users"
+                className="pl-9"
+                data-testid="input-admin-user-search"
+              />
+            </div>
+            <Select value={roleFilter} onValueChange={(value) => setRoleFilter(value as typeof roleFilter)}>
+              <SelectTrigger className="sm:w-48" aria-label="Filter users by role" data-testid="select-admin-user-role-filter">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Users</SelectItem>
+                <SelectItem value="care_seeker">Care Seeker</SelectItem>
+                <SelectItem value="provider">Care Provider</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <Table>
             <TableHeader>
               <TableRow>
@@ -282,7 +330,7 @@ export default function AdminUsersPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {users.map((user: any) => (
+              {filteredUsers.map((user: any) => (
                 <TableRow key={user.id} data-testid={`user-row-${user.id}`}>
                   <TableCell className="font-medium">
                     <div className="flex items-center gap-2">
