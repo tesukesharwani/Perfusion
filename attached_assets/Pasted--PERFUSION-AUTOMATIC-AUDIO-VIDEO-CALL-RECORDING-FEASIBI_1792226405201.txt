@@ -1,0 +1,828 @@
+# PERFUSION — AUTOMATIC AUDIO & VIDEO CALL RECORDING
+## FEASIBILITY, ARCHITECTURE & IMPACT ANALYSIS
+
+### IMPORTANT: THIS IS AN ANALYSIS / INVESTIGATION TASK ONLY
+
+Do **not implement anything yet**.
+
+The purpose of this task is to understand the existing Perfusion audio/video calling architecture and determine:
+
+1. What is required to automatically record calls.
+2. How recordings can be stored securely.
+3. How recordings can be compressed/optimized to reduce storage usage.
+4. How access can be restricted so that Care Seekers and Providers cannot directly access recordings.
+5. How an Admin can access recordings when required.
+6. What changes would be required on Web, Mobile, Backend, Database, Storage, and calling infrastructure.
+7. What the advantages and disadvantages of this approach are.
+8. What privacy, security, consent, and regulatory considerations need to be addressed.
+9. What the smallest practical implementation would be.
+10. What risks or limitations exist with the current calling technology.
+
+**Do not modify code, configuration, database, infrastructure, or existing call functionality during this analysis.**
+
+---
+
+# BUSINESS REQUIREMENT
+
+Perfusion currently supports audio and video consultations/calls through the Web and Mobile applications.
+
+The desired future capability is:
+
+> **All eligible audio and video consultation calls should be automatically recorded and securely stored by Perfusion.**
+
+The recordings should **not be directly accessible to Care Seekers or Providers through the application**.
+
+If a user requires a recording, they should have to **request it from the Admin**, and the Admin should be able to access/retrieve the recording through an authorized administrative workflow.
+
+The recordings should also be stored in a **storage-efficient compressed/optimized format** so that storage costs do not become unnecessarily high as the number of consultations increases.
+
+---
+
+# IMPORTANT ACCESS REQUIREMENT
+
+The desired access model is:
+
+### Care Seeker
+
+**Can participate in call → Cannot directly access stored recording**
+
+### Provider / Consultant
+
+**Can participate in call → Cannot directly access stored recording**
+
+### Admin
+
+**Can access authorized recordings → Can retrieve/provide recording when appropriate**
+
+### Storage
+
+**Private/restricted storage → No public URL → No unrestricted client-side access**
+
+Do not assume that hiding a recording button from the UI is sufficient.
+
+The analysis must determine how access should be technically enforced using:
+
+- Backend authorization.
+- Storage permissions.
+- Private objects/buckets.
+- Signed/temporary URLs where appropriate.
+- Authentication.
+- Role-based access control.
+- Server-side access checks.
+
+---
+
+# RECORDING REQUIREMENTS
+
+Investigate whether the existing calling infrastructure supports:
+
+### Audio recording
+
+- Automatic recording.
+- Recording of both participants where applicable.
+- Separate-track vs mixed recording.
+- Server-side vs client-side recording.
+
+### Video recording
+
+- Automatic recording.
+- Recording of both participants.
+- Audio + video synchronization.
+- Screen/video quality.
+- Separate-track vs mixed recording.
+
+### Call metadata
+
+Determine whether the following can be associated with the recording:
+
+- Consultation ID.
+- Booking ID.
+- Call ID.
+- Care Seeker.
+- Provider.
+- Call start time.
+- Call end time.
+- Recording start time.
+- Recording completion time.
+- Recording status.
+- Recording storage location/reference.
+
+Do not add database fields yet. Only identify what is currently available and what would potentially be required.
+
+---
+
+# CRITICAL: INVESTIGATE THE EXISTING CALLING TECHNOLOGY FIRST
+
+Before proposing an implementation, identify exactly what Perfusion currently uses for:
+
+- Audio calls.
+- Video calls.
+- Web calls.
+- Mobile calls.
+- Signaling.
+- Real-time communication.
+- Call session management.
+- Recording, if any existing recording capability exists.
+
+Identify the relevant:
+
+- SDK.
+- Provider.
+- API.
+- WebRTC implementation.
+- Calling service.
+- Backend services.
+- Frontend components.
+- Mobile components.
+- Web components.
+
+Then determine:
+
+> **Does the current calling technology natively support server-side/cloud recording?**
+
+If yes, explain:
+
+- How it works.
+- What APIs/SDK capabilities are available.
+- Whether recording is automatic.
+- Whether recording can start when a call begins.
+- Where recordings are generated.
+- Available output formats.
+- Available quality settings.
+- Storage requirements.
+- Recording limitations.
+- Pricing/cost implications if applicable.
+
+If it does not support recording directly, explain what alternatives would be required.
+
+Do not recommend replacing the calling infrastructure unless the current system makes recording impractical.
+
+---
+
+# STORAGE REQUIREMENT
+
+The recordings should be stored in a **storage-efficient manner**.
+
+Investigate:
+
+- Current storage infrastructure.
+- Whether an existing object/file storage system can be reused.
+- Supported audio/video formats.
+- Compression options.
+- Transcoding options.
+- Bitrate controls.
+- Resolution controls.
+- Audio quality.
+- Video quality.
+- Storage lifecycle/retention options.
+- Whether original recordings need to be retained.
+- Whether compressed versions can be generated after recording.
+- Whether recordings can be transcoded asynchronously.
+
+The goal is:
+
+> **Reduce storage consumption while maintaining sufficient quality for legitimate administrative/clinical use.**
+
+Do not recommend aggressive compression without considering audio intelligibility and video clarity.
+
+---
+
+# STORAGE OPTIMIZATION OPTIONS TO ANALYZE
+
+Compare possible approaches such as:
+
+### Option 1 — Record directly at an optimized quality
+
+Recording is generated using an appropriate resolution/bitrate from the beginning.
+
+### Option 2 — Record first, then transcode
+
+The original recording is temporarily stored and then converted into a smaller optimized version.
+
+### Option 3 — Adaptive/format-based optimization
+
+Use different settings for:
+
+- Audio-only calls.
+- Video calls.
+- Different video resolutions.
+- Different use cases.
+
+For each option explain:
+
+- Storage savings.
+- Quality impact.
+- Processing requirements.
+- Complexity.
+- Cost.
+- Implementation effort.
+- Risks.
+
+Do not implement any option yet.
+
+---
+
+# ACCESS CONTROL REQUIREMENT
+
+Analyze how to guarantee that users cannot access recordings even if they know:
+
+- Consultation ID.
+- Booking ID.
+- Call ID.
+- Recording ID.
+- File path.
+- Storage URL.
+
+The proposed architecture should prevent direct unauthorized access.
+
+Specifically investigate:
+
+- Private storage.
+- Server-side authorization.
+- Admin-only API endpoints.
+- Role-based access control.
+- Temporary signed URLs.
+- URL expiration.
+- Audit logs.
+- Access logging.
+
+Do not rely only on hiding a download button in the frontend.
+
+---
+
+# ADMIN ACCESS
+
+The desired future workflow is:
+
+**Call completed  
+→ Recording automatically processed  
+→ Recording stored privately  
+→ Admin can locate recording  
+→ Admin verifies authorization/request  
+→ Admin retrieves/provides recording**
+
+Analyze what would be required for an Admin interface, but **do not build it yet**.
+
+Determine whether Admin would need:
+
+- Search by consultation.
+- Search by Care Seeker.
+- Search by Provider.
+- Search by date.
+- Recording status.
+- Playback.
+- Download.
+- Secure sharing.
+- Access logs.
+
+Separate what is technically necessary from optional future functionality.
+
+---
+
+# USER REQUEST FOR RECORDING
+
+The desired business model is:
+
+**User cannot directly access recording.**
+
+If they require it:
+
+**User → Requests recording from Admin → Admin reviews request → Admin retrieves/provides recording**
+
+Analyze the technical implications of this workflow.
+
+Do not create user-facing request functionality unless specifically approved later.
+
+---
+
+# CONSENT, PRIVACY & COMPLIANCE
+
+Because these are potentially sensitive healthcare consultation recordings, explicitly analyze:
+
+- Whether participants need to be informed before recording starts.
+- Whether explicit consent may be required.
+- Where consent should be captured.
+- Whether consent should be stored as an auditable record.
+- Whether recording should be disclosed to both participants.
+- Whether users can refuse recording.
+- What happens if consent is not provided.
+- Data retention requirements.
+- Data deletion requirements.
+- Data access requirements.
+- Encryption at rest.
+- Encryption in transit.
+- Audit logs.
+- Admin access logging.
+- Unauthorized access prevention.
+- Regulatory/privacy implications applicable to the application's operating jurisdictions.
+
+**Do not make legal conclusions.**
+
+Clearly distinguish:
+
+- Technical considerations.
+- Compliance considerations requiring legal/privacy review.
+
+If the existing application already has consent mechanisms, identify them.
+
+Do not change existing consent behavior during this analysis.
+
+---
+
+# RECORDING LIFECYCLE
+
+Analyze the complete lifecycle:
+
+**Call starts  
+→ Recording starts  
+→ Call continues  
+→ Call ends  
+→ Recording finalizes  
+→ Recording is processed/compressed  
+→ Recording is stored  
+→ Recording becomes available to authorized Admin  
+→ Retention period  
+→ Deletion/archival**
+
+Identify what happens if:
+
+- The call disconnects unexpectedly.
+- The application crashes.
+- The user closes the browser.
+- The mobile app goes into the background.
+- Network connectivity drops.
+- Recording fails.
+- Transcoding fails.
+- Storage upload fails.
+- The call ends before recording initialization completes.
+
+Do not design unnecessary recovery systems; identify only the important risks and required safeguards.
+
+---
+
+# WEB + MOBILE IMPACT
+
+Determine whether recording would require changes to:
+
+### Web
+
+- Calling components.
+- SDK integration.
+- Call lifecycle.
+- Permissions.
+- UI.
+- Backend APIs.
+
+### Mobile
+
+- Calling SDK.
+- Native permissions.
+- Background behavior.
+- Battery/network usage.
+- Call lifecycle.
+- App state.
+- Existing nearly-ready mobile release.
+
+### Backend
+
+- Recording lifecycle.
+- Recording metadata.
+- APIs.
+- Authentication.
+- Authorization.
+- Processing.
+- Storage.
+
+### Database
+
+Determine whether additional metadata would potentially be required, such as:
+
+- Recording status.
+- Recording reference.
+- Recording duration.
+- Storage location/reference.
+- Processing status.
+- Created timestamp.
+- Retention/deletion status.
+
+Do **not** modify the database during this task.
+
+---
+
+# PERFORMANCE & USER EXPERIENCE IMPACT
+
+Analyze whether automatic recording could affect:
+
+- Call quality.
+- Latency.
+- CPU usage.
+- Memory.
+- Battery.
+- Network bandwidth.
+- Mobile data usage.
+- Web browser performance.
+- Server resources.
+
+Prefer server-side/cloud recording if supported and appropriate, but verify this against the actual existing calling architecture.
+
+---
+
+# PROS AND CONS
+
+Provide a clear list of advantages and disadvantages.
+
+At minimum evaluate:
+
+### Pros
+
+- Complete consultation record.
+- Useful for clinical review where appropriate.
+- Helps resolve disputes/issues.
+- Admin-controlled access.
+- Potential quality/audit benefits.
+- No manual recording action required.
+- Centralized storage.
+
+### Cons / Risks
+
+- Privacy and consent requirements.
+- Sensitive healthcare data storage.
+- Increased storage cost.
+- Recording/transcoding infrastructure cost.
+- Security risks.
+- Unauthorized access risk if permissions are incorrectly implemented.
+- Potential impact on call performance.
+- Network/bandwidth considerations.
+- Increased backend complexity.
+- Retention/deletion management.
+- Regulatory/compliance obligations.
+- Possible user trust concerns.
+- Mobile battery/resource implications.
+
+Add any additional risks discovered from the actual codebase.
+
+---
+
+# COST ANALYSIS
+
+Do not invent pricing.
+
+If the existing provider or infrastructure has recording/storage/transcoding charges, identify:
+
+- What would generate additional cost.
+- Which components are likely to scale with call volume.
+- Whether storage, recording, transcoding, bandwidth, or retrieval generates cost.
+- Whether the current architecture already incurs any of these costs.
+
+If exact pricing cannot be determined from the codebase, clearly mark it as requiring provider documentation/research.
+
+---
+
+# DO NOT IMPLEMENT YET
+
+This task is strictly for:
+
+**Understanding → Investigation → Feasibility → Architecture recommendation → Pros/cons → Risks → Implementation plan**
+
+Do not:
+
+- Modify code.
+- Modify database.
+- Modify APIs.
+- Add recording.
+- Add storage.
+- Add UI.
+- Add Admin controls.
+- Add consent dialogs.
+- Add notifications.
+- Add dependencies.
+
+---
+
+# REQUIRED OUTPUT FROM REPLIT
+
+After investigation, provide a structured report containing:
+
+## 1. Current Calling Architecture
+
+Explain exactly how Perfusion currently handles:
+
+- Audio calls.
+- Video calls.
+- Web.
+- Mobile.
+- Calling provider/SDK.
+- Backend.
+- Call lifecycle.
+
+---
+
+## 2. Current Recording Capability
+
+Clearly state:
+
+**Supported / Not Supported / Partially Supported**
+
+and explain why.
+
+---
+
+## 3. Recommended Architecture
+
+Explain the recommended architecture for:
+
+**Automatic recording → Processing/compression → Private storage → Admin-only access**
+
+Include the complete data flow.
+
+---
+
+## 4. Required Code Changes
+
+Identify the specific files/components/services that would potentially need modification.
+
+Do not modify them yet.
+
+---
+
+## 5. Required Backend Changes
+
+Explain any required:
+
+- APIs.
+- Services.
+- Jobs/workers.
+- Authorization.
+- Recording metadata.
+- Storage integration.
+
+---
+
+## 6. Required Database Changes
+
+Identify any potential new metadata required.
+
+Do not make database changes.
+
+---
+
+## 7. Storage Strategy
+
+Compare:
+
+- Raw/original recording.
+- Compressed recording.
+- Transcoded recording.
+- Retention/deletion.
+
+Recommend the most practical approach.
+
+---
+
+## 8. Access Control Strategy
+
+Explain precisely how to ensure:
+
+**Care Seeker → No direct recording access**
+
+**Provider → No direct recording access**
+
+**Admin → Authorized access**
+
+---
+
+## 9. Consent & Privacy Considerations
+
+Explain what should be considered before implementation.
+
+Clearly separate technical requirements from legal/compliance review.
+
+---
+
+## 10. Pros & Cons
+
+Provide a balanced assessment.
+
+---
+
+## 11. Risks
+
+Identify the highest-priority technical, security, privacy, performance, and operational risks.
+
+---
+
+## 12. Implementation Plan
+
+Provide a phased implementation plan, for example:
+
+**Phase 1 — Recording capability**
+
+**Phase 2 — Secure storage**
+
+**Phase 3 — Compression/transcoding**
+
+**Phase 4 — Admin access**
+
+**Phase 5 — Access control and audit logging**
+
+Only propose phases that are actually necessary based on the existing architecture.
+
+---
+
+## 13. Smallest Viable Implementation
+
+Describe the **minimum implementation** required to achieve:
+
+> Automatically record eligible audio/video consultations, securely store the recordings in an optimized format, prevent direct Care Seeker/Provider access, and allow authorized Admin access.
+
+Avoid unnecessary features.
+
+---
+
+## 14. Cross-Platform Impact
+
+Clearly state:
+
+- Web impact.
+- Mobile impact.
+- Backend impact.
+- Shared dependency impact.
+- Regression risks.
+
+Pay particular attention to protecting the nearly-ready mobile app.
+
+---
+
+## 15. Final Recommendation
+
+End with:
+
+### Recommended / Not Recommended / Needs Further Investigation
+
+Then explain why.
+
+If recommended, clearly state:
+
+- What should be changed.
+- What should not be changed.
+- What dependencies are required.
+- What approvals are needed before implementation.
+
+---
+
+# PERFUSION — MANDATORY REPLIT EXECUTION RULES
+
+**Apply every rule below to this task. These instructions are mandatory and take precedence over convenience or assumptions.**
+
+## 1. Confirm the Target Platform First
+
+Before implementation, establish the intended target:
+
+- Mobile app
+- Web app
+- Both mobile and web
+
+The person requesting the change must explicitly decide the scope. If it is missing or ambiguous, **ask before proceeding**. Never assume the target platform.
+
+## 2. Understand and Diagnose Before Coding
+
+Before making any changes, briefly report:
+
+1. What you understood.
+2. The likely root cause or areas you will inspect.
+3. The relevant files, components, APIs, backend services, database structures, or dependencies.
+4. The smallest change you propose.
+5. The expected impact on existing functionality.
+
+Do not modify code, configuration, or data during this initial stage.
+
+**Wait for explicit approval before implementation.**
+
+## 3. Mandatory Cross-Platform Impact Check
+
+Determine whether the affected code or dependencies are shared between mobile and web, including components, styling, APIs, backend services, database logic, authentication, permissions, packages, notifications, and calling systems.
+
+Explicitly state:
+
+- Whether the proposed change could affect the other platform.
+- What could be affected.
+- How the change will be isolated or protected.
+
+If meaningful cross-platform impact exists, explain the risk and obtain approval before proceeding. Even when both platforms are selected, identify shared dependencies and potential regressions.
+
+Protect existing working functionality, especially the nearly-ready mobile app.
+
+## 4. Find the Actual Root Cause
+
+Trace the relevant workflow before choosing a solution.
+
+- Do not guess based only on the visible symptom.
+- Compare working and failing scenarios when useful.
+- Fix the underlying cause, not merely the symptom.
+- Stop unnecessary investigation once sufficient evidence is available.
+
+Clearly distinguish confirmed findings from hypotheses.
+
+## 5. Make the Smallest Targeted Change
+
+Implement only what is necessary to solve the approved issue.
+
+Do not introduce unrelated refactoring, cleanup, dependencies, architectural changes, duplicate systems, or unnecessary database/API changes.
+
+Prefer extending existing components and logic over building parallel implementations.
+
+## 6. Preserve Existing Functionality
+
+Unless explicitly approved, do not change existing:
+
+- Features, workflows, navigation, or UI behavior.
+- API contracts, authentication, or permissions.
+- Database structures, records, or business logic.
+- User roles, booking rules, consultation states, or calling behavior.
+- Other screens or features that use the same components.
+
+A fix for one scenario must not silently break another.
+
+## 7. Check Affected Parties and Regression Risks
+
+Identify relevant impacts on Seeker, Provider, Admin, other screens, user/device states, existing records, and shared workflows.
+
+Keep this assessment focused on the approved task. Do not turn a small fix into a broad audit or refactor.
+
+## 8. Never Add Unrequested Consumer-Facing Messages
+
+Do not independently introduce or modify messages visible to end users, including notifications, alerts, pop-ups, error text, validation messages, loading/empty states, tooltips, banners, emails, SMS, push notifications, button labels, or confirmation dialogs.
+
+If a new message appears necessary, first show the requester:
+
+- Exact proposed wording.
+- Where it will appear.
+- When it will be triggered.
+- Why it is necessary.
+
+**Wait for approval before adding it.**
+
+Use wording explicitly provided in the approved task without asking again for the same wording. Do not add extra messages beyond the approved scope.
+
+## 9. Respect Explicit Exclusions
+
+Never modify a system explicitly excluded from the task.
+
+Examples include the mobile app during a web-only task, specific integrations, feature flags, database columns, or unrelated workflows.
+
+If a necessary fix appears to require touching an excluded system, explain why and obtain approval first.
+
+## 10. Do Not Redesign Without Approval
+
+For UI changes, follow the supplied specifications and preserve existing behavior.
+
+Prefer targeted styling or component changes. If the requested outcome requires a significant structural redesign, layout change, or architectural change not already approved, stop and ask.
+
+Do not confuse visual similarity with functional duplication; trace the underlying behavior before removing an action or component.
+
+## 11. Audit-Only Means No Implementation
+
+If the requester asks for an audit, investigation, diagnosis, review, or report only:
+
+- Do not change code, configuration, or data.
+- Report findings and recommendations.
+- Identify risks and proposed fixes.
+- Wait for approval before implementation.
+
+## 12. Keep Work Cost-Conscious
+
+Avoid unnecessary exploration, repeated investigations, broad refactors, overengineering, and irrelevant changes.
+
+Use milestones only for genuinely large tasks. For small fixes, use one focused implementation.
+
+## 13. Recheck Approval if Scope Changes
+
+Approval applies only to the described implementation scope. If diagnosis reveals that the fix requires materially different behavior, a new feature, a structural redesign, a change to an excluded system, or a meaningful increase in cross-platform impact, stop and explain the difference.
+
+Wait for approval before expanding the scope.
+
+## 14. No Post-Implementation Testing
+
+**Do not spend time testing after implementation—the requester will test it themselves.**
+
+Focus on diagnosis, root-cause correction, and implementation. Do not claim that tests were run or behavior was verified if they were not.
+
+## 15. Required Execution Sequence
+
+Follow this sequence for every task:
+
+**Understand → Confirm target platform → Diagnose → Assess shared dependencies and impact → Propose the smallest fix → Wait for approval → Implement only the approved change.**
+
+If the target platform is unspecified, ask. If approval is missing, wait. If unrequested messaging is needed, ask. If the scope changes, obtain approval again.
+
+**The requester controls scope and implementation decisions. Do not make those decisions independently.**
+
+---
+
+# FINAL INSTRUCTION
+
+**Do not implement this feature now.**
+
+First investigate the existing Perfusion calling architecture and provide the complete feasibility/architecture report requested above.
+
+I want to understand **exactly what will be required, how it will work, what will change, what it will cost technically, what the pros and cons are, and what risks we should consider** before giving approval for implementation.
