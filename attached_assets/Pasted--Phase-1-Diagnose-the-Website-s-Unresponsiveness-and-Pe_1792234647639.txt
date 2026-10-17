@@ -1,0 +1,163 @@
+# Phase 1: Diagnose the Website's Unresponsiveness and Performance Bottlenecks — DO NOT IMPLEMENT YET
+
+## 1. Understand the problem
+
+I am experiencing a serious performance problem on the **Perfusion web application** at `https://www.perfusionhealth.com`.
+
+On my Windows laptop, Chrome sometimes displays **"Page Unresponsive"** while I am using the website. The attached screenshot shows this happening on `/user/consultation`, where the consultation page is stuck displaying loading skeletons.
+
+The issue occurs during workflows such as:
+
+- Care Seeker → Dashboard → New Consultation → Book Consultation.
+- Navigating between pages and clicking buttons quickly.
+- Loading consultation lists and booking forms.
+- Booking or interacting with consultations.
+- Uploading files and performing other actions in quick succession.
+
+The website sometimes becomes unresponsive when I perform actions quickly. This creates a poor user experience and raises concerns about whether actions complete correctly.
+
+I want to understand **the actual technical root cause**, what is causing the browser to freeze, and what needs to be optimized to make the web application consistently responsive.
+
+Do not assume that the problem is caused by my laptop, the network, React, the API, or the database. Investigate the evidence and distinguish between these possibilities.
+
+## 2. Mandatory project boundaries
+
+Before investigating, follow these constraints:
+
+- **Web application only. Do not modify the mobile application in any way.**
+- Do not change the database schema, database records, API contracts, backend implementation, authentication, storage, or server configuration.
+- The backend is already connected. If the evidence suggests that backend, API, database, or infrastructure changes are necessary, explain the evidence and proposed changes separately. Wait for my explicit authorization before making any of them.
+- Keep this investigation read-only. Do not edit files, install packages, change dependencies, run migrations, deploy changes, or perform destructive operations.
+- Focus on the reported web performance problem, particularly the consultation and booking workflow. Do not refactor unrelated features or redesign the UI.
+- Preserve existing business logic, booking rules, permissions, consultation behavior, theme, colors, fonts, and mobile parity.
+
+## 3. Inspect the relevant web implementation
+
+First, identify the actual web application structure and trace the affected user journey through the existing code.
+
+Inspect only the relevant files and dependencies needed to establish the root cause. Investigate the following areas where applicable.
+
+### A. Browser main-thread blocking
+
+Determine whether expensive synchronous JavaScript, repeated computations, large rendering operations, image/file processing, or other long-running tasks could block Chrome's main thread.
+
+Check whether rapid user interactions trigger excessive work that prevents the browser from processing subsequent clicks and updating the UI.
+
+Identify any evidence of long tasks, unnecessary rendering, or excessive DOM updates.
+
+### B. React rendering and state management
+
+Investigate whether:
+
+- Components re-render excessively when state changes.
+- Parent component updates cause unnecessary re-rendering of large consultation pages.
+- Expensive calculations or transformations run repeatedly.
+- Effects have incorrect dependencies or trigger repeated state updates.
+- Event handlers, subscriptions, timers, or listeners are duplicated or not cleaned up.
+- Large lists or uploaded file previews create excessive rendering or memory pressure.
+
+Do not assume that adding `useMemo`, `useCallback`, or `React.memo` is automatically the solution. Identify specific bottlenecks first.
+
+### C. API requests and loading behavior
+
+Trace how the consultation page retrieves its data.
+
+Check for:
+
+- Duplicate or unnecessary API requests.
+- Repeated refetching, polling, retry loops, or invalidation cycles.
+- Requests triggered on every render or state change.
+- Multiple components independently requesting the same data.
+- Slow or blocked requests, excessive request concurrency, or unnecessarily large responses.
+- Loading states that never resolve when a request fails or takes too long.
+- Incorrect cancellation or cleanup when a user navigates away.
+- Race conditions when a user clicks, navigates, or submits repeatedly.
+
+Determine whether the loading skeletons in the screenshot are caused by a slow request, a failed request, a frontend state-management issue, or another identifiable cause.
+
+Do not treat every slow API response as a frontend issue, and do not change backend code to compensate for an unverified frontend problem.
+
+### D. Rapid clicks and booking safety
+
+Investigate whether fast repeated interactions can initiate duplicate operations or leave the interface in an inconsistent state.
+
+Pay particular attention to booking submissions, buttons, navigation, dialogs, and upload actions.
+
+Determine whether the web UI correctly handles pending operations, prevents accidental duplicate submissions where appropriate, and provides reliable success and error feedback.
+
+Do not alter booking rules or silently discard valid user actions. Identify the correct behavior for each affected interaction.
+
+### E. File uploads
+
+Trace the existing upload workflow and investigate:
+
+- File size and type validation.
+- Whether file reading, previews, image processing, or other work blocks the main thread.
+- Whether unnecessary copies of large files or base64 representations are created.
+- Whether upload requests, progress updates, or retries cause excessive rendering.
+- Whether repeated clicks can start duplicate uploads.
+- Whether uploads leave the UI stuck in a loading state after errors or interruptions.
+
+Do not change storage, upload APIs, or file-handling contracts.
+
+### F. Memory and browser resource usage
+
+Investigate potential memory leaks, accumulating event listeners, detached DOM elements, oversized cached data, and excessive numbers of mounted components.
+
+Consider whether the problem worsens after the website has been open for a while or after several rapid interactions.
+
+Distinguish website-specific resource consumption from general Chrome or Windows resource constraints wherever the available evidence permits.
+
+## 4. Establish evidence before proposing a solution
+
+Do not merely read a few components and speculate.
+
+Use the existing source code, dependency relationships, and available logs or diagnostics to identify the most plausible causes. If live browser profiling, production network traces, or runtime metrics are unavailable, explicitly state that limitation rather than claiming to have confirmed a runtime issue.
+
+Separate the findings into:
+
+1. **Confirmed causes:** directly supported by available evidence.
+2. **Likely causes:** supported by code or observations but requiring runtime verification.
+3. **Unverified possibilities:** additional checks that would help distinguish competing explanations.
+
+Where possible, explain how the findings relate to the screenshot and the behavior during rapid interactions.
+
+Identify whether the main bottleneck appears to be frontend JavaScript execution, React rendering, network/API latency, upload processing, memory pressure, or a combination of these.
+
+## 5. Define the performance improvements to evaluate
+
+Based on the findings, propose targeted improvements that could make the website responsive and reliable.
+
+Consider appropriate options such as:
+
+- Eliminating unnecessary repeated work and rendering.
+- Correcting effect dependencies, request duplication, and refetch behavior.
+- Improving loading, error, cancellation, and retry handling.
+- Preventing accidental duplicate submissions without breaking legitimate workflows.
+- Reducing unnecessary work during uploads and rendering file previews.
+- Managing large lists and data transformations efficiently.
+- Cleaning up resources and preventing memory leaks.
+- Improving perceived responsiveness with immediate, accurate interaction feedback.
+- Moving genuinely expensive computations off the main thread where justified.
+
+These are possible solutions to evaluate, not instructions to implement every item.
+
+Propose measurable performance targets for initial loading, navigation, interaction responsiveness, booking submission feedback, and uploads. Establish realistic targets from the current baseline and the actual bottlenecks instead of inventing claims about current performance.
+
+## 6. Required response — STOP AFTER DIAGNOSIS
+
+Return a concise but technically useful report containing:
+
+1. **Architecture and affected files:** The relevant web components, hooks, utilities, and request flows you inspected.
+2. **Root-cause analysis:** Confirmed findings, likely causes, and what still needs runtime verification.
+3. **Why the browser becomes unresponsive:** Explain the specific mechanism or evidence, not just general performance advice.
+4. **Prioritized improvements:** Rank the proposed fixes by impact, confidence, and risk.
+5. **Scope of changes:** Specify which web files would need modification and whether any proposed solution would require backend or infrastructure work.
+6. **Verification plan:** Explain how to measure performance before and after the approved changes, including rapid interactions, consultation loading, bookings, uploads, and error handling.
+7. **Expected outcome and limitations:** State what the proposed fixes should improve and what cannot be guaranteed without measurements.
+
+**IMPORTANT: Do not implement any fix during this phase. Do not edit or generate modified source files. Do not deploy anything.**
+
+After presenting your findings and proposed implementation plan, stop and wait for my explicit confirmation before proceeding to Phase 2.
+
+I want to understand what is actually wrong before authorizing changes.
