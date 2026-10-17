@@ -30,6 +30,9 @@ export class ErrorBoundary extends Component<
   }
 
   componentDidCatch(error: Error, info: { componentStack: string }): void {
+    // TEMPORARY: capture the original exception during the New Consultation diagnosis.
+    // Remove after the affected-device trace has been collected.
+    console.error("[TEMP mobile render diagnosis]", error, info.componentStack);
     if (typeof this.props.onError === "function") {
       this.props.onError(error, info.componentStack);
     }
