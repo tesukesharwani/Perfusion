@@ -78,7 +78,9 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
     const savedTheme = localStorage.getItem("perfusion-theme");
     const restoreDarkTheme = savedTheme === "dark" ||
       (savedTheme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-    const enforceLight = () => root.classList.remove("dark");
+    const enforceLight = () => {
+      if (root.classList.contains("dark")) root.classList.remove("dark");
+    };
     enforceLight();
     const observer = new MutationObserver(enforceLight);
     observer.observe(root, { attributes: true, attributeFilter: ["class"] });
