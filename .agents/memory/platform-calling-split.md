@@ -20,3 +20,9 @@ The touch gate defaults OFF and cannot activate without both store URLs. App lin
 **Why:** Store availability and verified native association are prerequisites; browser delivery is best-effort and untested hardware behaviour must not be represented as confirmed.
 
 **How to apply:** Report real-device/closed-browser test gaps honestly. Use the Play App Signing certificate for Play-distributed installs and the certificate of the actual APK for sideloaded installs, not an unrelated upload certificate.
+
+For calling-reliability work, preserve the working Mobile-to-Mobile path and background/locked-phone incoming alerts. The user identified the reported lifecycle failures as Web-to-Mobile and Mobile-to-Web, and explicitly excluded alert delivery as a problem.
+
+**Why:** Shared Mobile or backend repairs based only on Web-call symptoms could regress already-working calling. Earlier investigation scope incorrectly included missing background alerts; the user corrected that assumption.
+
+**How to apply:** Start with evidenced Web-local lifecycle defects. Obtain separate approval before changing shared Mobile, backend, native background actions, or notification delivery, and do not describe working alert delivery as an unresolved defect.

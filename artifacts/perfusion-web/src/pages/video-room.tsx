@@ -102,6 +102,7 @@ export default function VideoRoomPage() {
   const [sessionGeneration, setSessionGeneration] = useState<string | null>(
     () => new URLSearchParams(window.location.search).get("sessionGeneration"),
   );
+  const sessionGenerationRef = useRef(sessionGeneration);
   const [showSummaryDialog, setShowSummaryDialog] = useState(false);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>("video");
   const mobilePanelRef = useRef<MobilePanel>("video");
@@ -251,6 +252,40 @@ export default function VideoRoomPage() {
   // Conference-room model: no ring timers needed
   function clearRingTimer() {}
 
+  // Reconcile only this attempt, and never let a late response revive a terminal call.
+  const reconcileCallStatus = useCallback((
+    status: { status?: string; sessionGeneration?: string },
+    requestedGeneration: string | null,
+  ) => {
+    if (sessionGenerationRef.current !== requestedGeneration) return;
+    const currentPhase = phaseRef.current;
+    if (currentPhase !== "ringing" && currentPhase !== "connected") return;
+
+    let nextPhase: CallPhase | undefined;
+    if (status.status === "none") {
+      nextPhase = currentPhase === "ringing" ? "unavailable" : "ended";
+    } else {
+      if (!status.sessionGeneration) return;
+      if (requestedGeneration && status.sessionGeneration !== requestedGeneration) {
+        // A replacement attempt belongs to another screen; do not join or end it.
+        nextPhase = "ended";
+      } else {
+        if (!requestedGeneration) {
+          sessionGenerationRef.current = status.sessionGeneration;
+          setSessionGeneration(status.sessionGeneration);
+        }
+        if (status.status === "declined") nextPhase = "declined";
+        else if (status.status === "timeout") nextPhase = "timeout";
+        else if (status.status === "ended") nextPhase = "ended";
+        else if (status.status === "accepted" && currentPhase === "ringing") nextPhase = "connected";
+      }
+    }
+    if (nextPhase) {
+      phaseRef.current = nextPhase;
+      setPhase(nextPhase);
+    }
+  }, []);
+
   // Listen for call events (accepted/declined/timeout from the other side).
   // Use bookingRef.current as fallback — on mobile the booking query may not have
   // resolved yet when the SSE event arrives, and checking `booking` (stale closure)
@@ -265,8 +300,22 @@ export default function VideoRoomPage() {
         if (prev.some(d => d.url === event.url)) return prev;
         return [...prev, { url: event.url!, name: event.fileName! }];
       });
+      return;
     }
-  }, [booking]);
+    const generation = sessionGenerationRef.current;
+    if (!generation || event.sessionGeneration !== generation) return;
+    const eventStatuses: Partial<Record<CallEvent["type"], string>> = {
+      call_accepted: "accepted",
+      call_declined: "declined",
+      call_timeout: "timeout",
+      call_cancelled: "declined",
+      call_ended: "ended",
+    };
+    const status = eventStatuses[event.type];
+    if (status) {
+      reconcileCallStatus({ status, sessionGeneration: generation }, generation);
+    }
+  }, [booking, reconcileCallStatus]);
 
   useCallEvents(handleCallEvent);
 
@@ -282,6 +331,7 @@ export default function VideoRoomPage() {
       if (typeof generation !== "string" || !generation) {
         throw new Error("The call server did not return a session generation.");
       }
+      sessionGenerationRef.current = generation;
       setSessionGeneration(generation);
     } catch (error) {
       ringStartedRef.current = false;
@@ -299,31 +349,21 @@ export default function VideoRoomPage() {
   useEffect(() => {
     if (phase !== "ringing" || !booking) return;
     let stopped = false;
+    let inFlight = false;
     const checkStatus = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      const requestedGeneration = sessionGenerationRef.current;
       try {
-        const response = await fetch(`/api/call/status/${booking.id}`, { credentials: "include" });
+        const response = await fetch(`/api/call/status/${booking.id}`, { credentials: "include", cache: "no-store" });
         if (!response.ok) return;
         const data = await response.json();
         if (stopped) return;
-        switch (data.status) {
-          case "accepted":
-            setPhase("connected");
-            break;
-          case "declined":
-            setPhase("declined");
-            break;
-          case "timeout":
-            setPhase("timeout");
-            break;
-          case "ended":
-            setPhase("ended");
-            break;
-          case "none":
-            setPhase("unavailable");
-            break;
-        }
+        reconcileCallStatus(data, requestedGeneration);
       } catch {
         // Retry on the next interval when the status endpoint is temporarily unavailable.
+      } finally {
+        inFlight = false;
       }
     };
     void checkStatus();
@@ -332,7 +372,7 @@ export default function VideoRoomPage() {
       stopped = true;
       window.clearInterval(interval);
     };
-  }, [phase, booking?.id]);
+  }, [phase, booking?.id, sessionGeneration, reconcileCallStatus]);
 
   // Keep the connected call tied to the persisted server lifecycle. The ringing
   // poll intentionally stops after acceptance, so continue checking for a remote
@@ -340,16 +380,21 @@ export default function VideoRoomPage() {
   useEffect(() => {
     if (phase !== "connected" || !booking?.id) return;
     let stopped = false;
+    let inFlight = false;
     const checkConnectedStatus = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      const requestedGeneration = sessionGenerationRef.current;
       try {
-        const response = await fetch(`/api/call/status/${booking.id}`, { credentials: "include" });
+        const response = await fetch(`/api/call/status/${booking.id}`, { credentials: "include", cache: "no-store" });
         if (!response.ok) return;
         const data = await response.json();
         if (stopped) return;
-        if (data.status === "ended") setPhase("ended");
-        else if (data.status === "none") setPhase("ended");
+        reconcileCallStatus(data, requestedGeneration);
       } catch {
         // A temporary status endpoint failure must not tear down a live media call.
+      } finally {
+        inFlight = false;
       }
     };
     void checkConnectedStatus();
@@ -358,7 +403,7 @@ export default function VideoRoomPage() {
       stopped = true;
       window.clearInterval(interval);
     };
-  }, [phase, booking?.id]);
+  }, [phase, booking?.id, sessionGeneration, reconcileCallStatus]);
 
   // Resolve the authoritative provider before preparing either media session.
   // Credentials are only requested once the accepted call's status says Stream.
@@ -378,6 +423,12 @@ export default function VideoRoomPage() {
         if (!statusResponse.ok) {
           throw new Error(statusData?.message || "Could not check the call media provider.");
         }
+        if (stopped || phaseRef.current !== "connected") return;
+        if (statusData.status !== "accepted" ||
+            (sessionGeneration && statusData.sessionGeneration !== sessionGeneration)) {
+          reconcileCallStatus(statusData, sessionGeneration);
+          return;
+        }
         if (statusData.mediaProvider !== "daily" && statusData.mediaProvider !== "stream") {
           throw new Error("The call server returned an unsupported media provider.");
         }
@@ -388,6 +439,7 @@ export default function VideoRoomPage() {
           throw new Error("This call link belongs to an older call session.");
         }
         if (stopped) return;
+        sessionGenerationRef.current = String(statusData.sessionGeneration);
         setSessionGeneration(String(statusData.sessionGeneration));
         setCallMediaProvider(statusData.mediaProvider);
 
@@ -407,7 +459,8 @@ export default function VideoRoomPage() {
           if (String(credentialsData.sessionGeneration) !== String(statusData.sessionGeneration)) {
             throw new Error("Stream credentials belong to a different call session. Please retry.");
           }
-          if (stopped) return;
+          if (stopped || phaseRef.current !== "connected" ||
+              sessionGenerationRef.current !== String(statusData.sessionGeneration)) return;
           setStreamCredentials(credentialsData as StreamCallCredentials);
           setIsLoading(false);
           return;
@@ -424,7 +477,8 @@ export default function VideoRoomPage() {
         if (!tokenResponse.ok || !tokenData?.token) {
           throw new Error(tokenData?.message || "Could not prepare the secure video room.");
         }
-        if (!stopped) {
+        if (!stopped && phaseRef.current === "connected" &&
+            sessionGenerationRef.current === String(statusData.sessionGeneration)) {
           setDailyToken(tokenData.token);
           setIsLoading(false);
         }
@@ -437,7 +491,7 @@ export default function VideoRoomPage() {
     };
     void prepareMedia();
     return () => { stopped = true; };
-  }, [phase, booking?.id, sessionGeneration]);
+  }, [phase, booking?.id, sessionGeneration, reconcileCallStatus]);
 
   useEffect(() => {
     if (phase !== "connected") return;
@@ -513,6 +567,9 @@ export default function VideoRoomPage() {
   const handleRetry = () => {
     ringStartedRef.current = false;
     ringAlreadyStartedRef.current = false;
+    sessionGenerationRef.current = null;
+    setSessionGeneration(null);
+    phaseRef.current = "precall";
     setPhase("precall");
   };
 
