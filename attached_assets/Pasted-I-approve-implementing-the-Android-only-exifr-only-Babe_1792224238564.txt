@@ -1,0 +1,29 @@
+I approve implementing the Android-only, `exifr`-only Babel transformation in the two proposed mobile files, subject to the following safeguards.
+
+### Authorized files only
+1. `artifacts/perfusion-mobile/babel.config.js`
+2. `artifacts/perfusion-mobile/scripts/babel-exifr-android.cjs` (new)
+
+Keep the existing modern full `exifr` import and the image helper's parsing options unchanged.
+
+### Implementation requirements
+- Apply the transformation only to Android builds and only to the verified modern full `exifr` entry.
+- Transform only the exact, verified unsupported dynamic-import pattern. Do not use a broad regular expression that could modify unrelated code.
+- Preserve the optional Node.js loader's asynchronous behavior and ensure the transformed code remains valid for Hermes.
+- Add a build-time guard: if the expected source pattern is absent or unexpectedly different, fail with a clear diagnostic instead of silently applying a broader transformation.
+- Do not modify `node_modules`, package files, lockfiles, Metro configuration, native configuration, Web, backend, database, API, UI, theme, or unrelated functionality.
+- Do not add dependencies or clear caches.
+
+### Verification before stopping
+1. Inspect the diff and confirm only the two authorized files changed.
+2. Run the focused Babel transformation, Metro dependency-collection check, and Hermes compilation check using existing dependencies.
+3. Rerun the JPEG and PNG capture-time metadata parity tests against the unmodified default parser behavior.
+4. Verify that Web builds do not receive this transformation.
+5. If feasible without changing project configuration, run the normal mobile app export/bundling check. Report any environmental errors separately from code failures.
+
+### Stop conditions
+If any parity test fails, the transformation changes unrelated code, or the source pattern does not match the verified assumption, stop and report the issue. Do not introduce alternative fixes or broaden the scope.
+
+After the focused checks pass, provide the exact diff and test results. Do not start an EAS build until I explicitly approve it.
+
+Do not claim the Android build is fixed until a subsequent EAS Android release build succeeds.
