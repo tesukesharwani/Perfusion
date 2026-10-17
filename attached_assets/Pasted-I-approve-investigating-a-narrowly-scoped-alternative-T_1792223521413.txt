@@ -1,0 +1,27 @@
+I approve investigating a narrowly scoped alternative. This is authorization for diagnosis only, not implementation.
+
+### Confirmed issue
+- The default `exifr@7.1.3` entry causes Hermes to fail during Android release bundling because of unsupported dynamic-import syntax.
+- The legacy entry compiles with Hermes but fails to preserve PNG EXIF capture-time metadata.
+- The legacy-import change has been reverted. The working tree is clean.
+
+### Investigation restrictions
+1. Do not modify project files or dependencies.
+2. Do not change the backend, database, API, web app, mobile UI, or unrelated mobile functionality.
+3. Do not clear caches, regenerate native files, or start an EAS build.
+4. Do not introduce a reduced parser or workaround that silently drops supported image metadata.
+5. Do not assume the legacy entry is suitable simply because Hermes can compile it.
+
+### Investigate these alternatives
+1. Determine whether the existing `exifr@7.1.3` package contains another full-featured entry or supported configuration that Hermes can compile while preserving PNG and JPEG EXIF capture-time parsing.
+2. Investigate whether the default entry can be made Hermes-compatible through a narrowly scoped Metro/Babel transformation or import-resolution change, without modifying `node_modules`, lockfiles, or dependency versions.
+3. Verify the exact parsing behavior of any proposed alternative against representative JPEG and PNG files containing EXIF capture-time metadata. Compare results with the current default import.
+4. Check whether the alternative affects other metadata formats or image types that the existing helper currently supports.
+5. Evaluate maintenance risks and whether the approach is stable for EAS production builds.
+
+### Required response
+Present the available approaches, supporting evidence, limitations, exact files that would need modification, and the smallest safe recommended solution.
+
+Clearly distinguish verified results from hypotheses.
+
+**Stop after the investigation. Do not implement anything until I explicitly approve a specific approach.**
