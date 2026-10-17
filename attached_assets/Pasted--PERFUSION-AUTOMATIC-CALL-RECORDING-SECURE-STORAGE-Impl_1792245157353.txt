@@ -1,0 +1,275 @@
+# PERFUSION — AUTOMATIC CALL RECORDING & SECURE STORAGE
+
+Implement automatic recording for **all eligible Perfusion audio and video consultations on both Web and Mobile**.
+
+## CORE REQUIREMENTS
+
+### 1. One-Time Consent
+- Ask the user for recording consent **only once**.
+- Store the consent against the user's account.
+- Once valid consent exists, **do not ask again before future consultations**.
+- Automatically check existing consent before each call.
+- If approved privacy policy requires withdrawal, expiry, or re-consent, support that appropriately.
+- Do not invent consent wording. If new user-facing wording is required, ask for approval first.
+
+### 2. Automatic Recording
+After valid consent:
+- Audio calls → automatically record audio.
+- Video calls → automatically record video.
+- No manual Record button should be required.
+- Recording must work on both Web and Mobile.
+- Use the existing Stream calling architecture.
+
+### 3. Access Control
+Recordings must **never be directly accessible to Care Seekers or Providers**.
+
+They must not be able to:
+- View recordings.
+- Download recordings.
+- Browse recordings.
+- Access recording URLs.
+- Retrieve recordings using a known recording/call/booking ID.
+
+Only authorized **Perfusion Admin/authorities** can access recordings.
+
+If a user wants a recording:
+
+**User → Requests Admin → Admin verifies → Admin retrieves/provides recording**
+
+Do not create user self-service recording downloads or public links.
+
+### 4. Compression & Storage
+The required flow is:
+
+**Call → Recording → Finalize → Compress/Optimize → Private Storage**
+
+The permanently stored file should be the **compressed/optimized version**.
+
+Do not unnecessarily retain both the large raw recording and compressed copy.
+
+If Stream creates a temporary intermediate recording, treat it as temporary and delete it when safe.
+
+First check whether Stream can provide the required optimized output. Only introduce FFmpeg/transcoding or another compression service if technically necessary.
+
+### 5. Private Storage
+Use private object storage.
+
+- No public recording URLs.
+- No storage credentials on Web/Mobile.
+- No sensitive information in storage paths.
+- Care Seeker → No access.
+- Provider → No access.
+- Authorized Admin → Backend-mediated access only.
+
+### 6. Admin Access
+Use the existing Admin system where possible.
+
+Admin should be able to:
+- Find a consultation.
+- See recording status.
+- See recording duration where available.
+- Retrieve the final compressed recording.
+
+All Admin recording access must be authenticated, authorized server-side, and logged.
+
+### 7. Recording Lifecycle
+
+Use a lifecycle such as:
+
+**Pending → Recording → Processing → Ready**
+
+Failure:
+
+**Failed**
+
+Deletion:
+
+**Deleting → Deleted**
+
+Do not mark a recording `Ready` until the final compressed file has been successfully verified in private storage.
+
+### 8. Webhooks & Reliability
+Implement secure, verified and idempotent recording webhooks.
+
+Handle:
+- Recording started.
+- Recording stopped.
+- Recording ready.
+- Recording failed.
+
+The exact event names must be verified against the installed Stream SDK/provider.
+
+Handle duplicate and out-of-order events safely.
+
+Recording failure must **not break**:
+- Booking.
+- Consultation.
+- Calling.
+- Ringing.
+- Call acceptance.
+- Call termination.
+- Billing.
+
+### 9. Retention
+Create the technical framework for automatic deletion, but **do not invent the retention period**.
+
+Store retention expiry and deletion status.
+
+---
+
+# IMPORTANT SECURITY GATE
+
+Before enabling recording for real consultations, verify that:
+
+1. Care Seeker cannot retrieve a recording.
+2. Provider cannot retrieve a recording.
+3. Recording IDs cannot bypass authorization.
+4. Storage URLs cannot bypass authorization.
+5. Storage cannot be publicly accessed.
+6. Only authorized Admin can retrieve recordings.
+7. Admin access is audited.
+
+If this cannot be guaranteed:
+
+**STOP and report the blocker. Do not enable production recording.**
+
+---
+
+# IMPLEMENTATION SCOPE
+
+Inspect the existing:
+
+- Web Stream calling implementation.
+- Mobile Stream calling implementation.
+- Backend Stream call provisioning.
+- Database.
+- Authentication/authorization.
+- Storage.
+- Admin system.
+- Existing audit logging.
+
+Make the **smallest targeted changes** required.
+
+Do not redesign the calling system.
+
+Do not modify unrelated booking, billing, chat, consultation, notification, or clinical workflows.
+
+Protect the existing nearly-ready Mobile application.
+
+---
+
+# MANDATORY PERFUSION REPLIT EXECUTION RULES
+
+These rules are mandatory.
+
+### 1. Confirm Target Platform
+Target is **Web + Mobile + Backend where required**.
+
+### 2. Diagnose Before Coding
+Before changing anything, report:
+- What you understood.
+- Root cause/areas to inspect.
+- Relevant files/components/APIs/backend/database/dependencies.
+- Smallest proposed change.
+- Expected impact.
+
+**Do not modify code yet.**
+
+### 3. Cross-Platform Impact
+Identify shared Web/Mobile/backend dependencies and explain possible regressions and how the change will be isolated.
+
+### 4. Find the Actual Root Cause
+Do not guess. Trace the actual calling, recording, storage and authorization flow.
+
+Clearly separate confirmed findings from assumptions.
+
+### 5. Smallest Targeted Change
+No unrelated refactoring, cleanup, dependencies, redesign or duplicate systems.
+
+### 6. Preserve Existing Functionality
+Do not silently change existing:
+- Features.
+- Workflows.
+- APIs.
+- Authentication.
+- Permissions.
+- Booking.
+- Consultation states.
+- Calling.
+- User roles.
+
+### 7. Regression Assessment
+Consider impact on:
+- Care Seeker.
+- Provider.
+- Admin.
+- Web.
+- Mobile.
+- Existing consultations.
+- Shared calling workflows.
+
+### 8. No Unrequested User Messages
+Do not add or modify any consumer-facing message.
+
+If recording consent text/UI is required and wording is not already approved:
+**show the exact proposed wording and wait for approval.**
+
+### 9. Respect Exclusions
+Do not modify unrelated or explicitly excluded systems.
+
+### 10. No Redesign
+Preserve the existing UI and calling experience. Make only targeted changes.
+
+### 11. Audit Means No Implementation
+If asked for investigation/audit only, do not modify code.
+
+### 12. Cost-Conscious
+Avoid unnecessary investigation, infrastructure and overengineering.
+
+### 13. Scope Changes Require Approval
+If the diagnosis reveals materially different architecture, new infrastructure, new behavior or additional scope:
+**STOP and ask for approval.**
+
+### 14. No Post-Implementation Testing
+Do not spend time testing after implementation. The requester will test it.
+
+Do not claim tests were run if they were not.
+
+### 15. Required Sequence
+
+**Understand → Confirm Platform → Diagnose → Assess Shared Dependencies → Propose Smallest Fix → WAIT FOR EXPLICIT APPROVAL → Implement Only Approved Scope**
+
+---
+
+# FIRST RESPONSE REQUIRED FROM REPLIT
+
+Before writing or modifying code, provide:
+
+1. Understanding.
+2. Root-cause/architecture findings.
+3. Files to modify.
+4. Files to create.
+5. Database changes.
+6. API changes.
+7. Stream changes.
+8. Compression approach.
+9. Storage approach.
+10. Consent approach.
+11. Admin-access approach.
+12. Security risks.
+13. Web/Mobile impact.
+14. Any blockers.
+
+**Then STOP and wait for explicit approval.**
+
+Do not start implementation before approval.
+
+---
+
+# FINAL ACCEPTANCE CRITERIA
+
+The implementation must achieve:
+
+**One consent → all future eligible consultations automatically recorded → recording compressed/optimized → compressed version stored privately → only authorized Perfusion Admin can access → users must request recordings from Admin.**
+
+Existing consultation and calling functionality must continue working independently of recording availability.
