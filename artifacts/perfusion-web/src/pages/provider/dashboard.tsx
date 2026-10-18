@@ -624,18 +624,6 @@ function ActiveConsultationCard({
               </Tooltip>
             </TooltipProvider>
           </div>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="w-full justify-between"
-            onClick={() => setIsExpanded(!isExpanded)}
-            aria-expanded={isExpanded}
-            aria-controls={`actions-${booking.id}`}
-            data-testid={`button-more-actions-${booking.id}`}
-          >
-            {isExpanded ? "Hide details" : "More details"}
-            <ChevronDown className={`h-4 w-4 transition-transform ${isExpanded ? "rotate-180" : ""}`} />
-          </Button>
         </div>
       </div>
 
