@@ -93,9 +93,9 @@ type BookingSubmission = {
   registryRequestId?: string;
   documents: BookingAttachmentUploadInput[];
 };
-type BookingDocumentReview = { submission: BookingSubmission; index: number };
+type BookingDocumentReview = { submission: BookingSubmission; batches: BookingAttachmentUploadInput[][]; index: number };
 type BookingDocumentCategory = "general" | "treatment_chart";
-type PreparedBookingImage = { file: File; capturedAt?: string };
+type PreparedBookingImage = { file: File; capturedAt?: string; batchId: number };
 type BookingDraftStep = "details" | "clinical" | "payment";
 type ConsultationBookingDraft = {
   version: 1;
@@ -144,6 +144,7 @@ export default function ConsultationBookingPage() {
   const [attachmentUploadError, setAttachmentUploadError] = useState<string | null>(null);
   const [bookingDocumentReview, setBookingDocumentReview] = useState<BookingDocumentReview | null>(null);
   const bookingDocumentReviewRef = useRef<BookingDocumentReview | null>(null);
+  const documentBatchIdRef = useRef(0);
   const [paymentMethod, setPaymentMethod] = useState<"pay_now" | "pay_later">("pay_later");
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const now = getIstClock();
@@ -620,6 +621,7 @@ export default function ConsultationBookingPage() {
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     if (!files.length) return;
+    const batchId = ++documentBatchIdRef.current;
     setPreparingBookingImages(true);
     try {
       const prepared = await Promise.all(files.map(prepareBookingImage));
@@ -627,7 +629,7 @@ export default function ConsultationBookingPage() {
         ...prev,
         ...prepared.filter(({ file }) => !prev.some((existing) =>
           existing.file.name === file.name && existing.file.size === file.size && existing.file.lastModified === file.lastModified
-        )),
+        )).map((file) => ({ ...file, batchId })),
       ]);
     } catch (error) {
       toast({ title: "Could not prepare image", description: error instanceof Error ? error.message : "Choose the file again and retry.", variant: "destructive" });
@@ -642,6 +644,7 @@ export default function ConsultationBookingPage() {
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     if (!files.length) return;
+    const batchId = ++documentBatchIdRef.current;
     setPreparingBookingImages(true);
     try {
       const prepared = await Promise.all(files.map(prepareBookingImage));
@@ -649,7 +652,7 @@ export default function ConsultationBookingPage() {
         ...prev,
         ...prepared.filter(({ file }) => !prev.some((existing) =>
           existing.file.name === file.name && existing.file.size === file.size && existing.file.lastModified === file.lastModified
-        )),
+        )).map((file) => ({ ...file, batchId })),
       ]);
     } catch (error) {
       toast({ title: "Could not prepare image", description: error instanceof Error ? error.message : "Choose the file again and retry.", variant: "destructive" });
@@ -778,19 +781,26 @@ export default function ConsultationBookingPage() {
 
   const requestBooking = (data: BookingFormData, registryRequestId?: string) => {
     if (bookingMutation.isPending || preparingBookingImages || bookingDocumentReviewRef.current) return;
+    const documentsByBatch = new Map<number, BookingAttachmentUploadInput[]>();
+    for (const { batchId, ...document } of [
+      ...reportFiles.map((file) => ({ ...file, category: "general" as const })),
+      ...chartFiles.map((file) => ({ ...file, category: "treatment_chart" as const })),
+    ]) {
+      const batch = documentsByBatch.get(batchId) ?? [];
+      batch.push(document);
+      documentsByBatch.set(batchId, batch);
+    }
+    const batches = Array.from(documentsByBatch.values());
     const submission: BookingSubmission = {
       data: { ...data },
       registryRequestId,
-      documents: [
-        ...reportFiles.map(({ file, capturedAt }) => ({ file, capturedAt, category: "general" as const })),
-        ...chartFiles.map(({ file, capturedAt }) => ({ file, capturedAt, category: "treatment_chart" as const })),
-      ],
+      documents: batches.flat(),
     };
     if (submission.documents.length === 0) {
       bookingMutation.mutate(submission);
       return;
     }
-    const review = { submission, index: 0 };
+    const review = { submission, batches, index: 0 };
     bookingDocumentReviewRef.current = review;
     setBookingDocumentReview(review);
   };
@@ -798,8 +808,10 @@ export default function ConsultationBookingPage() {
   const documentShareConfirmation = (
     <DocumentShareConfirmation
       open={!!bookingDocumentReview}
-      fileName={bookingDocumentReview?.submission.documents[bookingDocumentReview.index]?.file.name ?? ""}
-      category={bookingDocumentReview?.submission.documents[bookingDocumentReview.index]?.category === "treatment_chart" ? "Treatment Chart" : "General"}
+      documents={(bookingDocumentReview?.batches[bookingDocumentReview.index] ?? []).map(({ file, category }) => ({
+        fileName: file.name,
+        category: category === "treatment_chart" ? "Treatment Chart" : "General",
+      }))}
       onCancel={() => {
         bookingDocumentReviewRef.current = null;
         setBookingDocumentReview(null);
@@ -808,7 +820,7 @@ export default function ConsultationBookingPage() {
         const review = bookingDocumentReview;
         if (!review || bookingDocumentReviewRef.current !== review) return;
         const nextIndex = review.index + 1;
-        if (nextIndex < review.submission.documents.length) {
+        if (nextIndex < review.batches.length) {
           const next = { ...review, index: nextIndex };
           bookingDocumentReviewRef.current = next;
           setBookingDocumentReview(next);
