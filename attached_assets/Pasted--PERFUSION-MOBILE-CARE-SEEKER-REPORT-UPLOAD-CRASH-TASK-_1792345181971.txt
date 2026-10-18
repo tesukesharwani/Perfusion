@@ -1,0 +1,461 @@
+# PERFUSION — MOBILE CARE SEEKER REPORT UPLOAD CRASH
+
+## TASK — DIAGNOSE ONLY
+
+Diagnose the crash shown in the attached screen recording.
+
+### BUG PATH
+
+**Mobile App → Care Seeker → New Consultation → Consultation Booking → Report Upload**
+
+### ISSUE
+
+When a **Care Seeker is booking a consultation** and attempts to **upload a report during the booking process**, the mobile app crashes/exits instead of successfully processing the uploaded report.
+
+The attached screen recording shows the actual failure scenario.
+
+### IMPORTANT SCOPE
+
+This task is ONLY about the crash occurring when a Care Seeker uploads a report **during consultation booking**.
+
+Do NOT investigate unrelated issues such as:
+
+- Care Provider account creation.
+- Email verification.
+- Care Provider Dashboard.
+- Provider Profile.
+- Recent Consultations.
+- Calling.
+- Historical Case Files.
+- Admin booking.
+- Treatment charts.
+- Other report-upload workflows unless they share the exact code causing this crash.
+
+---
+
+# DIAGNOSIS ONLY — DO NOT MODIFY CODE
+
+Do not make any changes to:
+
+- Code
+- Configuration
+- Dependencies
+- APIs
+- Database
+- Authentication
+- Navigation
+- UI
+- File storage
+- Upload logic
+
+until the root cause has been identified and the proposed fix has been explicitly approved.
+
+---
+
+# 1. STUDY THE ATTACHED SCREEN RECORDING
+
+First inspect the attached screen recording carefully.
+
+Identify the exact sequence immediately before the crash:
+
+**Care Seeker → New Consultation → Booking → Report Upload → Crash**
+
+Determine:
+
+- Which screen is open.
+- Which upload action is selected.
+- What type of report/file is being uploaded, if visible.
+- Whether the crash happens when selecting the file, immediately after selection, during processing/compression, during upload, or after the upload request.
+- Whether any error message appears before the app exits.
+
+Do not infer the root cause from the visual behavior alone.
+
+Use the recording as evidence and then trace the corresponding code.
+
+---
+
+# 2. TRACE THE COMPLETE UPLOAD FLOW
+
+Trace the actual implementation from:
+
+**Care Seeker → New Consultation → Booking → Report Upload → File Selection → File Processing → Upload → Booking**
+
+Identify:
+
+1. The screen/component responsible for the booking form.
+2. The report upload component.
+3. File picker/camera integration.
+4. File validation.
+5. Image/file processing.
+6. Compression/resizing if present.
+7. Upload preparation.
+8. API request.
+9. Backend/storage handling.
+10. State updates after upload.
+11. Any navigation triggered after upload.
+
+---
+
+# 3. FIND THE ACTUAL ROOT CAUSE
+
+Determine exactly where the crash occurs.
+
+Investigate potential causes only where supported by the code/evidence, such as:
+
+- Invalid file object.
+- Unsupported file type.
+- Large file handling.
+- Image processing/compression failure.
+- Null/undefined value.
+- Incorrect state update.
+- Memory issue.
+- File URI/path issue.
+- Native file-picker issue.
+- Upload API failure.
+- Unexpected API response.
+- Incorrect booking state.
+- Platform-specific behavior.
+
+Do NOT assume any of these is the cause.
+
+Clearly separate:
+
+### CONFIRMED FINDINGS
+
+from
+
+### HYPOTHESES
+
+---
+
+# 4. CHECK THE ACTUAL ERROR
+
+Look for the original exception or crash evidence available in:
+
+- Existing application logs.
+- React Native logs.
+- Metro logs.
+- Android logs.
+- Error boundaries.
+- Upload-related error handling.
+- Native module errors.
+
+If the original exception is available, identify it precisely.
+
+If it is not available, explain exactly what evidence is missing and the smallest diagnostic step required to obtain it.
+
+Do not claim a root cause without sufficient evidence.
+
+---
+
+# 5. CHECK FILE SIZE / FILE TYPE ONLY IF RELEVANT
+
+Determine whether the crash is related to:
+
+- A specific file size.
+- A specific file format.
+- Multiple files.
+- Image dimensions.
+- File compression.
+- Camera-generated images.
+- Files selected from the gallery/filesystem.
+
+Do not introduce new upload limits or restrictions during diagnosis.
+
+The objective is to identify why the existing upload flow crashes.
+
+---
+
+# 6. CHECK MOBILE-ONLY / SHARED IMPACT
+
+This is a **Mobile Care Seeker issue**.
+
+Determine whether the affected upload component, API, backend service, or storage logic is shared with:
+
+- Web Care Seeker.
+- Care Provider.
+- Admin.
+- Other mobile workflows.
+
+Explicitly state:
+
+- What is shared.
+- Whether the crash is Mobile-specific.
+- Whether a potential fix could affect other platforms/workflows.
+
+Do not modify shared systems during diagnosis.
+
+---
+
+# 7. IDENTIFY EXACT FILES
+
+Identify the relevant:
+
+- Booking screen/component.
+- Report upload component.
+- File processing/compression code.
+- Upload service/API.
+- Relevant native dependencies.
+- Backend endpoint, if relevant.
+
+Do not modify them yet.
+
+---
+
+# 8. REQUIRED DIAGNOSTIC REPORT
+
+Provide the following:
+
+### A. WHAT I UNDERSTOOD
+
+Explain the exact issue in one or two sentences.
+
+### B. SCREEN RECORDING OBSERVATION
+
+Explain what happens immediately before the crash based on the attached recording.
+
+### C. ROOT CAUSE
+
+State the confirmed root cause.
+
+If not confirmed, explicitly state:
+
+**Root cause not yet confirmed.**
+
+Then explain what evidence is missing.
+
+### D. EXACT FAILURE POINT
+
+Provide:
+
+- File.
+- Component/function.
+- Relevant code path.
+- API/native dependency if applicable.
+
+### E. ERROR FLOW
+
+Show the failure as:
+
+**Care Seeker → New Consultation → Booking → Report Upload → [failing operation] → Crash**
+
+### F. CONFIRMED VS HYPOTHESIS
+
+Clearly separate confirmed evidence from assumptions.
+
+### G. SMALLEST PROPOSED FIX
+
+Explain the minimum change that would resolve the confirmed root cause.
+
+### H. CROSS-PLATFORM IMPACT
+
+Explain whether Web, backend, storage, or shared upload functionality could be affected.
+
+### I. REGRESSION RISKS
+
+Identify what existing functionality could potentially be affected.
+
+### J. EXPECTED RESULT
+
+After the eventual approved fix:
+
+**Care Seeker → New Consultation → Booking → Upload Report → Report uploads successfully → Booking continues normally without the app crashing.**
+
+---
+
+# PERFUSION — MANDATORY REPLIT EXECUTION RULES
+
+Apply every rule below. These instructions are mandatory.
+
+## 1. Confirm Target Platform First
+
+Target:
+
+**Mobile App → Care Seeker → Consultation Booking → Report Upload**
+
+Do not assume Web or other platforms need changes.
+
+---
+
+## 2. Understand and Diagnose Before Coding
+
+Before implementation, report:
+
+1. What you understood.
+2. Likely root cause/areas inspected.
+3. Relevant files/components/APIs/backend/dependencies.
+4. Smallest proposed fix.
+5. Expected impact.
+
+**Do not modify code, configuration, or data during diagnosis.**
+
+---
+
+## 3. Mandatory Cross-Platform Impact Check
+
+Determine whether the affected code or dependencies are shared with Web or other workflows.
+
+Explicitly state:
+
+- Whether the proposed change could affect other platforms.
+- What could be affected.
+- How the change would be isolated.
+
+If meaningful cross-platform impact exists:
+
+**STOP and obtain approval before implementation.**
+
+---
+
+## 4. Find the Actual Root Cause
+
+Trace the actual upload workflow.
+
+Do not guess based only on the visible crash.
+
+Fix the underlying cause rather than merely hiding the crash.
+
+Clearly distinguish confirmed findings from hypotheses.
+
+---
+
+## 5. Make the Smallest Targeted Change
+
+When implementation is approved, modify only what is necessary to resolve this specific crash.
+
+Do not introduce:
+
+- Unrelated refactoring.
+- New architecture.
+- Duplicate upload systems.
+- Unnecessary dependencies.
+- Unnecessary database/API changes.
+
+---
+
+## 6. Preserve Existing Functionality
+
+Do not change existing:
+
+- Booking workflow.
+- Report upload behavior outside this issue.
+- Authentication.
+- Navigation.
+- Consultation rules.
+- User roles.
+- API contracts.
+- Database logic.
+- Web behavior.
+- Care Provider workflows.
+- Admin workflows.
+
+---
+
+## 7. Check Affected Parties and Regression Risks
+
+Focus only on:
+
+- Care Seeker.
+- Mobile booking flow.
+- Report upload.
+- Shared upload infrastructure if relevant.
+
+---
+
+## 8. Never Add Unrequested Consumer-Facing Messages
+
+Do not independently add or modify:
+
+- Alerts.
+- Error messages.
+- Pop-ups.
+- Validation messages.
+- Loading states.
+- Notifications.
+- Confirmation dialogs.
+
+If a new user-facing message is necessary, provide:
+
+1. Exact wording.
+2. Where it appears.
+3. When it appears.
+4. Why it is necessary.
+
+Then **wait for approval**.
+
+---
+
+## 9. Respect Explicit Exclusions
+
+Do not investigate or modify unrelated bugs.
+
+The scope is strictly:
+
+**Care Seeker → New Consultation → Booking → Report Upload → App Crash**
+
+---
+
+## 10. Do Not Redesign Without Approval
+
+Do not redesign the booking screen or report upload UI.
+
+---
+
+## 11. Audit/Diagnosis Means No Implementation
+
+This task is currently **diagnosis-only**.
+
+**Do not change code.**
+
+Provide findings and the proposed fix only.
+
+---
+
+## 12. Keep Work Cost-Conscious
+
+Avoid broad audits, unnecessary refactoring, or investigation unrelated to this crash.
+
+Stop once sufficient evidence exists to identify the root cause.
+
+---
+
+## 13. Recheck Approval if Scope Changes
+
+If diagnosis reveals that the fix requires:
+
+- Backend changes.
+- Database changes.
+- Web changes.
+- New dependencies.
+- Major upload architecture changes.
+- Changes to unrelated workflows.
+
+**STOP and explain why.**
+
+Wait for explicit approval before expanding the scope.
+
+---
+
+## 14. No Post-Implementation Testing
+
+Do not spend time testing after implementation.
+
+The requester will test the fix.
+
+Do not claim that testing was performed if it was not.
+
+---
+
+# REQUIRED EXECUTION SEQUENCE
+
+**Understand → Confirm Target Platform → Study Recording → Diagnose → Find Root Cause → Assess Shared Dependencies → Propose Smallest Fix → STOP → Wait for Explicit Approval → Implement Only Approved Scope**
+
+## FINAL INSTRUCTION
+
+**Do not fix anything yet.**
+
+I only want the diagnosis of the crash shown in the attached screen recording.
+
+Do not diagnose unrelated account, profile, dashboard, or consultation issues.
+
+Report the **exact root cause, evidence, failure location, and smallest proposed fix**, then stop and wait for my approval.
