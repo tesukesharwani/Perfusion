@@ -39,7 +39,7 @@ import { CaseFileChatMedia } from "@/components/case-file-chat-media";
 import { DocumentShareConfirmation } from "@/components/document-share-confirmation";
 import { useBookingAttachmentUploads } from "@/contexts/BookingAttachmentUploadContext";
 import { PortalNotificationsMenu } from "@/components/portal-notifications-menu";
-import { getCallWindow, getPostRxStatus } from "@/lib/call-window";
+import { consultationCallsAvailable } from "@/lib/consultation-call-lifecycle";
 import {
   Activity, AlertCircle, ArrowLeft, ArrowUpRight, Check,
   ChevronRight, Download, FileText, FlaskConical, Heart, Image as ImageIcon,
@@ -187,6 +187,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
   const [vitalDraft, setVitalDraft] = useState<VitalDraft>(emptyVitalDraft);
   const [selectedDeviceId, setSelectedDeviceId] = useState("");
   const [callStarting, setCallStarting] = useState(false);
+  const callStartingRef = useRef(false);
   const [attachSource, setAttachSource] = useState<"camera" | "photo_gallery" | "document">("document");
   const [attachFile, setAttachFile] = useState<File | null>(null);
   const [attachPreviewUrl, setAttachPreviewUrl] = useState<string | null>(null);
@@ -444,13 +445,9 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
   const isCurrentlyOngoing = caseFile.booking.postRxCallsEnabled || caseFile.booking.postRxVideoEnabled;
   const consultationClosed = ["completed", "cancelled", "missed", "rejected", "expired"].includes(caseFile.booking.status);
   const callbackAssigned = !!callbackDevice?.deviceId;
-  const approved = Boolean((caseFile.booking as CaseFileAggregate["booking"] & { prescriptionApprovedAt?: string | null }).prescriptionApprovedAt);
-  const bookingWindow = getCallWindow(caseFile.booking as Parameters<typeof getCallWindow>[0]);
-  const postRxState = getPostRxStatus(caseFile.booking as Parameters<typeof getPostRxStatus>[0]);
-  const callAvailable = isProvider && !consultationClosed && caps?.callsEnabled && callbackAssigned &&
-    (approved ? postRxState.inWindow && postRxState.callsEnabled : bookingWindow.open);
-  const videoAvailable = isProvider && !consultationClosed && caps?.videoEnabled && callbackAssigned &&
-    (approved ? postRxState.inWindow && postRxState.videoEnabled : bookingWindow.open);
+  const lifecycleAllowsCalls = consultationCallsAvailable(caseFile.booking);
+  const callAvailable = isProvider && lifecycleAllowsCalls && caps?.callsEnabled && callbackAssigned;
+  const videoAvailable = isProvider && lifecycleAllowsCalls && caps?.videoEnabled && callbackAssigned;
   const callReason = consultationClosed
     ? "Consultation closed."
     : !callbackAssigned
@@ -468,24 +465,28 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
 
   const startCall = async (type: "voice" | "video") => {
     const enabled = type === "video" ? videoAvailable : callAvailable;
-    if (!enabled || callStarting) return;
-    const roomId = (caseFile.booking as CaseFileAggregate["booking"] & { videoRoomId?: string | null }).videoRoomId;
-    if (!roomId) {
-      toast({ title: "Call unavailable", description: "This consultation has no call room.", variant: "destructive" });
-      return;
-    }
-    if (type === "video") {
-      navigate(`/video/${encodeURIComponent(roomId)}?returnTo=/case-file/${encodeURIComponent(bookingId)}&initiated=true`);
-      return;
-    }
+    if (!enabled || callStartingRef.current) return;
+    callStartingRef.current = true;
     setCallStarting(true);
     try {
-      // The voice ring is started here once; video-room sees initiated=true and skips a second ring POST.
-      await apiRequest("POST", `/api/call/ring/${bookingId}`, { callType: type });
-      navigate(`/video/${encodeURIComponent(roomId)}?returnTo=/case-file/${encodeURIComponent(bookingId)}&voice=true&initiated=true`);
+      // Both call types ring here; initiated=true prevents the room from ringing again.
+      const response = await apiRequest("POST", `/api/call/ring/${encodeURIComponent(rawBookingId)}`, { callType: type });
+      const result = await response.json();
+      const roomId = result?.session?.videoRoomUrl;
+      if (typeof roomId !== "string" || !roomId.trim()) {
+        toast({ title: "Call unavailable", description: "This consultation has no call room.", variant: "destructive" });
+        return;
+      }
+      const params = new URLSearchParams({
+        returnTo: `/case-file/${encodeURIComponent(rawBookingId)}`,
+        initiated: "true",
+      });
+      if (type === "voice") params.set("voice", "true");
+      navigate(`/video/${encodeURIComponent(roomId)}?${params.toString()}`);
     } catch (error) {
       toast({ title: "Could not start call", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" });
     } finally {
+      callStartingRef.current = false;
       setCallStarting(false);
     }
   };
@@ -694,7 +695,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
                 <button type="button" className="cf-call-action cf-call-action--voice" title={callReason || "Call patient"} aria-label={callReason || "Call patient"} onClick={() => void startCall("voice")} disabled={!callAvailable || callStarting}>
                   <Phone size={14} /> {callStarting ? "Calling…" : "Call"}
                 </button>
-                <button type="button" className="cf-call-action cf-call-action--video" title={videoReason || "Start video call"} aria-label={videoReason || "Start video call"} onClick={() => void startCall("video")} disabled={!videoAvailable}>
+                <button type="button" className="cf-call-action cf-call-action--video" title={videoReason || "Start video call"} aria-label={videoReason || "Start video call"} onClick={() => void startCall("video")} disabled={!videoAvailable || callStarting}>
                   <Video size={15} /> Video
                 </button>
               </>
