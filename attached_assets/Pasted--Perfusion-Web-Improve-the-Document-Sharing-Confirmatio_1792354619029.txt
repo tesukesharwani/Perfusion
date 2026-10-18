@@ -1,0 +1,118 @@
+# Perfusion Web: Improve the Document-Sharing Confirmation Dialog to Match the App Theme
+
+## 1. Understand First — Diagnose Only, Do Not Implement
+
+I have provided a screenshot of the current document-sharing confirmation dialog on the Perfusion website, viewed on a mobile browser.
+
+The confirmation currently appears visually inconsistent with the rest of the application. The layout looks cramped, the text and buttons do not feel integrated with the existing design, and the dialog does not match the styling of other Perfusion UI elements.
+
+The confirmation functionality itself is working. **This task is only about improving the appearance and responsive layout of the existing document-sharing confirmation dialog.**
+
+Before changing anything, inspect the current implementation and identify the exact component and styles responsible for rendering this dialog.
+
+Do not assume whether it uses a native browser dialog, the existing UI library, or a custom component. Verify the actual implementation first.
+
+## 2. Required Visual Direction
+
+Use the existing Perfusion web application as the source of truth for the visual theme. Inspect nearby consultation UI elements and existing buttons, typography, borders, and surfaces rather than inventing a new design system.
+
+The dialog should feel like a natural part of Perfusion.
+
+### A. Colors and theme
+
+Use the existing application theme and design tokens wherever available.
+
+Maintain consistency with the existing:
+- Warm off-white or cream page background.
+- White or subtly warm dialog surfaces.
+- Coral/orange accent color.
+- Existing coral-to-burgundy gradient used by prominent action buttons, where appropriate.
+- Existing dark text colors and muted secondary text.
+- Subtle borders, shadows, and rounded corners.
+
+Do not introduce unrelated colors, new fonts, or a different visual theme.
+
+### B. Typography and spacing
+
+- Use the same font family and typography hierarchy as the surrounding Perfusion web UI.
+- Make the dialog title clear and appropriately prominent.
+- Keep the explanatory text readable and comfortably spaced.
+- Give the content and buttons sufficient padding.
+- Avoid text overlapping buttons or the selected document's preview.
+- Handle long filenames and document categories gracefully without overflowing the dialog.
+- Keep the layout visually balanced and consistent with existing cards and dialogs.
+
+### C. Dialog layout
+
+The dialog must clearly present:
+
+1. A title: **Confirm document sharing**
+2. The existing confirmation message, including the actual filename and document category.
+3. A clear explanation that confirming will share the document with the other consultation participant.
+4. Two distinct actions:
+   - Cancel
+   - Confirm and Share
+
+Use the existing application's button styles and hierarchy. The primary action should be visually prominent, while Cancel should remain easy to identify and use.
+
+Do not remove or weaken any part of the existing confirmation.
+
+### D. Mobile responsiveness
+
+The supplied screenshot shows the dialog on a narrow mobile browser viewport. Improve the layout specifically for this situation.
+
+- Keep the dialog within the available viewport width.
+- Prevent horizontal overflow and clipped content.
+- Ensure the title, filename, category, message, and buttons remain readable.
+- Arrange buttons appropriately for narrow screens, using the existing responsive conventions.
+- Keep the dialog usable when the filename is long or the document preview behind it is large.
+- Avoid unnecessary nested scrolling or a dialog that extends beyond the visible viewport.
+- Preserve a polished appearance on desktop, tablet, and mobile web.
+
+Do not redesign the underlying document preview or the consultation page.
+
+## 3. Preserve All Existing Behavior
+
+This is a visual-only task.
+
+Do not modify:
+- The document upload mechanism.
+- Confirmation timing or per-file/per-batch behavior.
+- The selected filename or category.
+- Cancel behavior or Confirm and Share behavior.
+- Document validation, permissions, recipient visibility, or sharing rules.
+- Backend, database, APIs, storage, or shared contracts.
+- The mobile application.
+- Other confirmation dialogs or unrelated UI components.
+- Dependencies, packages, or global theme styles unless explicitly approved.
+
+If the dialog uses a shared component or global styles, determine whether a local styling change is possible. Do not change shared components in a way that could alter other features without explaining the impact and obtaining approval.
+
+## 4. Required Diagnostic Report — Before Implementation
+
+Inspect only the relevant web dialog component and its directly related styling.
+
+Report:
+
+1. The exact component and files responsible for the current dialog.
+2. Whether it uses a native browser dialog, an existing UI component, or custom markup.
+3. Why its current appearance differs from the surrounding Perfusion UI.
+4. Which existing theme tokens, button styles, and dialog conventions can be reused.
+5. The smallest proposed styling and responsive-layout changes.
+6. How you will ensure the change affects only this document-sharing confirmation dialog.
+7. Whether the proposed fix can remain entirely within the web frontend.
+
+**Do not edit any files during this stage. Stop and wait for my explicit approval before implementing the proposed changes.**
+
+## 5. Acceptance Criteria — After Approval Only
+
+Once I approve the diagnosis and proposed solution:
+
+- Match the existing Perfusion web theme.
+- Make the title, message, filename, category, and actions visually clear.
+- Ensure the dialog works on narrow mobile browsers and larger screens.
+- Prevent clipped text, overlapping elements, and horizontal overflow.
+- Preserve the existing Cancel and Confirm and Share behavior exactly.
+- Do not change any other feature or the mobile application.
+
+After implementation, report the exact files changed and the styling adjustments made. Do not claim that device or browser behavior has been verified unless it was actually tested.
