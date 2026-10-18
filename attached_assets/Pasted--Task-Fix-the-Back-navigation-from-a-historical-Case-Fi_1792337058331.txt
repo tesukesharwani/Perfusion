@@ -1,0 +1,29 @@
+### Task
+Fix the Back navigation from a historical Case File opened through the Care Provider’s Patient Profile, ensuring the Care Provider returns to the **current consultation dashboard** instead of being redirected to a Care Seeker account.
+
+**Target platform:** Web app only.
+
+### Issue
+**Care Provider → Consultation Card → Case File → Patient Profile → Historical Consultation Card → Historical Case File**
+
+The attached screenshot shows the Patient Profile section containing multiple historical consultation cards marked **COMPLETED** and **READ-ONLY HISTORY**.
+
+Clicking these historical cards correctly opens their corresponding older Case Files. However, when the Care Provider clicks Back from an older Case File, the application redirects them to a Care Seeker account associated with the same email address, even though no Care Seeker account exists for that email.
+
+### Expected outcome
+1. Opening a historical consultation card must continue to display the correct historical Case File in read-only mode.
+2. Clicking Back from that historical Case File must return the Care Provider to the **current consultation dashboard**, preserving the correct Care Provider context.
+3. Determine the destination from the actual navigation origin and authenticated role, not from the email address or an assumed Care Seeker account.
+4. Preserve existing navigation behavior for other Case File entry points and roles.
+5. Do not modify account creation, role assignments, authentication, or historical consultation data to work around this issue.
+
+### Before implementation
+- Trace the complete navigation path from the current consultation dashboard to the Patient Profile, historical consultation card, and historical Case File, including the Back action.
+- Identify the root cause, including any incorrect route fallback, role resolution, or lost navigation state.
+- Identify the exact web components and routing logic involved.
+- Check whether the affected routing logic or shared components are also used by mobile. Keep the fix isolated to web wherever possible; explain any potential cross-platform impact and mitigation.
+- Present your findings, proposed minimal fix, and impact on other navigation paths. **Wait for my explicit confirmation before modifying code.**
+
+Avoid unrelated refactoring, unnecessary dependencies, and unrequested user-facing messages.
+
+**Do not spend time testing after implementation—I will test it myself.**
