@@ -27,7 +27,7 @@ import { getGetCaseFileQueryKey, useGetCaseFile } from "@workspace/api-client-re
 
 import { AppAlert } from "@/components/AppAlert";
 import { useAuth } from "@/contexts/AuthContext";
-import { useBookingAttachmentUploads } from "@/contexts/BookingAttachmentUploadContext";
+import { useBookingAttachmentUploads, type ChatAttachmentUploadItem } from "@/contexts/BookingAttachmentUploadContext";
 import { useScreenActive } from "@/hooks/useScreenActive";
 import { draftAfterSend } from "@/lib/chat-draft";
 import { ringConsultation } from "@/lib/consultation-call";
@@ -48,7 +48,6 @@ import {
   type AttachmentSource,
   pickCaseFileAttachment,
   submitCaseFileAdvisory,
-  uploadCaseFileAttachment,
   isVideoDraft,
 } from "@/lib/case-file-attachments";
 import {
@@ -67,6 +66,8 @@ type SeekerStaffDevice = {
   deviceName: string;
   installationId: string | null;
 };
+
+type ChatTimelineMessage = CaseFileMessage & { upload?: ChatAttachmentUploadItem };
 
 const CATEGORY_LABELS: { label: string; value: AttachmentCategory }[] = [
   { label: "Lab", value: "lab" },
@@ -114,7 +115,17 @@ export default function CaseFileScreen() {
   const [attachment, setAttachment] = useState<AttachmentDraft | null>(null);
   const [attachmentCategory, setAttachmentCategory] = useState<AttachmentCategory | null>(null);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const attachmentScope = `${user?.id ?? ""}\0${bookingId}`;
+  const attachmentScopeRef = useRef(attachmentScope);
+  attachmentScopeRef.current = attachmentScope;
+  useEffect(() => {
+    setAttachment(null);
+    setAttachmentCategory(null);
+    setAttachmentError(null);
+    setSheet((current) => current === "source" || current === "attach" ? null : current);
+  }, [attachmentScope]);
+  // Review closes when queued, not after network completion.
+  const uploading = false;
   const [openingAttachmentId, setOpeningAttachmentId] = useState<string | null>(null);
   const [viewerAttachment, setViewerAttachment] = useState<NonNullable<CaseFileMessage["attachment"]> | null>(null);
   const [startingCall, setStartingCall] = useState<"voice" | "video" | null>(null);
@@ -168,18 +179,23 @@ export default function CaseFileScreen() {
   };
 
   const chooseAttachment = async (source: AttachmentSource) => {
+    const selectionScope = attachmentScope;
+    if (selectionScope !== attachmentScopeRef.current) return;
     setSheet(null);
     setAttachmentError(null);
     try {
       // Native image/document pickers must wait until the presenting sheet has dismissed.
       // On web, retain the click gesture so the browser permits the file chooser.
       if (Platform.OS !== "web") await new Promise((resolve) => setTimeout(resolve, 350));
+      if (selectionScope !== attachmentScopeRef.current) return;
       const picked = await pickCaseFileAttachment(source);
+      if (selectionScope !== attachmentScopeRef.current) return;
       if (!picked) return;
       setAttachment(picked);
       setAttachmentCategory(null);
       setSheet("attach");
     } catch (error) {
+      if (selectionScope !== attachmentScopeRef.current) return;
       const message = error instanceof Error ? error.message : "Could not open the file picker.";
       setAttachmentError(message);
       setSheet("source");
@@ -214,22 +230,21 @@ export default function CaseFileScreen() {
     }
   };
 
-  const sendAttachment = async () => {
+  const sendAttachment = () => {
     if (!attachment || (seeker && !attachmentCategory) || attachmentInFlight.current) return;
+    if (historyMode || aggregate.data?.capabilities.readOnly || !aggregate.data?.capabilities.canAttach) return;
     attachmentInFlight.current = true;
-    setUploading(true);
-    setAttachmentError(null);
     try {
-      await uploadCaseFileAttachment(bookingId, attachment, seeker ? attachmentCategory! : "uncategorized");
+      const accepted = bookingAttachmentUploads.enqueueChat({
+        bookingId, file: attachment, category: seeker ? attachmentCategory! : "uncategorized",
+      }, sortedMessages.filter((item) => !item.upload).map((item) => item.id));
+      if (!accepted) return;
       setSheet(null);
       setAttachment(null);
       setAttachmentCategory(null);
-      queryClient.invalidateQueries({ queryKey: ["case-file-messages", bookingId] });
-    } catch (error) {
-      setAttachmentError(error instanceof Error ? error.message : "Could not upload the file.");
+      setAttachmentError(null);
     } finally {
       attachmentInFlight.current = false;
-      setUploading(false);
     }
   };
 
@@ -292,9 +307,18 @@ export default function CaseFileScreen() {
 
   const booking = aggregate.data?.booking;
   const capabilities = aggregate.data?.capabilities;
-  const sortedMessages = useMemo(
-    () => [...(messages.data?.messages || [])].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
-    [messages.data?.messages],
+  const sortedMessages = useMemo<ChatTimelineMessage[]>(
+    () => [
+      ...bookingAttachmentUploads.reconcileChatMessages(bookingId, messages.data?.messages || []),
+      ...bookingAttachmentUploads.chatItems
+        .filter((item) => item.bookingId === bookingId && item.senderUserId === user?.id && !item.message)
+        .map((upload) => ({
+          id: upload.id, senderUserId: upload.senderUserId, senderRole: user?.role || "",
+          kind: "attachment", createdAt: upload.createdAt, upload,
+        })),
+    ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+    [messages.data?.messages, bookingId, user?.id, user?.role,
+      bookingAttachmentUploads.chatItems, bookingAttachmentUploads.reconcileChatMessages],
   );
   const eligibleStaffDevices = useMemo(
     () => (callbackDevices.data || []).filter((device) => !!device.staffName?.trim() && !!device.installationId?.trim()),
@@ -536,7 +560,28 @@ export default function CaseFileScreen() {
             </View>
           }
           renderItem={({ item }) => (
-            <MessageBubble
+            item.upload ? (
+              <View style={[styles.messageRow, { alignItems: "flex-end" }]} accessibilityLiveRegion="polite">
+                <View style={[styles.messageContent, styles.messageContentOwn]}>
+                  <View style={[styles.selectedFile, { backgroundColor: palette.conversationSoft }]}>
+                    <Feather name="file-text" size={20} color={palette.foreground} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={[styles.selectedFileName, { color: palette.foreground }]}>{item.upload.fileName}</Text>
+                      <Text style={[styles.sheetHint, { color: palette.mutedForeground }]}>
+                        {CATEGORY_LABELS.find((category) => category.value === item.upload?.category)?.label}
+                        {item.upload.category !== "uncategorized" ? " · " : ""}
+                        {item.upload.status === "failed" ? "Failed" : item.upload.status === "pending" ? "Pending" : "Uploading…"}
+                      </Text>
+                    </View>
+                    {item.upload.status === "failed" && !capabilities.readOnly && capabilities.canAttach && (
+                      <Pressable onPress={() => bookingAttachmentUploads.retryChat(item.id)} style={styles.bookingUploadAction} accessibilityRole="button">
+                        <Text style={[styles.bookingUploadActionText, { color: palette.primary }]}>Retry</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                </View>
+              </View>
+            ) : <MessageBubble
               message={item}
               bookingId={bookingId}
               own={item.senderUserId === user?.id}

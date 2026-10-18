@@ -14,7 +14,6 @@ import {
   getListCallbackDeviceRemindersQueryKey,
   getListConsultationDevicesQueryKey,
   useAssignConsultationCallbackDevice,
-  useCreateCaseFileAttachment,
   useCreateCaseFileMessage,
   useCreateCaseFileVital,
   useGetCaseFile,
@@ -37,7 +36,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { getWebCaseFileAttachmentAccess } from "@/lib/case-file-attachment-access";
 import { CaseFileChatMedia } from "@/components/case-file-chat-media";
 import { DocumentShareConfirmation } from "@/components/document-share-confirmation";
-import { useBookingAttachmentUploads } from "@/contexts/BookingAttachmentUploadContext";
+import { useBookingAttachmentUploads, type ChatAttachmentUploadItem } from "@/contexts/BookingAttachmentUploadContext";
 import { PortalNotificationsMenu } from "@/components/portal-notifications-menu";
 import { consultationCallsAvailable } from "@/lib/consultation-call-lifecycle";
 import {
@@ -51,6 +50,7 @@ import "./clinical-case-file.css";
 type DialogView = "summary" | "profile" | "flowsheet" | "vitals" | "advisory" | "callback" | "source" | null;
 type FeedItem =
   | { type: "message"; id: string; at: string; message: CaseFileMessage }
+  | { type: "upload"; id: string; at: string; upload: ChatAttachmentUploadItem }
   | { type: "advisory"; id: string; at: string; advisory: CaseFileAdvisory };
 type VitalDraft = {
   systolicBp: string;
@@ -67,6 +67,8 @@ type PendingAttachmentShare = {
   category: string;
   source: "camera" | "photo_gallery" | "document";
   bookingUploadId?: string;
+  bookingId?: string;
+  senderUserId?: string;
 };
 
 const emptyVitalDraft: VitalDraft = {
@@ -194,11 +196,25 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
   const [attachCategory, setAttachCategory] = useState<string>("");
   const [attachChecking, setAttachChecking] = useState(false);
   const [pendingAttachmentShare, setPendingAttachmentShare] = useState<PendingAttachmentShare | null>(null);
+  const attachmentScope = `${user?.id ?? ""}\0${bookingId}`;
+  const attachmentScopeRef = useRef(attachmentScope);
+  attachmentScopeRef.current = attachmentScope;
+  useEffect(() => {
+    setAttachFile(null);
+    setAttachCategory("");
+    setAttachChecking(false);
+    setPendingAttachmentShare(null);
+  }, [attachmentScope]);
   const bookingUploadItems = useMemo(
     () => bookingAttachmentUploads.items.filter((item) => item.bookingId === bookingId),
     [bookingAttachmentUploads.items, bookingId],
   );
   const bookingUploadActive = bookingUploadItems.some((item) => item.status === "uploading");
+  const chatUploadItems = useMemo(
+    () => bookingAttachmentUploads.chatItems.filter((item) => item.bookingId === bookingId
+      && item.senderUserId === user?.id && !item.message),
+    [bookingAttachmentUploads.chatItems, bookingId, user?.id],
+  );
   const cameraInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
   const documentInput = useRef<HTMLInputElement>(null);
@@ -339,9 +355,9 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
   );
   const caseMessages = useMemo(() => {
     const all = messagePages?.pages.flatMap((page) => page.messages) ?? [];
-    return Array.from(new Map(all.map((message) => [message.id, message])).values())
+    return bookingAttachmentUploads.reconcileChatMessages(bookingId, all)
       .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-  }, [messagePages]);
+  }, [messagePages, bookingId, bookingAttachmentUploads.reconcileChatMessages]);
   const caseAdvisories = advisoriesQuery.data ?? [];
   const caseVitals = vitalsQuery.data ?? [];
   const callbackDevice = caseFile?.booking.callbackDevice;
@@ -356,11 +372,6 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
   const vitalsFreshness = caseFile?.latestVitalsFreshness || "unknown";
 
   const sendMessageMutation = useCreateCaseFileMessage({
-    mutation: {
-      onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetCaseFileMessagesQueryKey(bookingId) }),
-    },
-  });
-  const attachmentMutation = useCreateCaseFileAttachment({
     mutation: {
       onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetCaseFileMessagesQueryKey(bookingId) }),
     },
@@ -422,11 +433,14 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
 
   useEffect(() => {
     const lastMessage = caseMessages[caseMessages.length - 1];
-    if (lastMessage && lastMessage.id !== lastMessageIdRef.current) {
-      lastMessageIdRef.current = lastMessage.id;
+    const lastUpload = chatUploadItems[chatUploadItems.length - 1];
+    const latest = lastUpload && (!lastMessage || lastUpload.createdAt >= lastMessage.createdAt)
+      ? lastUpload : lastMessage;
+    if (latest && latest.id !== lastMessageIdRef.current) {
+      lastMessageIdRef.current = latest.id;
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
     }
-  }, [caseMessages]);
+  }, [caseMessages, chatUploadItems]);
 
   if (caseFileQuery.isLoading) return <CaseFileLoading />;
   if (caseFileQuery.isError || !caseFile) {
@@ -492,6 +506,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
   };
 
   const feedItems: FeedItem[] = [
+    ...chatUploadItems.map((upload) => ({ type: "upload" as const, id: upload.id, at: upload.createdAt, upload })),
     ...caseMessages
       .filter((message) => !["advisory", "clinical_advisory"].includes(message.kind))
       .map((message) => ({ type: "message" as const, id: `message-${message.id}`, at: message.createdAt, message })),
@@ -532,6 +547,8 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
 
   const handleFilePick = async (file?: File) => {
     if (!file) return;
+    const selectionScope = attachmentScope;
+    if (selectionScope !== attachmentScopeRef.current) return;
     const isVideo = file.type.startsWith("video/") || /\.(mp4|mov|webm)$/i.test(file.name);
     if (file.size > (isVideo ? 75 : 25) * 1024 * 1024) {
       toast({ title: "File too large", description: isVideo ? "Choose a video smaller than 75 MB." : "Choose a file smaller than 25 MB.", variant: "destructive" });
@@ -541,8 +558,10 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
       setAttachChecking(true);
       try {
         const seconds = await measureDuration(file);
+        if (selectionScope !== attachmentScopeRef.current) return;
         if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 120.05) throw new Error("Videos must be two minutes or less.");
       } catch (error) {
+        if (selectionScope !== attachmentScopeRef.current) return;
         toast({ title: "Video not selected", description: error instanceof Error ? error.message : "The video could not be checked.", variant: "destructive" });
         setAttachChecking(false);
         return;
@@ -555,33 +574,28 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
   };
 
   const sendAttachment = () => {
-    if (!attachFile || !attachCategory || attachmentMutation.isPending || readOnly || !caps?.canAttach) return;
-    setPendingAttachmentShare({ file: attachFile, category: attachCategory, source: attachSource });
+    if (!attachFile || !attachCategory || readOnly || !caps?.canAttach) return;
+    setPendingAttachmentShare({
+      file: attachFile, category: attachCategory, source: attachSource, bookingId, senderUserId: user?.id,
+    });
   };
 
   const confirmAttachmentShare = () => {
     const pending = pendingAttachmentShare;
     if (!pending) return;
-    if (!pending.bookingUploadId && attachmentMutation.isPending) return;
     setPendingAttachmentShare(null);
     if (pending.bookingUploadId) {
       void bookingAttachmentUploads.confirm(pending.bookingUploadId);
       return;
     }
-    attachmentMutation.mutate({
+    if (readOnly || !caps?.canAttach || pending.bookingId !== bookingId || pending.senderUserId !== user?.id) return;
+    const accepted = bookingAttachmentUploads.enqueueChat({
       bookingId,
-      data: {
-        file: pending.file,
-        source: pending.source,
-        category: pending.category as "lab" | "radiology" | "treatment_chart" | "general",
-      },
-    }, {
-      onSuccess: () => {
-        clearAttachment();
-        toast({ title: "File attached to Case File" });
-      },
-      onError: (error) => toast({ title: "Upload failed", description: error.message || "Your file is still here. Please try again.", variant: "destructive" }),
-    });
+      file: pending.file,
+      source: pending.source,
+      category: pending.category as "lab" | "radiology" | "treatment_chart" | "general",
+    }, caseMessages.map((message) => message.id));
+    if (accepted) clearAttachment();
   };
 
   const submitVitals = () => {
@@ -859,7 +873,21 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
                   <p className="mb-0 mt-1">Shared messages, reports and advisories will appear here.</p>
                 </div>
               ) : (
-                feedItems.map((item) => item.type === "advisory" ? (
+                feedItems.map((item) => item.type === "upload" ? (
+                  <div className="cf-feed-row" data-own="true" key={item.id}>
+                    <span className="cf-feed-avatar" aria-hidden="true">{isProvider ? "MD" : "CT"}</span>
+                    <article className="cf-message" aria-live="polite">
+                      <div className="cf-message-meta"><span>You</span><time>{formatDate(item.at, "time")}</time></div>
+                      <span className="inline-flex items-center gap-2"><FileText size={16} />{item.upload.fileName}</span>
+                      <div className="mt-1 text-xs">
+                        {categories.find(([value]) => value === item.upload.category)?.[1]} · {item.upload.status === "failed" ? "Failed" : item.upload.status === "pending" ? "Pending" : "Uploading…"}
+                        {item.upload.status === "failed" && !readOnly && caps?.canAttach && (
+                          <button type="button" className="cf-retry ml-2" onClick={() => bookingAttachmentUploads.retryChat(item.id)}>Retry</button>
+                        )}
+                      </div>
+                    </article>
+                  </div>
+                ) : item.type === "advisory" ? (
                   <article className="cf-advisory-card" key={item.id}>
                     <div className="cf-advisory-top"><span className="inline-flex items-center gap-2"><ShieldCheck size={15} /> Clinical Advisory</span><time>{formatDate(item.advisory.authoredAt)}</time></div>
                     <p>{item.advisory.narrative}</p>
@@ -890,17 +918,16 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
                     <strong title={attachFile.name}>{attachFile.name}</strong>
                     {categories.map(([value, label]) => <button key={value} type="button" className="cf-category-chip" aria-pressed={attachCategory === value} onClick={() => setAttachCategory(value)}>{label}</button>)}
                     <button className="cf-icon-button ml-auto !h-7 !w-7" type="button" aria-label="Cancel attachment" onClick={clearAttachment}><X size={14} /></button>
-                    <button type="button" className="cf-primary-button" onClick={sendAttachment} disabled={!attachCategory || attachmentMutation.isPending || attachChecking}>
-                      <Upload size={13} /> {attachmentMutation.isPending ? "Uploading…" : "Send file"}
+                    <button type="button" className="cf-primary-button" onClick={sendAttachment} disabled={!attachCategory || attachChecking}>
+                      <Upload size={13} /> Send file
                     </button>
                   </div>
                 )}
-                {attachmentMutation.isError && <p className="mb-2 text-xs text-destructive" role="alert">Upload failed. Your selected file remains available for retry.</p>}
                 {caps?.canMessage && <textarea value={messageDraft} onChange={(event) => setMessageDraft(event.target.value)} placeholder="Write a secure message…" aria-label="Message" onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); handleMessageSend(); } }} />}
                 <div className="cf-compose-actions">
                   <div>
                     {caps.canAttach && (
-                      <button className="cf-secondary-button" type="button" onClick={() => setDialog("source")} disabled={attachChecking || attachmentMutation.isPending}>
+                      <button className="cf-secondary-button" type="button" onClick={() => setDialog("source")} disabled={attachChecking}>
                         <Paperclip size={14} /> {attachChecking ? "Checking…" : "Attach"}
                       </button>
                     )}

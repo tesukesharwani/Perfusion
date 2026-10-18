@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { getGetCaseFileMessagesQueryKey, useCreateCaseFileAttachment } from "@workspace/api-client-react";
+import { createCaseFileAttachment, getGetCaseFileMessagesQueryKey, useCreateCaseFileAttachment, type CaseFileMessage } from "@workspace/api-client-react";
 import { useAuth } from "@/hooks/use-auth";
 
 export type BookingAttachmentUploadInput = {
@@ -15,11 +15,35 @@ export type BookingAttachmentUploadItem = BookingAttachmentUploadInput & {
   status: "pending_confirmation" | "pending" | "uploading" | "uploaded" | "failed";
 };
 
+type ChatAttachmentUploadInput = {
+  bookingId: string;
+  file: File;
+  category: "lab" | "radiology" | "general" | "treatment_chart";
+  source: "camera" | "photo_gallery" | "document";
+};
+
+export type ChatAttachmentUploadItem = Omit<ChatAttachmentUploadInput, "file"> & {
+  origin: "chat";
+  file?: File;
+  fileName: string;
+  id: string;
+  senderUserId: string;
+  createdAt: string;
+  status: "pending" | "uploading" | "uploaded" | "failed";
+  knownMessageIds: string[];
+  message?: CaseFileMessage;
+  uncertain?: boolean;
+};
+
 type BookingAttachmentUploadContextValue = {
   items: BookingAttachmentUploadItem[];
   enqueue: (bookingId: string, files: BookingAttachmentUploadInput[]) => void;
   confirm: (id: string) => Promise<void>;
   dismiss: (id: string) => void;
+  chatItems: ChatAttachmentUploadItem[];
+  enqueueChat: (input: ChatAttachmentUploadInput, knownMessageIds: string[]) => boolean;
+  retryChat: (id: string) => void;
+  reconcileChatMessages: (bookingId: string, messages: CaseFileMessage[]) => CaseFileMessage[];
 };
 
 const BookingAttachmentUploadContext = createContext<BookingAttachmentUploadContextValue | null>(null);
@@ -33,6 +57,90 @@ export function BookingAttachmentUploadProvider({ children }: { children: ReactN
   const drainingRef = useRef(false);
   const queueGenerationRef = useRef(0);
   const previousUserId = useRef<string | null>(null);
+  // Chat transfers deliberately do not use the booking queue or its mutation.
+  const [chatItems, setChatItems] = useState<ChatAttachmentUploadItem[]>([]);
+  const chatItemsRef = useRef(chatItems);
+  const chatRunningRef = useRef(false);
+  const chatOwnerRef = useRef(user?.id ?? null);
+  chatOwnerRef.current = user?.id ?? null;
+  const replaceChatItems = useCallback((next: ChatAttachmentUploadItem[]) => {
+    chatItemsRef.current = next;
+    setChatItems(next);
+  }, []);
+
+  useEffect(() => {
+    replaceChatItems(chatItemsRef.current.filter((item) => item.senderUserId === user?.id));
+  }, [user?.id, replaceChatItems]);
+
+  const drainChatQueue = useCallback(async (): Promise<void> => {
+    if (chatRunningRef.current) return;
+    chatRunningRef.current = true;
+    const update = (id: string, patch: Partial<ChatAttachmentUploadItem>) => {
+      replaceChatItems(chatItemsRef.current.map((item) => item.id === id ? { ...item, ...patch } : item));
+    };
+    try {
+      while (true) {
+        const item = chatItemsRef.current.find((entry) =>
+          entry.status === "pending" && entry.senderUserId === chatOwnerRef.current);
+        if (!item) break;
+        if (!item.file) break;
+        update(item.id, { status: "uploading", uncertain: true });
+        try {
+          const message = await createCaseFileAttachment(item.bookingId, {
+            file: item.file, category: item.category, source: item.source,
+          });
+          if (!message?.id || message.bookingId !== decodeURIComponent(item.bookingId)
+            || message.senderUserId !== item.senderUserId || !message.attachment?.id) {
+            throw new Error("Invalid attachment response");
+          }
+          if (chatOwnerRef.current !== item.senderUserId
+            || !chatItemsRef.current.some((entry) => entry.id === item.id)) continue;
+          update(item.id, { status: "uploaded", message, uncertain: false, file: undefined });
+          // Keep the confirmed response until query data catches up; never time out a pending bubble.
+          void queryClient.invalidateQueries({ queryKey: getGetCaseFileMessagesQueryKey(item.bookingId) });
+        } catch (error) {
+          const status = (error as { status?: number } | null)?.status;
+          update(item.id, { status: "failed", uncertain: !(status && status >= 400 && status < 500) });
+        }
+      }
+    } finally {
+      chatRunningRef.current = false;
+    }
+  }, [queryClient, replaceChatItems]);
+
+  const enqueueChat = useCallback((input: ChatAttachmentUploadInput, knownMessageIds: string[]) => {
+    const senderUserId = chatOwnerRef.current;
+    if (!senderUserId) return false;
+    if (chatItemsRef.current.some((item) => item.senderUserId === senderUserId
+      && item.bookingId === input.bookingId && !item.message && item.file === input.file
+      && item.category === input.category && item.source === input.source)) return false;
+    replaceChatItems([...chatItemsRef.current, {
+      ...input, fileName: input.file.name, origin: "chat", id: `chat-${crypto.randomUUID()}`, senderUserId,
+      createdAt: new Date().toISOString(), status: "pending", knownMessageIds: [...knownMessageIds],
+    }]);
+    void drainChatQueue();
+    return true;
+  }, [drainChatQueue, replaceChatItems]);
+
+  const retryChat = useCallback((id: string) => {
+    const item = chatItemsRef.current.find((entry) => entry.id === id);
+    if (item?.status !== "failed" || item.senderUserId !== chatOwnerRef.current) return;
+    replaceChatItems(chatItemsRef.current.map((entry) => entry.id === id ? { ...entry, status: "pending" as const } : entry));
+    void drainChatQueue();
+  }, [drainChatQueue, replaceChatItems]);
+
+  const reconcileChatMessages = useCallback((bookingId: string, messages: CaseFileMessage[]) => {
+    const scoped = chatItems.filter((item) => item.bookingId === bookingId && item.senderUserId === user?.id);
+    const unresolved = scoped.filter((item) => !item.message
+      && (item.status === "pending" || item.status === "uploading" || item.uncertain));
+    const knownIds = new Set(scoped.flatMap((item) => item.knownMessageIds));
+    const confirmed = scoped.flatMap((item) => item.message ? [item.message] : []);
+    const confirmedIds = new Set(confirmed.map((message) => message.id));
+    // Buffer only newly arriving own attachments; text and other senders stay live.
+    const visible = messages.filter((message) => !unresolved.length || !message.attachment
+      || message.senderUserId !== user?.id || knownIds.has(message.id) || confirmedIds.has(message.id));
+    return Array.from(new Map([...confirmed, ...visible].map((message) => [message.id, message])).values());
+  }, [chatItems, user?.id]);
 
   const replaceItems = useCallback((next: BookingAttachmentUploadItem[]) => {
     itemsRef.current = next;
@@ -109,7 +217,9 @@ export function BookingAttachmentUploadProvider({ children }: { children: ReactN
     void drainQueue();
   }, [drainQueue, updateItem]);
 
-  const value = useMemo(() => ({ items, enqueue, confirm, dismiss }), [items, enqueue, confirm, dismiss]);
+  const value = useMemo(() => ({
+    items, enqueue, confirm, dismiss, chatItems, enqueueChat, retryChat, reconcileChatMessages,
+  }), [items, enqueue, confirm, dismiss, chatItems, enqueueChat, retryChat, reconcileChatMessages]);
   return (
     <BookingAttachmentUploadContext.Provider value={value}>
       {children}

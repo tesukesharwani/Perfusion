@@ -8,7 +8,7 @@ import { Platform } from "react-native";
 import type { CaseFileAdvisorySubmissionInput } from "@workspace/api-client-react";
 
 import { getBaseUrl, getStoredCookie } from "@/hooks/useApi";
-import type { Advisory } from "./mobile-models";
+import type { Advisory, CaseFileMessage } from "./mobile-models";
 import { safeApiErrorMessage } from "./safe-api-error";
 
 export type AttachmentSource = "camera" | "photo_gallery" | "document" | "video_camera" | "video_gallery";
@@ -193,11 +193,24 @@ export class CaseFileAttachmentUploadError extends Error {
   }
 }
 
+export function uploadCaseFileAttachment(
+  bookingId: string,
+  draft: AttachmentDraft,
+  category: AttachmentCategory | "uncategorized",
+  returnMessage: true,
+): Promise<CaseFileMessage>;
+export function uploadCaseFileAttachment(
+  bookingId: string,
+  draft: AttachmentDraft,
+  category: AttachmentCategory | "uncategorized",
+  returnMessage?: false,
+): Promise<void>;
 export async function uploadCaseFileAttachment(
   bookingId: string,
   draft: AttachmentDraft,
   category: AttachmentCategory | "uncategorized",
-): Promise<void> {
+  returnMessage = false,
+): Promise<CaseFileMessage | void> {
   const form = new FormData();
   const file = Platform.OS === "web" && draft.webFile ? draft.webFile : new ExpoFile(draft.uri);
   form.append("file", file, draft.name);
@@ -221,6 +234,8 @@ export async function uploadCaseFileAttachment(
       : "The document could not be attached. Please try again.";
     throw new CaseFileAttachmentUploadError(safeApiErrorMessage(message, fallback), response.status);
   }
+  // Existing callers retain their response-free behavior. Chat needs the confirmed IDs.
+  if (returnMessage) return response.json();
 }
 
 type MobileCaseFileAdvisoryInput = Omit<CaseFileAdvisorySubmissionInput, "file"> & {
