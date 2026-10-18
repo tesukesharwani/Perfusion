@@ -1,0 +1,109 @@
+# Perfusion: Diagnose Android App Crash When Uploading Documents in Book Consultation
+
+## 1. Understand First — Diagnose Only, Do Not Implement
+
+I have provided a screen recording showing a crash in the Perfusion Android app.
+
+**The issue occurs in Care Seeker → Dashboard → New Consultation → Book Consultation → Upload Reports / Treatment Chart.**
+
+### Observed behavior
+
+From the screen recording:
+
+1. I open New Consultation and select a consultant and appointment slot.
+2. I fill in the patient and clinical details.
+3. On the clinical details screen, I tap **Upload Reports** to select a document.
+4. The Android system file picker opens normally.
+5. After interacting with the file picker and returning to the app, Perfusion closes unexpectedly and returns to the Android home screen.
+
+The app should allow me to select a document and return to Book Consultation without crashing.
+
+**Important comparison:** Document uploads through the existing Case File feature are working normally. Do not break or unnecessarily modify that working functionality.
+
+The root cause is not yet known. Inspect the actual code and available crash evidence before deciding what needs to change.
+
+## 2. Strict Scope — Book Consultation Only
+
+Limit the investigation and any subsequently approved fix to the document-selection and upload flow used by the **Book Consultation screen in the Android app**.
+
+The relevant entry points are:
+
+- Care Seeker → New Consultation → Book Consultation → Upload Reports.
+- Care Seeker → New Consultation → Book Consultation → Treatment Chart.
+
+Investigate both entry points to determine whether they share the same underlying problem.
+
+Do not make unrelated changes to consultation booking, clinical forms, patient details, appointment scheduling, or other screens.
+
+### Explicit restrictions
+
+1. Investigate the Android/mobile implementation because that is where the recorded crash occurs.
+2. Do not modify the web application.
+3. Do not modify the working Case File upload flow or its UI, behavior, or shared components unnecessarily.
+4. Do not modify backend services, APIs, database schemas, shared contracts, storage configuration, or server behavior without my explicit approval.
+5. Do not install packages, upgrade dependencies, regenerate native projects, or change Android configuration without demonstrating why it is necessary and obtaining approval.
+6. Do not refactor unrelated components or change the application's design.
+7. Do not assume that the file picker itself is defective simply because the crash occurs after it opens.
+8. **Do not edit any files until you have reported your diagnosis and I have explicitly approved the proposed fix.**
+
+If the investigation identifies a shared component or native configuration as the likely cause, explain why the Book Consultation flow triggers the problem while Case File works. Do not modify the shared component until the impact has been assessed and I have approved the change.
+
+## 3. Focused Technical Investigation
+
+Inspect only the code and configuration necessary to trace the Book Consultation document-selection lifecycle.
+
+Determine:
+
+### A. Document-selection flow
+
+- Which exact mobile component implements the Book Consultation screen.
+- Which handlers are invoked by Upload Reports and Treatment Chart.
+- Which document-picker library and APIs are used.
+- What happens when the picker opens, a document is selected, the user cancels, or control returns to the app.
+- Whether the selected document is stored in component state, form state, or another existing data structure.
+- Whether the app crashes before the selected document is processed, while processing its metadata, or during a subsequent upload or rendering step.
+
+### B. Comparison with the working Case File flow
+
+Compare the relevant code paths only as necessary to establish:
+
+- Whether both features use the same document-picker library.
+- Whether they handle picker results differently.
+- Whether they process file URIs, MIME types, filenames, file sizes, or document metadata differently.
+- Whether they use different state-management or lifecycle patterns.
+- Whether Book Consultation performs any additional processing that could trigger the crash.
+
+Use the working Case File implementation as a reference, not as a reason to replace or redesign it.
+
+### C. Crash evidence
+
+Check existing, relevant logs or crash evidence if available.
+
+Investigate plausible causes, including:
+
+- An unhandled exception after the document picker returns.
+- Incorrect handling of a cancelled or empty picker result.
+- Invalid or inaccessible file URIs.
+- Android-specific URI permissions or file-access handling.
+- Unexpected document metadata or null values.
+- An exception caused by state updates, component lifecycle, or result processing.
+- A native-module or dependency issue, if supported by evidence.
+
+These are investigation possibilities, not established causes. Do not apply speculative fixes.
+
+If the available evidence does not establish the root cause, identify the precise missing evidence needed to confirm it. Avoid broad repository checks or unrelated debugging.
+
+## 4. Required Diagnostic Report
+
+Before changing anything, report:
+
+1. **Likely root cause:** Explain the specific failure supported by the available evidence, or clearly state what remains unconfirmed.
+2. **Reproduction path:** Identify the exact sequence from tapping Upload Reports or Treatment Chart to the crash.
+3. **Exact files and functions:** Name the relevant components, handlers, and document-picker processing code.
+4. **Case File comparison:** Explain the material differences between the failing Book Consultation flow and the working Case File flow.
+5. **Minimal proposed fix:** Describe the smallest targeted change that addresses the demonstrated cause.
+6. **Scope and impact:** Identify which files would need modification and confirm whether the fix can remain isolated to Book Consultation.
+7. **Backend/native requirements:** State whether any backend, shared infrastructure, dependency, or Android configuration change appears necessary. Request my explicit approval before making any such change.
+8. **Verification plan:** Explain how the fix would be tested for successful document selection, picker cancellation, and return to Book Consultation without a crash.
+
+If no crash log is available, do not claim that the cause has been proven. Explain what focused evidence is required
