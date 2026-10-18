@@ -639,6 +639,9 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
   const historyLink = (recordId: string) => {
     const params = new URLSearchParams({ history: "1" });
     if (patientRecord?.patient.id) params.set("patientId", patientRecord.patient.id);
+    if (isProvider) {
+      params.set("providerReturnTo", `/case-file/${encodeURIComponent(rawBookingId)}`);
+    }
     return `/case-file/${encodeURIComponent(recordId)}?${params.toString()}`;
   };
 

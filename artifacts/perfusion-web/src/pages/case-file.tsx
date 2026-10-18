@@ -128,7 +128,15 @@ function LegacyCaseFilePage() {
   const historyPatientId = historyParams.get("patientId");
   const historyHospitalId = historyParams.get("hospitalAccountId");
   const historyBasePath = user?.role === "admin" ? "/admin/patients" : "/patients";
-  const historyReturnPath = `${historyBasePath}${historyPatientId ? `/${encodeURIComponent(historyPatientId)}` : ""}${historyHospitalId ? `?hospitalAccountId=${encodeURIComponent(historyHospitalId)}` : ""}`;
+  const providerReturnTo = historyParams.get("providerReturnTo");
+  // Only authenticated Providers may use a return link to the originating Case File.
+  // Exclude queries, fragments, and external/other portal routes.
+  const validProviderReturn = user?.role === "provider"
+    && providerReturnTo !== null
+    && /^\/case-file\/[^/?#\\]+$/.test(providerReturnTo);
+  const historyReturnPath = historyMode && user?.role === "provider"
+    ? validProviderReturn ? providerReturnTo! : "/provider/bookings"
+    : `${historyBasePath}${historyPatientId ? `/${encodeURIComponent(historyPatientId)}` : ""}${historyHospitalId ? `?hospitalAccountId=${encodeURIComponent(historyHospitalId)}` : ""}`;
 
   // Queries
   const { data: caseFile, isLoading: loadingCaseFile } = useGetCaseFile(bookingId, {
