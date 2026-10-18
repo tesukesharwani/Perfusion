@@ -1155,6 +1155,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
         )}
       </DialogPrimitive.Root>
       <DocumentShareConfirmation
+        appearance="case-file"
         open={!!pendingAttachmentShare}
         fileName={pendingAttachmentShare?.file.name ?? ""}
         category={categories.find(([value]) => value === pendingAttachmentShare?.category)?.[1] ?? "General"}

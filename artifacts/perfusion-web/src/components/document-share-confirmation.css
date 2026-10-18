@@ -1,0 +1,141 @@
+/* Opt-in Case File appearance only. Default confirmations keep shared UI styles. */
+.pf-document-share-backdrop[data-state] {
+  z-index: 200;
+  background: rgba(46, 34, 32, .48);
+  background: color-mix(in srgb, var(--pf-ink, #2e2220) 48%, transparent);
+}
+
+.pf-document-share-dialog {
+  position: fixed;
+  z-index: 201;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: min(520px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--pf-line, #f0e8e2);
+  border-radius: 20px;
+  background: var(--pf-card, #fff);
+  color: var(--pf-ink, #2e2220);
+  box-shadow: 0 24px 80px rgba(46, 34, 32, .22);
+  font-family: var(--pf-font-body, "Perfusion Inter", Inter, sans-serif);
+  color-scheme: light;
+}
+
+.pf-document-share-dialog .pf-document-share-body {
+  min-width: 0;
+  min-height: 0;
+  padding: 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  text-align: left;
+}
+
+.pf-document-share-dialog .pf-document-share-title {
+  margin: 0;
+  color: var(--pf-ink, #2e2220);
+  font-family: var(--pf-font-display, "Perfusion Sora", Sora, sans-serif);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.pf-document-share-dialog .pf-document-share-description {
+  margin-top: 12px;
+  color: var(--pf-muted, #8c7a75);
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.pf-document-share-dialog .pf-document-share-files {
+  display: grid;
+  gap: 8px;
+  max-height: none;
+  margin: 16px 0 0;
+  padding: 0;
+  overflow: visible;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.pf-document-share-dialog .pf-document-share-files li {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--pf-line, #f0e8e2);
+  border-radius: 10px;
+  background: var(--pf-canvas, #fdf6f1);
+  overflow-wrap: anywhere;
+}
+
+.pf-document-share-dialog .pf-document-share-actions {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px 24px 20px;
+  border-top: 1px solid var(--pf-line, #f0e8e2);
+  background: var(--pf-canvas, #fdf6f1);
+}
+
+.pf-document-share-dialog .pf-document-share-actions > button.seeker-ui-button {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0 !important;
+  padding: 11px 16px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Local overrides also win against existing body-scoped Seeker button rules. */
+.pf-document-share-dialog .pf-document-share-cancel {
+  border: 1px solid var(--pf-line, #f0e8e2) !important;
+  background: var(--pf-card, #fff) !important;
+  color: var(--pf-plum, #7a2e4d) !important;
+}
+
+.pf-document-share-dialog .pf-document-share-confirm {
+  border-color: transparent !important;
+  background: linear-gradient(110deg, var(--pf-coral, #f0654a), var(--pf-plum, #7a2e4d)) !important;
+  color: #fff !important;
+}
+
+.pf-document-share-dialog .pf-document-share-actions > button:focus-visible {
+  outline: 2px solid var(--pf-coral, #f0654a);
+  outline-offset: 3px;
+}
+
+@media (min-width: 480px) {
+  .pf-document-share-dialog .pf-document-share-actions {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+
+  .pf-document-share-dialog .pf-document-share-actions > button.seeker-ui-button {
+    width: auto;
+  }
+}
+
+@media (max-width: 479px) {
+  .pf-document-share-dialog .pf-document-share-body {
+    padding: 20px;
+  }
+
+  .pf-document-share-dialog .pf-document-share-actions {
+    padding: 14px 20px 18px;
+  }
+}
