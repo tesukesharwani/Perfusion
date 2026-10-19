@@ -2327,8 +2327,10 @@ export async function registerRoutes(
     try {
       const access = await getCaseFileParticipant(req.params.bookingId, req.user);
       if (!access.booking) return res.status(404).json({ message: "Booking not found" });
-      if (!access.allowed || (!access.isSeeker && !access.isProvider)) return res.status(403).json({ message: "Only Case File participants may attach files" });
+      const isAdmin = req.user?.role === "admin";
+      if (!access.allowed || (!access.isSeeker && !access.isProvider && !isAdmin)) return res.status(403).json({ message: "Only Case File participants may attach files" });
       const category = access.isProvider ? "uncategorized" : String(req.body?.category || "uncategorized").toLowerCase();
+      if (isAdmin && category !== "general" && category !== "treatment_chart") return res.status(400).json({ message: "Admin attachments require Treatment Chart or General category" });
       if (access.isSeeker && !CASE_FILE_SEEKER_CATEGORIES.has(category)) return res.status(400).json({ message: "Seeker attachments require Lab, Radiology, Treatment Chart, or General category" });
       if (!req.file) return res.status(400).json({ message: "No file uploaded" });
       const video = isCaseFileVideo(req.file.originalname, req.file.mimetype);

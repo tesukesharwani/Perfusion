@@ -42,6 +42,9 @@ import {
   CreditCard, ClockIcon, Copy, Check,
 } from "lucide-react";
 import type { Booking, BookingStatus, Consultant } from "@shared/schema";
+import { AppointmentAttachments } from "@/components/admin/appointment-attachments";
+import { DocumentShareConfirmation } from "@/components/document-share-confirmation";
+import { useBookingAttachmentUploads, type BookingAttachmentUploadInput } from "@/contexts/BookingAttachmentUploadContext";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -138,6 +141,9 @@ interface CreateAppointmentDialogProps {
   consultants: Consultant[];
   consultantMap: Record<string, Consultant>;
   createMutation: any;
+  attachments: BookingAttachmentUploadInput[];
+  setAttachments: (files: BookingAttachmentUploadInput[]) => void;
+  onSubmit: (data: CreateFormData) => void;
 }
 
 function CreateAppointmentDialog({
@@ -148,12 +154,19 @@ function CreateAppointmentDialog({
   consultants,
   consultantMap,
   createMutation,
+  attachments,
+  setAttachments,
+  onSubmit,
 }: CreateAppointmentDialogProps) {
   const selectedConsultantId = form.watch("serviceId");
   const selectedConsultant = consultantMap[selectedConsultantId];
 
   return (
-    <Dialog open={showCreate} onOpenChange={(open) => { setShowCreate(open); if (!open) form.reset(); }}>
+    <Dialog open={showCreate} onOpenChange={(open) => {
+      if (createMutation.isPending) return;
+      setShowCreate(open);
+      if (!open) { form.reset(); setAttachments([]); }
+    }}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Create Appointment</DialogTitle>
@@ -164,9 +177,10 @@ function CreateAppointmentDialog({
 
         <Form {...form}>
           <form
-            onSubmit={form.handleSubmit((d) => createMutation.mutate(d))}
+            onSubmit={form.handleSubmit(onSubmit)}
             className="space-y-5"
           >
+            <fieldset disabled={createMutation.isPending} className="min-w-0 space-y-5">
             {/* ── Care Seeker ── */}
             <div className="rounded-lg border p-4 space-y-4">
               <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Care Seeker</p>
@@ -176,7 +190,10 @@ function CreateAppointmentDialog({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Care Seeker *</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
+                    <Select onValueChange={(value) => {
+                      if (value !== field.value) setAttachments([]);
+                      field.onChange(value);
+                    }} value={field.value}>
                       <FormControl>
                         <SelectTrigger data-testid="select-care-seeker">
                           <SelectValue placeholder="Select a Care Seeker" />
@@ -448,6 +465,12 @@ function CreateAppointmentDialog({
                   </FormItem>
                 )}
               />
+              <AppointmentAttachments
+                key={form.watch("userId")}
+                files={attachments}
+                onChange={setAttachments}
+                disabled={createMutation.isPending}
+              />
             </div>
 
             {/* ── Payment ── */}
@@ -505,7 +528,8 @@ function CreateAppointmentDialog({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => { setShowCreate(false); form.reset(); }}
+                disabled={createMutation.isPending}
+                onClick={() => { setShowCreate(false); form.reset(); setAttachments([]); }}
               >
                 Cancel
               </Button>
@@ -517,6 +541,7 @@ function CreateAppointmentDialog({
                 )}
               </Button>
             </DialogFooter>
+            </fieldset>
           </form>
         </Form>
       </DialogContent>
@@ -535,6 +560,12 @@ export default function AdminAppointmentsPage() {
   const [selectedBooking, setSelectedBooking] = useState<AdminBookingWithAccess | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [meetingDetailsCopied, setMeetingDetailsCopied] = useState(false);
+  const [attachments, setAttachments] = useState<BookingAttachmentUploadInput[]>([]);
+  const [pendingSubmission, setPendingSubmission] = useState<{
+    data: CreateFormData; files: BookingAttachmentUploadInput[];
+  } | null>(null);
+  const [uploadBookingIds, setUploadBookingIds] = useState<string[]>([]);
+  const { items: uploadItems, enqueue, confirm: retryUpload } = useBookingAttachmentUploads();
 
   // ── Queries ────────────────────────────────────────────────────────────────
 
@@ -661,7 +692,7 @@ export default function AdminAppointmentsPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: CreateFormData) => {
+    mutationFn: async ({ data, files }: { data: CreateFormData; files: BookingAttachmentUploadInput[] }) => {
       // Format: "15 Aug 2026, 3:35 PM – 4:55 PM"
       const dateStr = format(data.appointmentDate, "dd MMM yyyy");
       const appointmentSlot = `${dateStr}, ${to12Hour(data.appointmentStartTime)} – ${to12Hour(data.appointmentEndTime)}`;
@@ -690,12 +721,18 @@ export default function AdminAppointmentsPage() {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.message || "Failed to create appointment");
       }
-      return res.json();
+      const booking = await res.json();
+      return { booking, files };
     },
-    onSuccess: () => {
+    onSuccess: ({ booking, files }) => {
+      if (files.length && typeof booking.id === "string" && booking.id) {
+        setUploadBookingIds((ids) => [...ids, booking.id]);
+        enqueue(booking.id, files);
+      }
       queryClient.invalidateQueries({ queryKey: ["/api/admin/bookings"] });
       setShowCreate(false);
       form.reset();
+      setAttachments([]);
       toast({ title: "Appointment created", description: "The appointment has been scheduled successfully." });
     },
     onError: (err: any) => {
@@ -1111,7 +1148,45 @@ export default function AdminAppointmentsPage() {
         consultants={consultants}
         consultantMap={consultantMap}
         createMutation={createMutation}
+        attachments={attachments}
+        setAttachments={setAttachments}
+        onSubmit={(data) => {
+          if (createMutation.isPending || pendingSubmission) return;
+          const files = [...attachments];
+          if (files.length) setPendingSubmission({ data, files });
+          else createMutation.mutate({ data, files });
+        }}
       />
+      <DocumentShareConfirmation
+        open={pendingSubmission !== null}
+        documents={(pendingSubmission?.files ?? []).map((item) => ({
+          fileName: item.file.name,
+          category: item.category === "general" ? "General" : "Treatment Chart",
+        }))}
+        onCancel={() => setPendingSubmission(null)}
+        onConfirm={() => {
+          if (!pendingSubmission || createMutation.isPending) return;
+          createMutation.mutate(pendingSubmission);
+          setPendingSubmission(null);
+        }}
+      />
+      {uploadItems.filter((item) => uploadBookingIds.includes(item.bookingId)
+        || allBookings.some((booking) => booking.id === item.bookingId)).map((item) => (
+        <div key={item.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+          <span className="min-w-0 flex-1 break-all">
+            {allBookings.find((booking) => booking.id === item.bookingId)?.bookingNumber || item.bookingId}
+            {" — "}{item.file.name}{" — "}
+            {item.category === "general" ? "Upload Reports" : "Treatment Chart"}
+          </span>
+          <span role="status">
+            {item.status === "uploaded" ? "Uploaded" : item.status === "failed" ? "Failed"
+              : item.status === "uploading" ? "Uploading…" : "Pending"}
+          </span>
+          {item.status === "failed" && (
+            <Button type="button" variant="outline" size="sm" onClick={() => void retryUpload(item.id)}>Retry</Button>
+          )}
+        </div>
+      ))}
       <DetailDialog />
     </div>
   );
