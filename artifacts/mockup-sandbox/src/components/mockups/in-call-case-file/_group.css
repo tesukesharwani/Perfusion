@@ -1,0 +1,28 @@
+/* Scoped extraction of provider-call.css's real theme. Preview assets only. */
+@font-face { font-family: "Perfusion Inter"; src: url("/__mockup/fonts/perfusion/Inter-400.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Perfusion Inter"; src: url("/__mockup/fonts/perfusion/Inter-600.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Perfusion Sora"; src: url("/__mockup/fonts/perfusion/Sora-600.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Perfusion Sora"; src: url("/__mockup/fonts/perfusion/Sora-700.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+.pf-call-extraction {
+  --pf-canvas: #fdf6f1;
+  --pf-card: #fff;
+  --pf-ink: #2e2220;
+  --pf-muted: #8c7a75;
+  --pf-line: #f0e8e2;
+  --pf-coral: #f0654a;
+  --pf-coral-tint: #fde6e0;
+  --pf-plum: #7a2e4d;
+  --pf-plum-tint: #f1dee7;
+  --pf-white: #fff;
+  --pf-font-body: "Perfusion Inter", Inter, sans-serif;
+  --pf-font-display: "Perfusion Sora", Sora, sans-serif;
+  --pf-shadow-raised: 0 16px 36px -12px rgba(58, 25, 20, .28);
+  background: var(--pf-canvas);
+  color: var(--pf-ink);
+  font-family: var(--pf-font-body);
+}
+.pf-call-extraction :is(h1,h2,h3,h4) {
+  color: var(--pf-ink);
+  font-family: var(--pf-font-display);
+  letter-spacing: -.025em;
+}
