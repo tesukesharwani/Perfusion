@@ -77,6 +77,8 @@ function HospitalConsultationFields({
   const today = getIstClock().date;
   const [date, setDate] = useState(today);
   const [slotStart, setSlotStart] = useState("");
+  const [appointmentMode, setAppointmentMode] = useState<"available" | "custom">("available");
+  const [customStart, setCustomStart] = useState("");
   const [deviceId, setDeviceId] = useState("");
   const [patient, setPatient] = useState<RegistryPatient | null>(null);
   const [files, setFiles] = useState<BookingAttachmentUploadInput[]>([]);
@@ -110,12 +112,24 @@ function HospitalConsultationFields({
   const slots = useGetConsultantBookableSlots(consultantId, slotParams, {
     query: {
       queryKey: getGetConsultantBookableSlotsQueryKey(consultantId, slotParams),
-      enabled: !!consultantId && !!date, staleTime: 0, refetchInterval: 30_000,
+      enabled: appointmentMode === "available" && !!consultantId && !!date, staleTime: 0, refetchInterval: 30_000,
       refetchOnWindowFocus: true, retry: false,
     },
   });
   const availableSlots = slots.data?.dates.flatMap((day) => day.slots) ?? [];
   const selectedSlot = availableSlots.find((slot) => slot.start === slotStart);
+  const customInstant = new Date(`${date}T${customStart}:00+05:30`);
+  const customValid = !!consultantId && date >= today && date <= lastBookableDate(today)
+    && /^\d{2}:\d{2}$/.test(customStart) && customStart <= "23:30"
+    && Number.isFinite(customInstant.getTime()) && customInstant.getTime() >= Date.now();
+  const selectedAppointment = appointmentMode === "custom"
+    ? customValid ? {
+        date, start: customStart,
+        appointmentSlot: customInstant.toLocaleString("en-IN", {
+          timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short",
+        }),
+      } : null
+    : selectedSlot;
   const previousReadiness = useRef<string | null>(null);
   useEffect(() => {
     if (!registry.data) return;
@@ -164,15 +178,16 @@ function HospitalConsultationFields({
     onError: (error) => {
       submitting.current = false;
       onBusyChange(false);
-      void slots.refetch();
+      if (appointmentMode === "available") void slots.refetch();
       toast({ title: "Booking could not be created",
         description: error instanceof Error ? error.message : "Please check the booking details and try again.",
         variant: "destructive" });
     },
   });
   const busy = create.isPending || pendingSubmission !== null;
-  const valid = registryReady && !devicesLoading && !devicesError && !slots.isFetching && !slots.isError
-    && !!selectedSlot && devices.some((device) => device.id === deviceId)
+  const valid = registryReady && !devicesLoading && !devicesError
+    && (appointmentMode === "custom" || (!slots.isFetching && !slots.isError))
+    && !!selectedAppointment && devices.some((device) => device.id === deviceId)
     && !!fields.patientName.trim() && fields.patientAge !== "" && Number.isInteger(Number(fields.patientAge))
     && Number(fields.patientAge) >= 0 && Number(fields.patientAge) <= 150 && !!fields.patientGender
     && isValidPatientMobile(fields.patientContact) && !!fields.presentingComplaint.trim()
@@ -181,10 +196,11 @@ function HospitalConsultationFields({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!valid || !selectedSlot || busy || submitting.current) return;
+    if (!valid || !selectedAppointment || busy || submitting.current) return;
     const payload: Record<string, unknown> = {
       bookingType: "consultation", userId: hospitalId, serviceId: consultantId,
-      appointmentSlot: selectedSlot.appointmentSlot, bookableStart: selectedSlot.date, start: selectedSlot.start,
+      appointmentSlot: selectedAppointment.appointmentSlot, bookableStart: selectedAppointment.date, start: selectedAppointment.start,
+      ...(appointmentMode === "custom" ? { customAppointment: true } : {}),
       patientName: fields.patientName.trim(), patientAge: Number(fields.patientAge), patientGender: fields.patientGender,
       patientContact: fields.patientContact.trim(), callbackDeviceId: deviceId,
       patientWeight: fields.patientWeight ? Number(fields.patientWeight) : undefined,
@@ -216,11 +232,25 @@ function HospitalConsultationFields({
         <fieldset disabled={busy} className="min-w-0 space-y-4">
           <div className="space-y-2">
             <Label>Consultant *</Label>
-            <Select value={consultantId} onValueChange={(value) => { setConsultantId(value); setSlotStart(""); }}>
+            <Select value={consultantId} onValueChange={(value) => { setConsultantId(value); setSlotStart(""); setCustomStart(""); }}>
               <SelectTrigger><SelectValue placeholder="Select a consultant" /></SelectTrigger>
               <SelectContent>{consultants.map((consultant) => (
                 <SelectItem key={consultant.id} value={consultant.id}>{consultant.name}</SelectItem>
               ))}</SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>Appointment *</Label>
+            <Select value={appointmentMode} onValueChange={(value) => {
+              setAppointmentMode(value as "available" | "custom");
+              setSlotStart("");
+              setCustomStart("");
+            }}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="available">Existing availability</SelectItem>
+                <SelectItem value="custom">Custom appointment</SelectItem>
+              </SelectContent>
             </Select>
           </div>
           <div className="space-y-2">
@@ -229,14 +259,24 @@ function HospitalConsultationFields({
               onChange={(event) => { setDate(event.target.value); setSlotStart(""); }} />
           </div>
           <div className="space-y-2">
-            <Label>Available Slot *</Label>
-            <Select value={selectedSlot ? slotStart : ""} onValueChange={setSlotStart} disabled={busy || !consultantId || slots.isFetching || slots.isError}>
-              <SelectTrigger><SelectValue placeholder={slots.isFetching ? "Loading slots…" : "Select an available slot"} /></SelectTrigger>
-              <SelectContent>{availableSlots.map((slot) => (
-                <SelectItem key={`${slot.date}-${slot.start}`} value={slot.start}>{slot.appointmentSlot}</SelectItem>
-              ))}</SelectContent>
-            </Select>
-            {slots.isError && <Button type="button" variant="outline" size="sm" onClick={() => void slots.refetch()}>Retry</Button>}
+            {appointmentMode === "custom" ? (
+              <>
+                <Label>Start Time (IST) — 30 minutes *</Label>
+                <Input type="time" required value={customStart} max="23:30"
+                  onChange={(event) => setCustomStart(event.target.value)} />
+              </>
+            ) : (
+              <>
+                <Label>Available Slot *</Label>
+                <Select value={selectedSlot ? slotStart : ""} onValueChange={setSlotStart} disabled={busy || !consultantId || slots.isFetching || slots.isError}>
+                  <SelectTrigger><SelectValue placeholder={slots.isFetching ? "Loading slots…" : "Select an available slot"} /></SelectTrigger>
+                  <SelectContent>{availableSlots.map((slot) => (
+                    <SelectItem key={`${slot.date}-${slot.start}`} value={slot.start}>{slot.appointmentSlot}</SelectItem>
+                  ))}</SelectContent>
+                </Select>
+                {slots.isError && <Button type="button" variant="outline" size="sm" onClick={() => void slots.refetch()}>Retry</Button>}
+              </>
+            )}
           </div>
           {registry.isLoading && <p role="status" className="text-sm text-muted-foreground">Checking this Care Seeker’s hospital registry…</p>}
           {registry.isError && <Button type="button" variant="outline" onClick={() => void registry.refetch()}>Retry</Button>}

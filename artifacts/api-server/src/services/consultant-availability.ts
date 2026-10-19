@@ -202,6 +202,57 @@ function dateAtIstMinutes(dateString: string, minutes: number): Date {
   return new Date(Date.UTC(parts.year, parts.month - 1, parts.day, Math.floor(minutes / 60), minutes % 60) - (5 * 60 + 30) * 60_000);
 }
 
+type BookedConsultation = { status?: string | null; appointmentSlot?: string | null };
+
+function getBookedConsultationIntervals(bookedConsultations: BookedConsultation[]) {
+  return bookedConsultations
+    .filter((booking) => !["cancelled", "rejected"].includes(String(booking.status ?? "").toLowerCase()))
+    .map((booking) => {
+      const parsed = parseConsultationStart(booking.appointmentSlot);
+      if (!parsed) return null;
+      let durationMinutes = 30;
+      const slotLabel = booking.appointmentSlot ?? "";
+      const separator = /[–—]|\s+-\s+/.exec(slotLabel);
+      if (separator && separator.index !== undefined) {
+        const startText = slotLabel.slice(0, separator.index);
+        const endText = slotLabel.slice(separator.index + separator[0].length);
+        const clockPattern = /\d{1,2}(?::\d{2})?\s*(?:AM|PM)/i;
+        const startClock = startText.match(clockPattern)?.[0];
+        const endClock = endText.match(clockPattern)?.[0];
+        const startMinutes = startClock ? parseTimeMinutes(startClock) : -1;
+        const endMinutes = endClock ? parseTimeMinutes(endClock) : -1;
+        if (startMinutes >= 0 && endMinutes > startMinutes) durationMinutes = endMinutes - startMinutes;
+      }
+      return { start: parsed.getTime(), end: parsed.getTime() + durationMinutes * 60_000 };
+    })
+    .filter((interval): interval is { start: number; end: number } => interval !== null);
+}
+
+/** Admin-only appointment choice; never creates or modifies provider availability. */
+export function getAdminCustomConsultationSlot(
+  date: string,
+  start: string,
+  bookedConsultations: BookedConsultation[],
+  now = new Date(),
+): BookableSlot | null {
+  const parts = getDateParts(date);
+  if (!parts || !/^\d{2}:\d{2}$/.test(start)) return null;
+  const [hour, minute] = start.split(":").map(Number);
+  if (hour > 23 || minute > 59) return null;
+  const startMinutes = hour * 60 + minute;
+  const instant = dateAtIstMinutes(date, startMinutes).getTime();
+  // Use a single-day interval, like ordinary availability slots. Midnight is
+  // permitted as the end, but the appointment must not cross into another day.
+  if (startMinutes + 30 > 1440 || instant < now.getTime()) return null;
+  if (getBookedConsultationIntervals(bookedConsultations).some(
+    (booked) => instant < booked.end && instant + 30 * 60_000 > booked.start,
+  )) return null;
+  return {
+    date, start, end: formatClock((startMinutes + 30) % 1440),
+    appointmentSlot: `${formatIstDateLabel(parts.year, parts.month, parts.day)}, ${formatAppointmentClock(startMinutes)} – ${formatAppointmentClock((startMinutes + 30) % 1440)}`,
+  };
+}
+
 /**
  * Build 30-minute, server-computed appointment choices from the weekly schedule.
  * Booked entries may be any consultation booking with a parseable full-date slot.
@@ -226,27 +277,7 @@ export function getConsultantBookableSlots(
   const weeklyWindows = getWeeklyWindows(consultant);
   const nowIst = getIstParts(now);
   const todayString = formatDate(nowIst.year, nowIst.month, nowIst.day);
-  const bookedIntervals = bookedConsultations
-    .filter((booking) => !["cancelled", "rejected"].includes(String(booking.status ?? "").toLowerCase()))
-    .map((booking) => {
-      const parsed = parseConsultationStart(booking.appointmentSlot);
-      if (!parsed) return null;
-      let durationMinutes = 30;
-      const slotLabel = booking.appointmentSlot ?? "";
-      const separator = /[–—]|\s+-\s+/.exec(slotLabel);
-      if (separator && separator.index !== undefined) {
-        const startText = slotLabel.slice(0, separator.index);
-        const endText = slotLabel.slice(separator.index + separator[0].length);
-        const clockPattern = /\d{1,2}(?::\d{2})?\s*(?:AM|PM)/i;
-        const startClock = startText.match(clockPattern)?.[0];
-        const endClock = endText.match(clockPattern)?.[0];
-        const startMinutes = startClock ? parseTimeMinutes(startClock) : -1;
-        const endMinutes = endClock ? parseTimeMinutes(endClock) : -1;
-        if (startMinutes >= 0 && endMinutes > startMinutes) durationMinutes = endMinutes - startMinutes;
-      }
-      return { start: parsed.getTime(), end: parsed.getTime() + durationMinutes * 60_000 };
-    })
-    .filter((interval): interval is { start: number; end: number } => interval !== null);
+  const bookedIntervals = getBookedConsultationIntervals(bookedConsultations);
   const slotsByDate: BookableSlotsDate[] = [];
 
   for (let offset = 0; offset < dayCount; offset += 1) {

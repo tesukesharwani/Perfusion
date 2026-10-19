@@ -42,6 +42,7 @@ import { canReceiveCallOnInstallation } from "../services/call-installation-rout
 import {
   getConsultantAvailabilityPreview,
   getConsultantBookableSlots,
+  getAdminCustomConsultationSlot,
   SLOT_BOOKING_GRACE_MS,
 } from "../services/consultant-availability";
 import { normalizeComorbidities } from "../services/patient-comorbidities";
@@ -6035,6 +6036,7 @@ export async function registerRoutes(
         && Object.prototype.hasOwnProperty.call(req.body, "presentingComplaint");
       const adminBookableDate = bookingData.bookableStart;
       const adminBookableTime = bookingData.start;
+      const adminCustomAppointment = structuredConsultation && bookingData.customAppointment === true;
       const adminClinicalFields = structuredConsultation ? {
         comorbidities: normalizeComorbidities(typeof req.body.comorbidities === "string" ? req.body.comorbidities : undefined),
         presentingComplaint: typeof req.body.presentingComplaint === "string" ? req.body.presentingComplaint.trim() : "",
@@ -6056,6 +6058,20 @@ export async function registerRoutes(
           || typeof adminBookableTime !== "string" || !/^\d{2}:\d{2}$/.test(adminBookableTime)) {
           return res.status(400).json({ message: "Select an available dated consultation slot." });
         }
+        if (bookingData.customAppointment != null && typeof bookingData.customAppointment !== "boolean") {
+          return res.status(400).json({ message: "Invalid appointment selection." });
+        }
+        if (adminCustomAppointment) {
+          // Normalize without a live-time rejection here: an idempotent replay
+          // must still work if the original response was lost and time advanced.
+          // Fresh bookings are checked against the current time under the lock.
+          const customSlot = getAdminCustomConsultationSlot(adminBookableDate, adminBookableTime, [], new Date(0));
+          if (!customSlot) return res.status(400).json({ message: "Choose a valid future 30-minute appointment within the selected day." });
+          // Normalize before patient preparation so saved billing eligibility and
+          // request fingerprints use the same appointment as the booking.
+          bookingData.appointmentSlot = customSlot.appointmentSlot;
+        }
+        delete bookingData.customAppointment;
         delete bookingData.comorbidities;
         delete bookingData.presentingComplaint;
         delete bookingData.presentIllness;
@@ -6067,7 +6083,9 @@ export async function registerRoutes(
       if (bookingData.bookingType === "consultation" && !bookingData.userId) {
         return res.status(400).json({ message: "userId (Care Seeker) is required" });
       }
-      const patientPreparation = await preparePatientBooking(req.user.id, req.body, bookingData.userId);
+      const patientPreparation = await preparePatientBooking(req.user.id,
+        adminCustomAppointment ? { ...req.body, appointmentSlot: bookingData.appointmentSlot } : req.body,
+        bookingData.userId);
       if (patientPreparation.replay) return res.status(201).json(patientPreparation.replay);
       const patientPlan = patientPreparation.plan;
       stripRegistryBookingFields(bookingData);
@@ -6137,8 +6155,8 @@ export async function registerRoutes(
 
         if (structuredConsultation) {
           if (consultant.status !== "active") return res.status(409).json({ message: "This consultant is currently unavailable for new bookings." });
-          // Same schedule, horizon and consultant lock as the Mobile booking
-          // path; an Admin must not bypass a slot becoming unavailable.
+          // Keep the normal horizon and consultant lock. Only the explicit Admin
+          // custom option can bypass schedule membership, never booking conflicts.
           const parts = new Intl.DateTimeFormat("en-US", {
             timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
           }).formatToParts(new Date());
@@ -6151,11 +6169,13 @@ export async function registerRoutes(
           }
           await callbackDeviceGuardClient.query("SELECT pg_advisory_xact_lock(hashtext($1))", [consultant.id]);
           const [overrides, existingSlots] = await Promise.all([
-            storage.getSlotOverrides(consultant.id),
+            adminCustomAppointment ? Promise.resolve([]) : storage.getSlotOverrides(consultant.id),
             getConsultationSlotsForRange([consultant.id], adminBookableDate, adminBookableDate),
           ]);
-          const slot = getConsultantBookableSlots(consultant, overrides, existingSlots.get(consultant.id) ?? [],
-            adminBookableDate, adminBookableDate).flatMap((day) => day.slots).find((item) => item.start === adminBookableTime);
+          const slot = adminCustomAppointment
+            ? getAdminCustomConsultationSlot(adminBookableDate, adminBookableTime, existingSlots.get(consultant.id) ?? [])
+            : getConsultantBookableSlots(consultant, overrides, existingSlots.get(consultant.id) ?? [],
+              adminBookableDate, adminBookableDate).flatMap((day) => day.slots).find((item) => item.start === adminBookableTime);
           if (!slot) return res.status(409).json({ message: "This appointment slot is no longer available. Please choose another time." });
           bookingData.appointmentSlot = slot.appointmentSlot;
           const slotError = consultationSlotValidationError(bookingData.appointmentSlot);
