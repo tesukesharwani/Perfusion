@@ -1,0 +1,76 @@
+### Task
+
+Conduct a **comprehensive diagnosis of the existing calling system across web and mobile** to identify why calls work inconsistently, sometimes succeeding and sometimes producing errors. This is an audit-only task. Do not modify code until I review and approve the findings.
+
+### Issue
+
+**Web and Mobile → Audio / Video Calling**
+
+Calling is unreliable regardless of which platform initiates the call:
+
+- Web → Mobile
+- Mobile → Mobile
+- Mobile → Web
+
+Sometimes calls work correctly; at other times, errors occur or the calling experience breaks down. Screenshots of the errors are attached for reference.
+
+The issue appears to affect the overall calling experience rather than one specific call direction. We need to identify the actual causes instead of applying isolated fixes to individual symptoms.
+
+**Target platforms: Both Web and Mobile.**
+
+### Diagnostic requirements
+
+1. **Analyze the reported errors**
+   - Examine the attached screenshots and identify the errors, their likely causes, and any common patterns.
+   - Trace the relevant error paths in the existing implementation.
+   - If logs or other evidence are needed to establish the root cause, identify exactly what is missing rather than guessing.
+2. **Trace the complete call lifecycle**\
+   Examine the existing flow from call initiation to termination, including:
+   - Call initiation and recipient identification.
+   - Session creation, call signaling, and participant joining.
+   - Incoming-call notifications and native incoming-call handling where applicable.
+   - Audio/video permissions, stream initialization, and media connectivity.
+   - Call acceptance, rejection, cancellation, missed calls, and reconnection.
+   - Backgrounded or closed mobile app behavior, where applicable.
+   - Call state synchronization between web and mobile.
+3. **Compare all three call directions**
+
+   Identify whether the failure is specific to a platform, call direction, participant role, app state, or timing—or whether the same underlying problem affects multiple scenarios.
+4. **Inspect shared infrastructure**\
+   Identify the actual calling provider, relevant SDK integrations, backend services, signaling mechanisms, APIs, authentication, session identifiers, event handlers, and platform-specific implementations currently in use.
+
+   Check for issues such as duplicate event handlers, race conditions, stale session state, inconsistent call identifiers, permission failures, token or session expiry, and conflicting lifecycle handling—but only report these as causes when supported by evidence.
+5. **Check cross-platform dependencies**\
+   Determine which components are shared between web and mobile and which are platform-specific. Identify how a potential fix in one layer could affect the other platform.
+6. **Assess the fixes needed**\
+   After diagnosis, classify findings into:
+   - Confirmed root causes.
+   - Suspected causes requiring additional evidence.
+   - Minimal corrective changes required.
+   - Potential regressions or risks.
+   - Recommended implementation order, prioritizing the highest-impact issues.
+
+### Strict constraints
+
+- **Audit only. Do not modify code, configuration, dependencies, database records, or calling infrastructure.**
+- Do not replace the existing calling provider, redesign the architecture, or introduce a new calling system as part of this audit.
+- Do not apply isolated workarounds before understanding the shared failure paths.
+- Do not disable existing functionality or bypass authentication, authorization, or call-state checks.
+- Avoid unnecessary exploration and unrelated refactoring. Keep the investigation focused on establishing actionable root causes.
+- Do not claim a cause is confirmed without supporting evidence.
+
+### Required report
+
+Provide a concise but technically specific report containing:
+
+1. Summary of the problem and its scope.
+2. Screenshot error analysis.
+3. Root-cause findings with supporting evidence and relevant components/files.
+4. A comparison of Web → Mobile, Mobile → Mobile, and Mobile → Web.
+5. A proposed minimal fix for each confirmed issue.
+6. Cross-platform impact and regression risks.
+7. Any additional logs or reproduction details needed to resolve remaining uncertainty.
+
+**Stop after presenting the diagnosis and recommendations. Wait for my explicit approval before implementing any fix. Do not spend time testing after implementation—I will test it myself.**
+
+Define a concrete audit workflowSpecify required evidence and logs
