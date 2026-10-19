@@ -60,3 +60,4 @@
 - [Foreground booking uploads](async-booking-uploads.md) — booking must not wait for selected reports/charts; temporary upload status stays client-side until upload succeeds.
 - [Mobile machine-readable dates](mobile-machine-dates.md) — construct IST date keys from explicit parts; locale display formatting and hidden modal evaluation can break screen entry.
 - [Native accessibility props](native-accessibility-props.md) — web ARIA roles are not interchangeable with accessibilityRole; unsupported native values can throw outside JS error handlers.
+- [Admin booking consolidation](admin-booking-consolidation.md) — one Admin Bookings form, based on Mobile Seeker fields and data journey; hide Appointments after consolidation.
