@@ -143,7 +143,7 @@ export function StreamCallMedia({
           if (mediaSetupPromise) await mediaSetupPromise.catch(() => undefined);
 
           let teardownError: unknown;
-          if (activeCall) {
+          if (activeCall && activeCall.state.callingState !== CallingState.LEFT) {
             try {
               // Stream advances its leave generation so a late join cannot restore
               // the cancelled call to JOINED.
