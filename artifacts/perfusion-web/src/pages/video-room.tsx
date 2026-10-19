@@ -155,9 +155,17 @@ export default function VideoRoomPage() {
     refetchOnWindowFocus: true,
     staleTime: 0,
   });
-  const isProvider =
-    booking?.participantRole === "provider" ||
-    (!booking?.participantRole && returnPathSuggestsProvider);
+  // The Case File return path contains no role information. Reuse the signed-in
+  // account while room details load; the room's participant role takes priority.
+  const { data: authUser } = useQuery<{ firstName?: string; lastName?: string; email?: string; role?: string }>({
+    queryKey: ["/api/auth/user"],
+  });
+  const isProvider = booking?.participantRole
+    ? booking.participantRole === "provider"
+    : authUser?.role
+      ? authUser.role === "provider"
+      : returnPathSuggestsProvider;
+  const participantIdentityPending = !booking?.participantRole && !authUser && !returnPathSuggestsProvider;
   const providerConsultationCall = isProvider && booking?.bookingType === "consultation";
   const providerConsultationCallClass = providerConsultationCall ? "provider-consultation-call " : "";
   const otherParticipantName =
@@ -168,11 +176,6 @@ export default function VideoRoomPage() {
   const waitingForName = isProvider && booking?.patientName
     ? `${otherParticipantName} — ${booking.patientName}`
     : otherParticipantName;
-
-  // Fetch the currently logged-in user so we can show their real name in the call
-  const { data: authUser } = useQuery<{ firstName?: string; lastName?: string; email?: string }>({
-    queryKey: ["/api/auth/user"],
-  });
 
   const getDailyUrl = () => {
     if (!roomId) return null;
@@ -812,8 +815,9 @@ export default function VideoRoomPage() {
     );
   }
 
-  // Providers enter the existing auto-ring flow without seeing the Seeker setup form.
-  if (phase === "precall" && isProvider) {
+  // Never show the Seeker form before identity resolves. Providers keep the
+  // existing auto-ring flow and call-window checks.
+  if (phase === "precall" && (isProvider || participantIdentityPending)) {
     return (
       <div className={`${providerConsultationCallClass}flex h-screen items-center justify-center bg-background p-4`}>
         <Card className="w-full max-w-md">
