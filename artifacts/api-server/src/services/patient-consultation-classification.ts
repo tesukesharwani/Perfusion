@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import { authorizePatientScope, PatientFoundationError, type PatientHospitalScope } from "./patient-access";
-import { parseConsultationStart } from "./consultation-lifecycle";
+import { parseConsultationStart, resolveConsultationLifecycle } from "./consultation-lifecycle";
 
 const FOLLOW_UP_WINDOW_MS = 168 * 60 * 60 * 1000;
 const CLASSIFICATION_FIELDS = [
@@ -11,6 +11,32 @@ const CLASSIFICATION_FIELDS = [
 
 export function stripPatientClassificationFields(data: Record<string, unknown>): void {
   for (const field of CLASSIFICATION_FIELDS) delete data[field];
+}
+
+/** Caller owns the authorized hospital transaction. Saved IDs freeze booking-time eligibility. */
+export async function getCompletedPatientConsultations(
+  scope: PatientHospitalScope,
+  patientId: string | null,
+  consultantId: string,
+  client: PoolClient,
+  completedBookingIds?: string[],
+) {
+  if (!patientId) return [];
+  const classifiedAt = new Date();
+  const candidates = (await client.query<{ id: string; appointmentSlot: string | null; status: string | null }>(
+    `SELECT id, appointment_slot AS "appointmentSlot", status FROM bookings
+     WHERE user_id = $1 AND patient_id = $2 AND service_id = $3
+       AND booking_type = 'consultation'
+       AND ($4::text[] IS NULL OR id = ANY($4::text[]))
+     ORDER BY id FOR SHARE`,
+    [scope.hospitalAccountId, patientId, consultantId, completedBookingIds ?? null],
+  )).rows;
+  // Billing recovery must not admit consultations that completed after the original booking.
+  if (completedBookingIds !== undefined) return candidates;
+  return candidates.filter(booking =>
+    !["draft", "failed"].includes(String(booking.status || "").toLowerCase())
+    && resolveConsultationLifecycle(booking, classifiedAt).status === "completed",
+  );
 }
 
 /** A booking-time decision, not a legacy isFollowUp/pricing override. */
@@ -31,14 +57,7 @@ export async function classifyPatientConsultation(
   // service_id is the individual consultant profile, never a provider/hospital/specialty ID.
   const consultant = (await client.query("SELECT id FROM consultants WHERE id = $1", [consultantId])).rows[0];
   if (!consultant) throw new PatientFoundationError(400, "PATIENT_CLASSIFICATION_CONSULTANT_REQUIRED", "Select an individual consultant.");
-  const completed = patientId ? (await client.query<{ id: string; appointmentSlot: string | null }>(
-    `SELECT id, appointment_slot AS "appointmentSlot" FROM bookings
-     WHERE user_id = $1 AND patient_id = $2 AND service_id = $3
-       AND booking_type = 'consultation'
-       AND (($4::text[] IS NULL AND status = 'completed') OR id = ANY($4::text[]))
-     ORDER BY id FOR SHARE`,
-    [scope.hospitalAccountId, patientId, consultantId, completedBookingIds ?? null],
-  )).rows : [];
+  const completed = await getCompletedPatientConsultations(scope, patientId, consultantId, client, completedBookingIds);
   let previous: { id: string; startsAt: Date } | null = null;
   for (const booking of completed) {
     // Read the actual saved schedule, including later legitimate rescheduling.

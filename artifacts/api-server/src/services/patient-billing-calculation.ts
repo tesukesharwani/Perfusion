@@ -3,7 +3,7 @@ import type { Booking } from "@workspace/db";
 import { getPool } from "../db";
 import { logger } from "../lib/logger";
 import { authorizePatientScope, PatientFoundationError, resolvePatientHospitalScope, type PatientHospitalScope } from "./patient-access";
-import { classifyPatientConsultation } from "./patient-consultation-classification";
+import { classifyPatientConsultation, getCompletedPatientConsultations } from "./patient-consultation-classification";
 import { resolvePatientPrice, requireFinancialAdmin, financialAudit } from "./patient-pricing";
 
 /** Existing financial records are unchanged; an unknown charge is NULL, never zero. */
@@ -34,12 +34,8 @@ export async function calculatePatientBookingBilling(
     // A locked/broken financial query must not suspend clinical booking indefinitely.
     await client.query("SELECT set_config('statement_timeout', '2000', true)");
     if (!savedContext) {
-      const previous = await client.query<{ id: string }>(
-        `SELECT id FROM bookings WHERE user_id = $1 AND patient_id = $2
-         AND service_id = $3 AND booking_type = 'consultation' AND status = 'completed'`,
-        [scope.hospitalAccountId, patientId, consultantId],
-      );
-      context = { appointmentSlot, completedBookingIds: previous.rows.map(row => row.id) };
+      const previous = await getCompletedPatientConsultations(scope, patientId, consultantId, client);
+      context = { appointmentSlot, completedBookingIds: previous.map(row => row.id) };
     }
     if (context.completedBookingIds === null) {
       throw new PatientFoundationError(409, "PATIENT_BILLING_HISTORY_UNAVAILABLE", "The original billing history needs Admin review.");

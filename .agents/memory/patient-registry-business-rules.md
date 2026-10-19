@@ -45,7 +45,7 @@ Follow-up classification is server-owned: same Seeker Hospital, same permanent p
 
 **Why:** Booking creation time, provider organization and manually supplied follow-up flags do not implement the finalized business rule.
 
-**How to apply:** Keep new booking classification separate from clinical review entries and follow-up access controls. Do not widen completed-only eligibility based on the timestamp alone.
+**How to apply:** Keep new booking classification separate from clinical review entries and follow-up access controls. Interpret completion using the authoritative server consultation lifecycle, consistently with the clinical screens, rather than only a saved status label. Freeze booking-time eligibility for deferred billing; later completions must not change it. Do not retrospectively reprice existing invoices.
 
 Default Seeker charges are INR 1500 First / 1250 Follow-up; default consultant payouts are INR 1000 First / 750 Follow-up. Consultant-specific payouts can differ by category. Global/hospital discounts are separate by category and use one percentage or fixed method. Future configuration changes cannot silently reprice saved consultations/invoices.
 
