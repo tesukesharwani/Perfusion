@@ -1,0 +1,28 @@
+### Task
+Fix the registration flow so that both Care Seekers and Care Providers are redirected to the **Email Verification page to enter and verify their email code before proceeding to Set Up Your Device**.
+
+**Target platform:** Mobile app only.
+
+### Issue
+**Mobile App → Home Page → Create New Account → Care Seeker / Care Provider**
+
+After completing the registration details, users receive an email verification code. However, instead of opening the Email Verification page, the app navigates directly to **Set Up Your Device**, where an **“Email Not Verified”** message and a **“Try Again”** option appear.
+
+### Expected outcome
+1. After registration details are submitted and the verification code is sent, navigate the user to the Email Verification page.
+2. Allow the user to enter the code and complete email verification.
+3. Navigate to Set Up Your Device only after the backend confirms successful email verification.
+4. Apply the correct flow to both Care Seeker and Care Provider registration.
+5. Handle invalid or expired codes and resend requests using the existing verification mechanisms.
+6. Preserve existing login, registration, device setup, authentication, and account-role behavior. Do not bypass email verification or treat sending the code as successful verification.
+
+### Before implementation
+- Trace the registration and navigation flow for both roles, from form submission through code generation, verification, and device setup.
+- Identify the root cause, including any incorrect navigation trigger, authentication-state transition, or verification-status check.
+- Identify the relevant screens, navigation handlers, APIs, and shared authentication logic.
+- Check whether any affected services or shared logic also affect the web app. Keep changes isolated to mobile wherever possible; explain any potential web impact and mitigation before proceeding.
+- Present your findings, proposed minimal fix, and impact on existing registration flows. **Wait for my explicit confirmation before modifying code.**
+
+Avoid unrelated refactoring, unnecessary dependencies, and unrequested user-facing messages. If any new message or UI element is required beyond the requested flow, present the exact wording and location for approval first.
+
+**Do not spend time testing after implementation—I will test it myself.**
