@@ -1,0 +1,95 @@
+### Task
+Plan the restoration of the previously available **custom time-slot creation feature** in Website → Admin Panel → All Bookings → Create Booking.
+
+The purpose is to let an admin schedule an immediate consultation by manually selecting a preferred appointment date and time, even when the Care Provider has not created that availability slot.
+
+**This is a planning and audit task only. Do not modify code until the findings and implementation plan are reviewed and explicitly approved.**
+
+**Target platform:** Web app — Admin Panel. Check shared backend and mobile dependencies before proposing changes.
+
+### 1. First, investigate the existing implementation
+
+Before proposing a solution:
+
+- Locate the current Create Booking form and determine why it only permits provider-created time slots.
+- Search the existing codebase, version history, and previous implementation where available to establish how custom admin-created slots worked.
+- Identify whether the original functionality was removed, restricted, or replaced, and determine the actual reason if the available evidence supports it.
+- Trace the existing booking creation flow, including appointment records, provider association, booking status, payment handling, and dashboard visibility.
+- Identify the smallest way to restore the previous capability using the existing appointment system.
+
+**Do not assume the old implementation can be recovered or that a particular root cause exists. Report only what can be established from the codebase and available evidence.**
+
+### 2. List potential issues before proposing changes
+
+Prepare an affected-party and regression-risk assessment covering the following scenarios. Determine which are relevant to the actual implementation rather than assuming every issue currently exists.
+
+| Area | Potential issue to investigate |
+|---|---|
+| Provider availability | A custom slot may overlap with an existing booking or an unavailable period. |
+| Double booking | Concurrent bookings may reserve the same provider at the same time. |
+| Date and time | Past dates, invalid times, timezone conversion, or incorrect date display may affect scheduling. |
+| Appointment association | A custom booking may fail to link the correct Care Seeker, Care Provider, or consultation record. |
+| Booking lifecycle | The appointment may receive an incorrect status or bypass existing booking rules. |
+| Care Seeker experience | The appointment may not appear correctly on the Care Seeker dashboard or in My Orders. |
+| Care Provider experience | The appointment may not appear correctly in the Care Provider dashboard or Bookings. |
+| Payment | Pay Now and Pay Later, payment records, or displayed amounts may behave differently from ordinary bookings. |
+| Existing appointments | Restoring the feature may accidentally alter existing bookings or their saved details. |
+| Shared systems | A change to a shared API, service, schema, or validation rule may affect mobile booking flows or other booking types. |
+| Security and permissions | Admin-created appointments must continue to use existing authentication and authorization rules. |
+
+For each relevant risk, explain the existing protection, what could go wrong, and how the proposed implementation would avoid introducing a regression. Clearly distinguish confirmed vulnerabilities from hypothetical risks.
+
+### 3. Define the intended behavior
+
+Develop a proposed workflow based on the existing implementation:
+
+1. The admin selects the relevant Care Seeker and Care Provider using the existing form.
+2. The admin can either select an existing provider-created slot or manually specify a custom appointment date and time.
+3. The custom option must not require a matching provider-created availability slot.
+4. The resulting appointment must be created through the existing booking system, not through a separate parallel mechanism.
+5. Existing booking status, payment handling, appointment associations, and downstream visibility must remain consistent with normal bookings.
+
+Preserve the established rules: appointment statuses remain **Scheduled** or **Completed**, and bookings must continue to appear in the appropriate Care Seeker dashboard/My Orders and Care Provider dashboard/Bookings. Existing **Pay Now / Pay Later** behavior must be preserved.
+
+Do not introduce new notifications, new access-control rules, or additional booking features as part of this task.
+
+If any of these behaviors conflict with the actual existing implementation, document the discrepancy and request clarification rather than silently changing the rules.
+
+### 4. Check affected parties and cross-platform dependencies
+
+Identify the impact on:
+
+- Admin creating the booking.
+- Care Seeker receiving the appointment.
+- Care Provider receiving the appointment.
+- Existing booking, payment, and consultation workflows.
+- Web and mobile clients using shared booking services.
+
+Pay particular attention to whether provider availability validation is enforced in the UI, API, backend service, database, or multiple layers. Do not simply remove validation globally to enable custom admin slots.
+
+If the intended behavior requires changing a shared API, backend service, database structure, or validation rule, explain why and identify the potential impact on other booking flows before recommending it.
+
+### 5. Required output before implementation
+
+Return a concise but technically specific report containing:
+
+1. **Existing behavior:** How Create Booking currently works.
+2. **Historical implementation:** What can be established about the previous custom-slot feature.
+3. **Root cause:** Why the capability is currently unavailable, if determinable.
+4. **Affected-party assessment:** Relevant failure scenarios, existing protections, and regression risks.
+5. **Proposed solution:** The smallest change that restores the intended capability.
+6. **Files and dependencies:** The components, APIs, services, and data structures likely to be affected.
+7. **Regression safeguards:** How existing bookings, availability checks, payments, dashboards, and mobile workflows will be protected.
+8. **Uncertainties:** Any missing information that must be resolved before implementation.
+
+### Strict implementation constraints
+
+- **Audit and planning only. No code, configuration, database, or dependency changes.**
+- Do not redesign the booking architecture or introduce a new booking system.
+- Do not weaken provider availability or double-booking safeguards globally.
+- Do not alter existing appointments, payment records, statuses, or role permissions.
+- Do not add unrequested messages, notifications, dialogs, or other UI elements.
+- Avoid unrelated refactoring and unnecessary exploration.
+- If the safest fix differs materially from restoring the previous feature, explain the difference and seek approval.
+
+**Stop after presenting the report and proposed plan. Wait for my explicit confirmation before implementation. Do not spend time testing after implementation—I will test it myself.**
