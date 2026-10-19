@@ -1284,3 +1284,306 @@ button.cf-follow-up {
 .clinical-case-file--in-call-chat .cf-compose {
   flex: none;
 }
+
+/* Opt-in Provider call presentation; standalone Case Files retain their styles. */
+.clinical-case-file--provider-call {
+  display: flex;
+  height: 100dvh;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--cf-paper);
+}
+
+.clinical-case-file--provider-call > .cf-topbar,
+.clinical-case-file--provider-call .cf-body > .cf-safety,
+.clinical-case-file--provider-call .cf-body > .cf-complaint {
+  display: none;
+}
+
+.clinical-case-file--provider-call > .cf-identity {
+  position: static;
+  flex: none;
+  background: var(--cf-paper);
+}
+
+.clinical-case-file--provider-call .cf-identity-inner {
+  display: flex;
+  width: 100%;
+  min-height: 62px;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.clinical-case-file--provider-call .cf-patient-title {
+  min-width: 0;
+  gap: 8px;
+}
+
+.clinical-case-file--provider-call .cf-patient-monogram {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 11px;
+  font-size: 12px;
+}
+
+.clinical-case-file--provider-call .cf-patient-heading,
+.clinical-case-file--provider-call .cf-name-trigger {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.clinical-case-file--provider-call .cf-patient-heading h1 {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clinical-case-file--provider-call .cf-patient-meta {
+  display: block;
+  overflow: hidden;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clinical-case-file--provider-call .cf-meta-dot {
+  margin-inline: 4px;
+}
+
+.clinical-case-file--provider-call .cf-identity-actions {
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px 8px;
+  max-width: 155px;
+}
+
+.clinical-case-file--provider-call .cf-identity-actions .cf-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 0;
+  font-size: 10px;
+}
+
+.clinical-case-file--provider-call .cf-follow-up {
+  min-height: 24px;
+  margin: 0;
+  padding: 3px 7px;
+  font-size: 10px;
+}
+
+.clinical-case-file--provider-call .cf-body {
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 0%;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+  margin: 0;
+  padding: 6px 0 0;
+}
+
+.clinical-case-file--provider-call .cf-call-context {
+  display: flex;
+  min-width: 0;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-inline: 10px;
+  padding: 7px 9px;
+  border: 1px solid var(--cf-line);
+  border-radius: 10px;
+  color: var(--cf-ink);
+  background: var(--cf-paper);
+  text-align: left;
+}
+
+.clinical-case-file--provider-call .cf-call-complaint {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+}
+
+.clinical-case-file--provider-call .cf-call-complaint strong {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clinical-case-file--provider-call .cf-call-complaint .cf-eyebrow {
+  font-size: 8px;
+  letter-spacing: .07em;
+}
+
+.clinical-case-file--provider-call .cf-call-safety {
+  display: grid;
+  min-width: 0;
+  max-width: 42%;
+  gap: 3px;
+  color: var(--cf-plum);
+  font-size: 9px;
+}
+
+.clinical-case-file--provider-call .cf-call-safety > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clinical-case-file--provider-call .cf-call-safety svg {
+  display: inline;
+  margin-right: 3px;
+  vertical-align: -2px;
+}
+
+.clinical-case-file--provider-call .cf-vitals-dock {
+  position: relative;
+  top: auto;
+  flex: none;
+  margin: 0 10px;
+  box-shadow: none;
+}
+
+.clinical-case-file--provider-call .cf-vitals-click {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  gap: 0;
+  padding: 8px 9px;
+}
+
+.clinical-case-file--provider-call .cf-vitals-main {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 5px 8px;
+}
+
+.clinical-case-file--provider-call .cf-vitals-primary {
+  min-width: 0;
+  padding-right: 7px;
+}
+
+.clinical-case-file--provider-call .cf-vitals-primary .cf-eyebrow {
+  font-size: 8px;
+  letter-spacing: .04em;
+}
+
+.clinical-case-file--provider-call .cf-vitals-primary strong {
+  font-size: 15px;
+}
+
+.clinical-case-file--provider-call .cf-vital-metrics {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 8px;
+}
+
+.clinical-case-file--provider-call .cf-vital-metric {
+  min-width: 0;
+}
+
+.clinical-case-file--provider-call .cf-vital-metric > span {
+  font-size: 9px;
+}
+
+.clinical-case-file--provider-call .cf-vital-metric strong {
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  white-space: normal;
+}
+
+.clinical-case-file--provider-call .cf-vital-foot {
+  grid-column: 1 / -1;
+  width: auto;
+  margin-right: 76px;
+  overflow: hidden;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clinical-case-file--provider-call .cf-vitals-controls {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  margin: 0;
+}
+
+.clinical-case-file--provider-call .cf-chart-link {
+  min-height: 24px;
+  padding: 3px 5px;
+  font-size: 10px;
+}
+
+.clinical-case-file--provider-call .cf-grid,
+.clinical-case-file--provider-call .cf-grid > .cf-panel {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 0%;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+}
+
+.clinical-case-file--provider-call .cf-grid > .cf-panel {
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.clinical-case-file--provider-call .cf-panel-head {
+  min-height: 32px;
+  flex: none;
+  padding: 8px 12px;
+}
+
+.clinical-case-file--provider-call .cf-panel-head h2 {
+  font-size: 13px;
+}
+
+.clinical-case-file--provider-call .cf-panel-head p {
+  display: none;
+}
+
+.clinical-case-file--provider-call .cf-feed {
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 0%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: #ddcec6 transparent;
+}
+
+.clinical-case-file--provider-call .cf-compose {
+  flex: none;
+  padding: 8px 10px;
+  background: var(--cf-paper);
+}
+
+.clinical-case-file--provider-call .cf-compose textarea {
+  min-height: 42px;
+  max-height: 84px;
+  font-size: 12px;
+}
+
+.clinical-case-file--provider-call .cf-message,
+.clinical-case-file--provider-call .cf-advisory-card,
+.clinical-case-file--provider-call .cf-attachment {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

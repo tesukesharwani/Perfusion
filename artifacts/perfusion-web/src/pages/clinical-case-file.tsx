@@ -47,7 +47,7 @@ import {
 } from "lucide-react";
 import "./clinical-case-file.css";
 
-type DialogView = "summary" | "profile" | "flowsheet" | "vitals" | "advisory" | "callback" | "source" | null;
+type DialogView = "summary" | "profile" | "history" | "flowsheet" | "vitals" | "advisory" | "callback" | "source" | null;
 type FeedItem =
   | { type: "message"; id: string; at: string; message: CaseFileMessage }
   | { type: "upload"; id: string; at: string; upload: ChatAttachmentUploadItem }
@@ -177,6 +177,13 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
   const { toast } = useToast();
   const [, navigate] = useLocation();
   const [dialog, setDialog] = useState<DialogView>(null);
+  const [providerCallEmbed] = useState(() => {
+    if (typeof window === "undefined" || window.parent === window) return false;
+    const params = new URLSearchParams(window.location.search);
+    return window.name === "perfusion-clinical-workspace"
+      && params.get("clinicalEmbed") === "1"
+      && params.get("callWorkspace") === "provider";
+  });
   const [inCallChatFocused, setInCallChatFocused] = useState(() => {
     if (typeof window === "undefined") return false;
     const params = new URLSearchParams(window.location.search);
@@ -222,6 +229,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
   const lastMessageIdRef = useRef<string | null>(null);
   const isProvider = user?.role === "provider" && isConsultantProvider;
   const isSeeker = user?.role === "care_seeker";
+  const inCallProviderWorkspace = isProvider && providerCallEmbed;
   const returnPath = isProvider ? "/provider/bookings" : "/user/orders";
   const rawBookingId = useMemo(() => {
     try {
@@ -658,9 +666,59 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
     }
     return `/case-file/${encodeURIComponent(recordId)}?${params.toString()}`;
   };
+  const patientHistoryPanel = (
+    <section className="cf-panel">
+      <div className="cf-panel-head"><div><h2>Patient profile</h2><p>Longitudinal record linked to this identity.</p></div><UserRound size={17} className="text-[#7A2E4D]" /></div>
+      <div className="cf-history-list">
+        {consultations.length === 0 && !patientRecordQuery.isLoading && !patientRecordQuery.isError && (
+          <div className="cf-empty">No past linked consultations were returned.</div>
+        )}
+        {patientRecordQuery.isLoading && <div className="grid gap-3 p-4"><div className="cf-skeleton-line w-3/4" /><div className="cf-skeleton-line w-1/2" /></div>}
+        {patientRecordQuery.isError && (
+          <div className="cf-inline-error" role="alert">
+            Past records could not be loaded.
+            <br /><button className="cf-retry" type="button" onClick={() => void patientRecordQuery.refetch()}>Retry patient records</button>
+          </div>
+        )}
+        {!patientRecordQuery.isError && consultations.map((record) => (
+          <article className="cf-history-item" key={record.id}>
+            <Link
+              href={historyLink(record.id)}
+              className="cf-history-link"
+              target={inCallProviderWorkspace ? "_blank" : undefined}
+              rel={inCallProviderWorkspace ? "noopener noreferrer" : undefined}
+            >
+              <strong>{record.serviceName}{record.providerName ? ` · ${record.providerName}` : ""}</strong>
+              <span className="cf-history-meta">
+                <span>{formatDate(recordDate(record), "date")}</span>
+                <span>·</span>
+                <span>{record.consultationId || "Consultation ID not recorded"}</span>
+                <span className="cf-status-tag">{visibleStatus(record.status)}</span>
+              </span>
+            </Link>
+            {record.advisories.length > 0 && (
+              <div className="cf-history-advisories">
+                <strong>Clinical Advisory · {record.advisories.length} signed {record.advisories.length === 1 ? "entry" : "entries"}</strong>
+                <p>{record.advisories[record.advisories.length - 1].narrative}</p>
+                {record.advisories[record.advisories.length - 1].documentAttachments?.map((file) => (
+                  <PrivateAttachmentButton key={file.id} bookingId={record.id} attachmentId={file.id} filename={file.originalFilename} />
+                ))}
+              </div>
+            )}
+            <span className="inline-flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[.1em] text-[#8C7A75]"><LockKeyhole size={10} /> Read-only history</span>
+          </article>
+        ))}
+        {patientRecordQuery.hasNextPage && <button className="cf-load-more my-3" type="button" onClick={() => void patientRecordQuery.fetchNextPage()} disabled={patientRecordQuery.isFetchingNextPage}>{patientRecordQuery.isFetchingNextPage ? "Loading…" : "Load more records"}</button>}
+      </div>
+      <div className="cf-scope-note">{recordsScopeCopy(patientRecord?.scope)}</div>
+      <button className="cf-footer-link w-full text-left" type="button" onClick={() => setDialog("profile")}>
+        <span>View patient profile & all recorded details</span><ArrowUpRight size={15} />
+      </button>
+    </section>
+  );
 
   return (
-    <div className={`clinical-case-file${inCallChatFocused ? " clinical-case-file--in-call-chat" : ""}`}>
+    <div className={`clinical-case-file${inCallChatFocused && !inCallProviderWorkspace ? " clinical-case-file--in-call-chat" : ""}${inCallProviderWorkspace ? " clinical-case-file--provider-call" : ""}`}>
       <header className="cf-topbar">
         <div className="flex min-w-0 items-center gap-8">
           <Link href={returnPath} className="cf-brand" aria-label="Back to consultations">
@@ -698,6 +756,12 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
             </div>
           </div>
           <div className="cf-identity-actions">
+            {inCallProviderWorkspace && (
+              <>
+                <button type="button" className="cf-text-button" onClick={() => setDialog("profile")}><UserRound size={14} /> Profile</button>
+                <button type="button" className="cf-text-button" onClick={() => setDialog("history")}><FileText size={14} /> History</button>
+              </>
+            )}
             {isProvider && (
               caps?.canToggleFollowUp ? (
                 <button type="button" className="cf-follow-up" data-state={isCurrentlyOngoing ? "ongoing" : "paused"} onClick={toggleFollowUp} disabled={followUpMutation.isPending} aria-label={`Follow-up ${isCurrentlyOngoing ? "ongoing" : "paused"}; tap to ${isCurrentlyOngoing ? "pause" : "resume"}`}>
@@ -707,7 +771,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
                 <span className="cf-follow-up" data-state={isCurrentlyOngoing ? "ongoing" : "paused"} title="Follow-up access status">{isCurrentlyOngoing ? "Ongoing" : "Paused"}</span>
               )
             )}
-            {isProvider && (
+            {isProvider && !inCallProviderWorkspace && (
               <>
                 <button type="button" className="cf-call-action cf-call-action--voice" title={callReason || "Call patient"} aria-label={callReason || "Call patient"} onClick={() => void startCall("voice")} disabled={!callAvailable || callStarting}>
                   <Phone size={14} /> {callStarting ? "Calling…" : "Call"}
@@ -740,6 +804,20 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
               </button>
             )}
           </section>
+        )}
+
+        {inCallProviderWorkspace && (
+          <button type="button" className="cf-call-context" onClick={() => setDialog("summary")} aria-label="Open Clinical Summary, allergies and comorbidities">
+            <span className="cf-call-complaint" title={caseFile.summary.presentingComplaint || undefined}>
+              <span className="cf-eyebrow">Presenting complaint</span>
+              <strong>{caseFile.summary.presentingComplaint?.trim() || "No presenting complaint recorded for this consultation."}</strong>
+            </span>
+            <span className="cf-call-safety" title={`Allergies: ${allergies.join(", ") || (caseFile.booking.patientAllergyNotSpecified ? "Not specified" : "No allergies recorded")}. Comorbidities: ${comorbidities.join(", ") || "None recorded"}.`}>
+              <span><AlertCircle size={12} /> {allergies.join(", ") || (caseFile.booking.patientAllergyNotSpecified ? "Allergies not specified" : "No allergies recorded")}</span>
+              <span><Heart size={12} /> {comorbidities.join(", ") || "No comorbidities recorded"}</span>
+            </span>
+            <ChevronRight size={14} className="shrink-0" />
+          </button>
         )}
 
         <section className="cf-safety" aria-label="Safety information">
@@ -945,51 +1023,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
             )}
           </section>
 
-          <aside className="cf-aside-stack">
-            <section className="cf-panel">
-              <div className="cf-panel-head"><div><h2>Patient profile</h2><p>Longitudinal record linked to this identity.</p></div><UserRound size={17} className="text-[#7A2E4D]" /></div>
-              <div className="cf-history-list">
-                {consultations.length === 0 && !patientRecordQuery.isLoading && !patientRecordQuery.isError && (
-                  <div className="cf-empty">No past linked consultations were returned.</div>
-                )}
-                {patientRecordQuery.isLoading && <div className="grid gap-3 p-4"><div className="cf-skeleton-line w-3/4" /><div className="cf-skeleton-line w-1/2" /></div>}
-                {patientRecordQuery.isError && (
-                  <div className="cf-inline-error" role="alert">
-                    Past records could not be loaded.
-                    <br /><button className="cf-retry" type="button" onClick={() => void patientRecordQuery.refetch()}>Retry patient records</button>
-                  </div>
-                )}
-                {!patientRecordQuery.isError && consultations.map((record) => (
-                  <article className="cf-history-item" key={record.id}>
-                    <Link href={historyLink(record.id)} className="cf-history-link">
-                      <strong>{record.serviceName}{record.providerName ? ` · ${record.providerName}` : ""}</strong>
-                      <span className="cf-history-meta">
-                        <span>{formatDate(recordDate(record), "date")}</span>
-                        <span>·</span>
-                        <span>{record.consultationId || "Consultation ID not recorded"}</span>
-                        <span className="cf-status-tag">{visibleStatus(record.status)}</span>
-                      </span>
-                    </Link>
-                    {record.advisories.length > 0 && (
-                      <div className="cf-history-advisories">
-                        <strong>Clinical Advisory · {record.advisories.length} signed {record.advisories.length === 1 ? "entry" : "entries"}</strong>
-                        <p>{record.advisories[record.advisories.length - 1].narrative}</p>
-                        {record.advisories[record.advisories.length - 1].documentAttachments?.map((file) => (
-                          <PrivateAttachmentButton key={file.id} bookingId={record.id} attachmentId={file.id} filename={file.originalFilename} />
-                        ))}
-                      </div>
-                    )}
-                    <span className="inline-flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[.1em] text-[#8C7A75]"><LockKeyhole size={10} /> Read-only history</span>
-                  </article>
-                ))}
-                {patientRecordQuery.hasNextPage && <button className="cf-load-more my-3" type="button" onClick={() => void patientRecordQuery.fetchNextPage()} disabled={patientRecordQuery.isFetchingNextPage}>{patientRecordQuery.isFetchingNextPage ? "Loading…" : "Load more records"}</button>}
-              </div>
-              <div className="cf-scope-note">{recordsScopeCopy(patientRecord?.scope)}</div>
-              <button className="cf-footer-link w-full text-left" type="button" onClick={() => setDialog("profile")}>
-                <span>View patient profile & all recorded details</span><ArrowUpRight size={15} />
-              </button>
-            </section>
-          </aside>
+          {!inCallProviderWorkspace && <aside className="cf-aside-stack">{patientHistoryPanel}</aside>}
         </div>
       </main>
 
@@ -1006,6 +1040,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
               <DialogPrimitive.Title className="cf-modal-title">
                 {dialog === "summary" ? "Clinical Summary" :
                   dialog === "profile" ? "Patient Profile" :
+                    dialog === "history" ? "Consultation History" :
                     dialog === "flowsheet" ? "Vitals flowsheet" :
                       dialog === "vitals" ? "Add vitals" :
                         dialog === "advisory" ? "Clinical Advisory" :
@@ -1031,6 +1066,10 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
                 <div className="cf-summary-section"><h3>Submitted By</h3><p>{hospital} · {caseFile.summary.submittedByUserId ? "Submitter identity recorded" : "Submitter not recorded"}{caseFile.summary.submittedAt ? ` · ${formatDate(caseFile.summary.submittedAt)}` : ""}</p></div>
                 <div className="cf-modal-actions"><button className="cf-primary-button" type="button" onClick={() => setDialog("profile")}>View Patient Profile & Past Records <ChevronRight size={14} /></button></div>
               </div>
+            )}
+
+            {dialog === "history" && inCallProviderWorkspace && (
+              <div className="cf-modal-body">{patientHistoryPanel}</div>
             )}
 
             {dialog === "profile" && (

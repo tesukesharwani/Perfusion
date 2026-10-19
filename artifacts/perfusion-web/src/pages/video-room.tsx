@@ -42,7 +42,26 @@ type VideoRoomBooking = Booking & {
   otherParticipantName?: string | null;
 };
 
-function InCallWorkspaceLinks({ bookingId, children }: { bookingId: string; children?: React.ReactNode }) {
+function InCallWorkspaceLinks({ bookingId, children, providerCaseFile = false }: {
+  bookingId: string;
+  children?: React.ReactNode;
+  providerCaseFile?: boolean;
+}) {
+  if (providerCaseFile) {
+    const path = `/case-file/${encodeURIComponent(bookingId)}`;
+    return (
+      <iframe
+        name="perfusion-clinical-workspace"
+        title="Case File for this consultation"
+        src={`${(import.meta.env.BASE_URL || "/").replace(/\/$/, "")}${path}?clinicalEmbed=1&callWorkspace=provider`}
+        className="provider-call-case-file-frame"
+      />
+    );
+  }
+  return <LegacyInCallWorkspaceLinks bookingId={bookingId}>{children}</LegacyInCallWorkspaceLinks>;
+}
+
+function LegacyInCallWorkspaceLinks({ bookingId, children }: { bookingId: string; children?: React.ReactNode }) {
   const [workspace, setWorkspace] = useState("reports");
   const [firstClinicalTab, setFirstClinicalTab] = useState<string | null>(null);
   const clinicalFrame = useRef<HTMLIFrameElement>(null);
@@ -1094,12 +1113,12 @@ export default function VideoRoomPage() {
               touchAction: "pan-y",
             }}
           >
-            {booking && <InCallWorkspaceLinks bookingId={booking.id} />}
-            <div className="px-3 py-2.5 flex items-center gap-2 text-sm font-semibold border-b bg-muted/40">
+            {booking && <InCallWorkspaceLinks bookingId={booking.id} providerCaseFile={providerConsultationCall} />}
+            {!providerConsultationCall && <div className="px-3 py-2.5 flex items-center gap-2 text-sm font-semibold border-b bg-muted/40">
               <FileText className="h-4 w-4 text-muted-foreground" />
               Patient Reports &amp; Documents
-            </div>
-            {booking && (
+            </div>}
+            {booking && !providerConsultationCall && (
               <ClinicalPanel
                 booking={booking}
                 isProvider={isProvider}
@@ -1284,7 +1303,7 @@ export default function VideoRoomPage() {
   const isSummaryConfirmed = !!(booking as any)?.prescriptionApprovedAt;
 
   return (
-    <div className={`${providerConsultationCallClass}flex h-screen flex-col bg-background`}>
+    <div className={`${providerConsultationCallClass}${providerConsultationCall ? `provider-call-connected${panelOpen ? " provider-call--case-file-open" : ""} ` : ""}flex h-screen flex-col bg-background`}>
       <header className="flex items-center justify-between border-b px-4 py-3 shrink-0">
         <div className="flex items-center gap-4">
           <Link href={returnTo}>
@@ -1340,7 +1359,7 @@ export default function VideoRoomPage() {
       </header>
 
       {/* Main area: video + clinical panel side by side */}
-      <div className="flex flex-1 overflow-hidden">
+      <div className="provider-call-main flex flex-1 overflow-hidden">
         {/* Video */}
         <div
           ref={containerRef}
@@ -1390,9 +1409,12 @@ export default function VideoRoomPage() {
         </div>
 
         {/* Clinical panel */}
-        {panelOpen && booking && (
-          <div className="flex min-h-0 w-full flex-col lg:w-auto">
-            <InCallWorkspaceLinks bookingId={booking.id}>
+        {booking && (panelOpen || providerConsultationCall) && (
+          <div
+            className={`flex min-h-0 w-full flex-col lg:w-auto${providerConsultationCall ? " provider-call-case-file-panel" : ""}`}
+            style={!panelOpen ? { display: "none" } : undefined}
+          >
+            <InCallWorkspaceLinks bookingId={booking.id} providerCaseFile={providerConsultationCall}>
             <ClinicalPanel
               booking={booking}
               isProvider={isProvider}
