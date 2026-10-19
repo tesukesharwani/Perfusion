@@ -39,8 +39,8 @@ The remaining Web milestones are UI-only; do not continue the previously approve
 
 **How to apply:** Reuse current APIs and existing actions. Keep booking, availability, pricing, call routing, permissions, Mobile and Admin behavior intact; flag missing functionality rather than implementing it.
 
-The proposed unified in-call Case File workspace is scoped only to the Web audio/video-call side panel, for both Seeker and Provider. Standalone Case Files and Mobile must retain their existing presentation. Show a design preview and obtain approval before live integration.
+The unified in-call Case File workspace is scoped only to the Web audio/video-call side panel, for both Seeker and Provider. Standalone Case Files and Mobile must retain their existing presentation. The user approved the layout with patient context and vitals above the conversation and a fixed message composer; layout approval alone does not authorize live integration.
 
-**Why:** The user wants to replace competing in-call workspace buttons with the existing Case File, but explicitly distinguished this from redesigning Case Files elsewhere. Their reference image guides placement, not a replacement visual theme.
+**Why:** The user wants to replace competing in-call workspace buttons with the existing Case File, but explicitly distinguished this from redesigning Case Files elsewhere and chose “Approve the layout only.” Their reference image guides placement, not a replacement visual theme.
 
 **How to apply:** Use a call-only presentation boundary while retaining the existing clinical data sources, backend behavior and role-specific capabilities. Prototype with disconnected sample data; do not interpret design review as permission to change calling or clinical functionality.
