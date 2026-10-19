@@ -159,6 +159,7 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
   const seekerNeedsCallbackDevice = Boolean(
     user &&
     user.role === "care_seeker" &&
+    !user.needsVerification &&
     !user.needsProfile &&
     user.approvalStatus === "approved",
   );
@@ -182,6 +183,7 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
     "/forgot-password",
   ];
   const isRecoveryFlow = pathname === "/forgot-password";
+  const emailVerificationPending = Boolean(user?.needsVerification);
   const onboardingPaths = [
     ...publicPaths,
     "/complete-profile",
@@ -197,6 +199,12 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
   if (!loading && !waitingForCallbackDevice && pathname !== "/privacy-policy") {
     if (!user && !publicPaths.includes(pathname)) {
       redirectHref = "/login";
+    } else if (!isRecoveryFlow && emailVerificationPending) {
+      // Keep the existing Back to sign in action usable. All other onboarding
+      // and protected destinations must wait for server-confirmed verification.
+      if (pathname !== "/verify-email" && pathname !== "/login") {
+        redirectHref = "/verify-email";
+      }
     } else if (
       !isRecoveryFlow &&
       user?.needsProfile &&
@@ -242,6 +250,7 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
     pathname !== "/privacy-policy" &&
     !waitingForCallbackDevice &&
     user &&
+    !emailVerificationPending &&
     !user.needsProfile &&
     user.approvalStatus === "approved" &&
     !providerNeedsAgreement &&

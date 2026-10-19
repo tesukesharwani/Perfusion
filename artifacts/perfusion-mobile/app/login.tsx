@@ -32,9 +32,12 @@ export default function LoginScreen() {
 
   const routeAfterLogin = (authenticatedUser: {
     needsProfile: boolean;
+    needsVerification: boolean;
     approvalStatus?: string;
   }) => {
-    if (authenticatedUser.needsProfile) {
+    if (authenticatedUser.needsVerification) {
+      router.replace("/verify-email");
+    } else if (authenticatedUser.needsProfile) {
       router.replace("/complete-profile");
     } else if (
       authenticatedUser.approvalStatus === "pending" ||

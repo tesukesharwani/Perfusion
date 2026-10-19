@@ -76,6 +76,8 @@ export interface User {
   lastName?: string;
   approvalStatus?: string;
   requiresAgreement?: boolean;
+  emailVerified: boolean;
+  needsVerification: boolean;
   phone?: string;
   hospitalName?: string;
   hospitalAddress?: string;
@@ -172,6 +174,9 @@ function normalizeUser(data: Record<string, unknown>): User {
     lastName: lastName || undefined,
     approvalStatus,
     requiresAgreement: data.requiresAgreement === true,
+    emailVerified: data.emailVerified === true,
+    needsVerification: role !== "admin" && !googleAccount
+      && (data.needsVerification === true || data.emailVerified !== true),
     phone: typeof data.phone === "string" ? data.phone : undefined,
     hospitalName,
     hospitalAddress,
@@ -230,6 +235,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const sessionEpoch = useRef(0);
   const agreementAcceptanceRevision = useRef(0);
+  const emailVerificationRevision = useRef(0);
   const currentUser = useRef<User | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -239,6 +245,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshCallbackDevices = async () => {
     const epoch = sessionEpoch.current;
+    if (currentUser.current?.needsVerification) {
+      setCallbackDevices([]);
+      setCallbackDevicesError(null);
+      setCallbackDevicesLoading(false);
+      return;
+    }
     setCallbackDevicesLoading(true);
     setCallbackDevicesError(null);
     try {
@@ -299,6 +311,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(authenticatedUser);
     if (
       authenticatedUser.role !== "care_seeker" ||
+      authenticatedUser.needsVerification ||
       authenticatedUser.needsProfile ||
       authenticatedUser.approvalStatus !== "approved"
     ) {
@@ -315,6 +328,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshUser = async () => {
     const epoch = sessionEpoch.current;
     const acceptanceRevision = agreementAcceptanceRevision.current;
+    const verificationRevision = emailVerificationRevision.current;
     try {
       const res = await apiFetch("/api/auth/user");
       if (epoch !== sessionEpoch.current) return;
@@ -323,6 +337,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (epoch !== sessionEpoch.current) return;
         // An older refresh must not restore "pending" after a successful signature.
         if (acceptanceRevision !== agreementAcceptanceRevision.current && data.id === currentUser.current?.id) {
+          data.requiresAgreement = currentUser.current?.requiresAgreement;
+        }
+        // A refresh started before verification must not undo the acknowledged
+        // result or replace its freshly reconciled agreement requirements.
+        if (verificationRevision !== emailVerificationRevision.current && data.id === currentUser.current?.id) {
+          data.emailVerified = currentUser.current?.emailVerified;
+          data.needsVerification = currentUser.current?.needsVerification;
           data.requiresAgreement = currentUser.current?.requiresAgreement;
         }
         await applyAuthenticatedUser(data);
@@ -548,6 +569,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const verifyEmail = async (code: string) => {
+    const epoch = sessionEpoch.current;
+    const account = currentUser.current;
+    if (!account) throw new Error("Verification failed.");
     const res = await apiFetch("/api/auth/verify-email", {
       method: "POST",
       body: JSON.stringify({ code }),
@@ -556,7 +580,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!res.ok) {
       throw new Error(typeof data.message === "string" ? data.message : "Verification failed");
     }
-    await applyAuthenticatedUser(data);
+    if (data.id !== account.id || data.emailVerified !== true) {
+      throw new Error("Verification failed.");
+    }
+    // The verification response lacks agreement metadata. Refresh it before
+    // proceeding; on a temporary failure keep approved Providers fail-closed.
+    let verifiedUser: Record<string, unknown> = {
+      ...data,
+      needsVerification: false,
+      requiresAgreement: account.requiresAgreement === true
+        || (data.role === "provider" && data.approvalStatus === "approved"),
+    };
+    let sessionExpired = false;
+    try {
+      const accountResponse = await apiFetch("/api/auth/user");
+      sessionExpired = accountResponse.status === 401;
+      if (accountResponse.ok) {
+        const latest = await accountResponse.json() as Record<string, unknown>;
+        if (latest.id === account.id && latest.emailVerified === true) {
+          verifiedUser = { ...latest, needsVerification: false };
+        }
+      }
+    } catch {
+      // Verification already succeeded: do not require reusing a consumed code.
+    }
+    if (epoch !== sessionEpoch.current || currentUser.current?.id !== account.id) {
+      throw new Error("Verification failed.");
+    }
+    if (sessionExpired) {
+      await refreshUser();
+      throw new Error("Verification failed.");
+    }
+    emailVerificationRevision.current += 1;
+    await applyAuthenticatedUser(verifiedUser);
   };
 
   const resendVerification = async () => {
