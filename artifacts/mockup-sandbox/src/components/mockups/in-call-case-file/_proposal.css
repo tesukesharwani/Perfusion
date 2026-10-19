@@ -38,6 +38,15 @@
 .pcf-end-call { background:#b53c3c;border-color:#b53c3c;transform:rotate(135deg); }
 .pcf-casefile { min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;border-left:1px solid var(--pf-line);background:#fff; }
 .pcf-case-head { flex:none;min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:9px;padding:10px 15px;border-bottom:1px solid var(--pf-line); }
+.pcf-app .pcf-case-head { min-height:56px;padding:7px 12px; }
+.pcf-app .pcf-complaint { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:6px 9px; }
+.pcf-app .pcf-complaint .pcf-kicker { grid-column:1;grid-row:1; }
+.pcf-app .pcf-complaint strong { grid-column:1;grid-row:2;font-size:11px; }
+.pcf-app .pcf-complaint .pcf-risk { grid-column:2;grid-row:1 / 3;align-self:center;max-width:125px; }
+.pcf-app .pcf-vitals { gap:3px;padding:6px 9px; }
+.pcf-app .pcf-chat-heading { min-height:32px;padding:7px 12px; }
+.pcf-app .pcf-chat-heading div>span,.pcf-app .pcf-chat-heading .pcf-sample-pill { display:none; }
+.pcf-app .pcf-compose textarea { height:42px;min-height:42px; }
 .pcf-patient { min-width:0;display:flex;align-items:center;gap:10px; }
 .pcf-monogram { width:38px;height:38px;flex:none;display:grid;place-items:center;border:1px solid #e3c5d3;border-radius:12px;background:var(--pf-plum-tint);color:var(--pf-plum);font:700 13px var(--pf-font-display); }
 .pcf-patient-copy { min-width:0; }.pcf-name { display:flex;align-items:center;gap:3px;padding:0;border:0;background:transparent;font:700 14px var(--pf-font-display);text-align:left; }

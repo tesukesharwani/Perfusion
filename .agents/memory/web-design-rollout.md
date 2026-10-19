@@ -43,4 +43,4 @@ The unified in-call Case File workspace is scoped only to the Web audio/video-ca
 
 **Why:** The user wants to replace competing in-call workspace buttons with the existing Case File, but explicitly distinguished this from redesigning Case Files elsewhere and chose “Approve the layout only.” Their reference image guides placement, not a replacement visual theme.
 
-**How to apply:** Use a call-only presentation boundary while retaining the existing clinical data sources, backend behavior and role-specific capabilities. Prototype with disconnected sample data; do not interpret design review as permission to change calling or clinical functionality.
+**How to apply:** Use a call-only presentation boundary while retaining the existing clinical data sources, backend behavior and role-specific capabilities. No backend changes are authorized for this redesign. Keep patient context and vitals compact so the independently scrolling chat receives most of the panel height on laptops, with the composer always accessible. Prototype with disconnected sample data; do not interpret design review as permission to change calling or clinical functionality.

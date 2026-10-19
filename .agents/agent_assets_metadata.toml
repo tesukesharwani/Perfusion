@@ -229,3 +229,31 @@ mtime_ms = 1791456632338
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/a8036ed8-3043-4376-ac4e-19f705293c7d/ee7c2e77-1c6c-4e5a-b5b9-49e51832355a"
 storage_version_token = "1791456828042832"
 content_type = "text/plain"
+
+[[outputs]]
+id = "-WGAoItGmaDvwz4iw7Juy"
+uri = "file://attached_assets/perfusion-web-call-provider-preview.jpg"
+type = "image"
+title = "Provider call screen — laptop preview"
+description = "Design only at 1366 × 768: compact patient details and vitals, scrolling conversation, fixed typing bar and existing Provider Advise action. Sample data; no live call."
+logical_id = "f7ebf5cf-57c3-452d-a43c-fbfe0fb774a9"
+content_hash = "sha256:3f880d3850bdd7ea75764b5221db7f135613df873ce1914584203d84ddb05548"
+size = 69161
+mtime_ms = 1792420006044
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/f7ebf5cf-57c3-452d-a43c-fbfe0fb774a9/7a87e0db-cb2d-4b38-8a70-e3293bd93d60"
+storage_version_token = "1792420055887476"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "QFNgJFcuqR_Vyn41HjNJD"
+uri = "file://attached_assets/perfusion-web-call-seeker-preview.jpg"
+type = "image"
+title = "Seeker call screen — laptop preview"
+description = "Design only at 1366 × 768: the same Case File arrangement with Seeker controls, including Add Vitals. Sample data; no live call."
+logical_id = "93079bdd-9afc-4972-b204-baa0a04de588"
+content_hash = "sha256:20e994b467115ddd30f790797549dc9be795dfcf562759a4a272f6c674915ec1"
+size = 67634
+mtime_ms = 1792420009892
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/93079bdd-9afc-4972-b204-baa0a04de588/d8b443cc-08ff-463f-ac43-e07623ab3028"
+storage_version_token = "1792420058066658"
+content_type = "image/jpeg"
