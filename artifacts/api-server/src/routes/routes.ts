@@ -6029,6 +6029,41 @@ export async function registerRoutes(
     let callbackDeviceGuardClient: PoolClient | null = null;
     try {
       const bookingData: any = { ...req.body };
+      // Only the consolidated Admin consultation form uses these structured
+      // inputs. Legacy Admin callers retain their Clinical Summary contract.
+      const structuredConsultation = bookingData.bookingType === "consultation"
+        && Object.prototype.hasOwnProperty.call(req.body, "presentingComplaint");
+      const adminBookableDate = bookingData.bookableStart;
+      const adminBookableTime = bookingData.start;
+      const adminClinicalFields = structuredConsultation ? {
+        comorbidities: normalizeComorbidities(typeof req.body.comorbidities === "string" ? req.body.comorbidities : undefined),
+        presentingComplaint: typeof req.body.presentingComplaint === "string" ? req.body.presentingComplaint.trim() : "",
+        presentIllness: null,
+      } : undefined;
+      if (structuredConsultation) {
+        for (const field of ["presentingComplaint", "comorbidities", "examination", "investigations", "provisionalDiagnosis", "uhidIpNumber", "patientAllergies"]) {
+          if (req.body[field] != null && typeof req.body[field] !== "string") {
+            return res.status(400).json({ message: `${field} must be text.` });
+          }
+        }
+        if (!adminClinicalFields!.presentingComplaint) return res.status(400).json({ message: "Presenting Complaint is required" });
+        if (typeof bookingData.patientAllergyNotSpecified !== "boolean") return res.status(400).json({ message: "Specify allergy status." });
+        if (!bookingData.patientAllergyNotSpecified && !bookingData.patientAllergies?.trim()) return res.status(400).json({ message: "Allergies are required when not marked as unspecified." });
+        if (bookingData.patientWeight != null && (typeof bookingData.patientWeight !== "number" || !Number.isFinite(bookingData.patientWeight) || bookingData.patientWeight <= 0)) {
+          return res.status(400).json({ message: "Weight must be greater than zero." });
+        }
+        if (typeof adminBookableDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(adminBookableDate)
+          || typeof adminBookableTime !== "string" || !/^\d{2}:\d{2}$/.test(adminBookableTime)) {
+          return res.status(400).json({ message: "Select an available dated consultation slot." });
+        }
+        delete bookingData.comorbidities;
+        delete bookingData.presentingComplaint;
+        delete bookingData.presentIllness;
+        delete bookingData.bookableStart;
+        delete bookingData.start;
+        // The form mirrors Mobile's Pay Later journey, not an Admin payment edit.
+        bookingData.paymentMethod = "pay_later";
+      }
       if (bookingData.bookingType === "consultation" && !bookingData.userId) {
         return res.status(400).json({ message: "userId (Care Seeker) is required" });
       }
@@ -6049,8 +6084,13 @@ export async function registerRoutes(
         if (!bookingData.userId)      return res.status(400).json({ message: "userId (Care Seeker) is required" });
         if (!bookingData.serviceId)   return res.status(400).json({ message: "serviceId (Consultant) is required" });
         if (!bookingData.patientName?.trim()) return res.status(400).json({ message: "Patient name is required" });
-        if (patientPlan ? bookingData.patientAge == null : !bookingData.patientAge) return res.status(400).json({ message: "Patient age is required" });
-        if (!bookingData.clinicalSummary?.trim()) return res.status(400).json({ message: "Clinical summary is required" });
+        if (patientPlan || structuredConsultation ? bookingData.patientAge == null : !bookingData.patientAge) return res.status(400).json({ message: "Patient age is required" });
+        if (!structuredConsultation && !bookingData.clinicalSummary?.trim()) return res.status(400).json({ message: "Clinical summary is required" });
+        if (structuredConsultation && (
+          !Number.isInteger(bookingData.patientAge) || bookingData.patientAge < 0 || bookingData.patientAge > 150
+          || !["male", "female", "other"].includes(bookingData.patientGender)
+          || typeof bookingData.patientContact !== "string" || !bookingData.patientContact.trim()
+        )) return res.status(400).json({ message: "Patient age, sex, and contact number are required." });
 
         // ── Validate seeker ───────────────────────────────────────────────────
         const seeker = await storage.getUserById(bookingData.userId);
@@ -6094,6 +6134,33 @@ export async function registerRoutes(
         // ── Resolve consultant → provider ────────────────────────────────────
         const consultant = await storage.getConsultantById(bookingData.serviceId);
         if (!consultant) return res.status(400).json({ message: "Consultant not found" });
+
+        if (structuredConsultation) {
+          if (consultant.status !== "active") return res.status(409).json({ message: "This consultant is currently unavailable for new bookings." });
+          // Same schedule, horizon and consultant lock as the Mobile booking
+          // path; an Admin must not bypass a slot becoming unavailable.
+          const parts = new Intl.DateTimeFormat("en-US", {
+            timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
+          }).formatToParts(new Date());
+          const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? "";
+          const today = `${part("year")}-${part("month")}-${part("day")}`;
+          const horizon = new Date(`${today}T00:00:00Z`);
+          horizon.setUTCDate(horizon.getUTCDate() + 29);
+          if (adminBookableDate < today || adminBookableDate > horizon.toISOString().slice(0, 10)) {
+            return res.status(409).json({ message: "This appointment slot is outside the current 30-day booking horizon." });
+          }
+          await callbackDeviceGuardClient.query("SELECT pg_advisory_xact_lock(hashtext($1))", [consultant.id]);
+          const [overrides, existingSlots] = await Promise.all([
+            storage.getSlotOverrides(consultant.id),
+            getConsultationSlotsForRange([consultant.id], adminBookableDate, adminBookableDate),
+          ]);
+          const slot = getConsultantBookableSlots(consultant, overrides, existingSlots.get(consultant.id) ?? [],
+            adminBookableDate, adminBookableDate).flatMap((day) => day.slots).find((item) => item.start === adminBookableTime);
+          if (!slot) return res.status(409).json({ message: "This appointment slot is no longer available. Please choose another time." });
+          bookingData.appointmentSlot = slot.appointmentSlot;
+          const slotError = consultationSlotValidationError(bookingData.appointmentSlot);
+          if (slotError) return res.status(slotError.status).json({ message: slotError.message });
+        }
 
         bookingData.serviceName = consultant.name;
         if (consultant.providerId) {
@@ -6167,20 +6234,22 @@ export async function registerRoutes(
       }
 
       const booking = patientPlan
-        ? await createPatientConsultationBooking(patientPlan, bookingData, callbackDeviceGuardClient!)
+        ? await createPatientConsultationBooking(patientPlan, bookingData, callbackDeviceGuardClient!, adminClinicalFields)
+        : structuredConsultation
+        ? await storage.createConsultationBooking(bookingData, adminClinicalFields!)
         : await storage.createBooking(bookingData);
       if (patientPlan) {
         await callbackDeviceGuardClient!.query("COMMIT");
         callbackDeviceGuardClient!.release();
         callbackDeviceGuardClient = null;
       }
-      res.status(201).json(booking);
+      return res.status(201).json(booking);
     } catch (error: any) {
       console.error("Error creating admin booking:", error);
       if (error instanceof PatientFoundationError) {
         return res.status(error.status).json({ code: error.code, message: error.message });
       }
-      res.status(500).json({ message: error?.message || "Failed to create booking" });
+      return res.status(500).json({ message: error?.message || "Failed to create booking" });
     } finally {
       if (callbackDeviceGuardClient) {
         // This transaction only guards directory rows; the existing booking

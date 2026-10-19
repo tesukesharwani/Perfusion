@@ -25,6 +25,7 @@ import { Search, Plus, Edit, Eye, Filter, Stethoscope, FlaskConical, ScanLine, D
 import type { Booking, Consultant, LabTest, RadiologyModality, BookingStatus } from "@shared/schema";
 import { getGetPatientRegistryContextQueryKey, getSearchHospitalPatientsQueryKey, useGetPatientRegistryContext, type RegistryPatient } from "@workspace/api-client-react";
 import { isValidPatientMobile, PatientRegistrySelector } from "@/components/patient-registry-selector";
+import { AdminConsultationBookingForm, AdminBookingUploadStatuses } from "@/components/admin/consultation-booking-form";
 
 type BookingFilter = "all" | "consultation" | "lab" | "teleradiology";
 const BOOKING_FINANCIAL_FINGERPRINT_FIELDS = new Set([
@@ -50,6 +51,7 @@ export default function AdminBookingsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [consultationCreateBusy, setConsultationCreateBusy] = useState(false);
   const [createType, setCreateType] = useState<"consultation" | "lab" | "teleradiology">("consultation");
   const [createUserId, setCreateUserId] = useState("");
   const [createCallbackDeviceId, setCreateCallbackDeviceId] = useState("");
@@ -588,6 +590,7 @@ export default function AdminBookingsPage() {
           <p className="text-muted-foreground">Monitor and manage all bookings across the platform</p>
         </div>
         <Dialog open={showCreateDialog} onOpenChange={(open) => {
+          if (consultationCreateBusy) return;
           setShowCreateDialog(open);
           setCreateUserId("");
           setCreateCallbackDeviceId("");
@@ -610,10 +613,10 @@ export default function AdminBookingsPage() {
               <DialogTitle>Create Booking for User</DialogTitle>
               <DialogDescription>Create a booking on behalf of a seeker</DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleCreateBooking} className="space-y-4">
+            <div className="space-y-4">
               <div className="space-y-2">
                 <Label>Booking Type</Label>
-                <Select value={createType} onValueChange={(v) => {
+                <Select value={createType} disabled={consultationCreateBusy} onValueChange={(v) => {
                   setCreateType(v as any);
                   setCreateCallbackDeviceId("");
                   setCreateRegistryPatient(null);
@@ -635,6 +638,11 @@ export default function AdminBookingsPage() {
                   </SelectContent>
                 </Select>
               </div>
+              {(createType as string) === "consultation" ? (
+                <AdminConsultationBookingForm users={users} consultants={consultants}
+                  onBusyChange={setConsultationCreateBusy} onCreated={() => setShowCreateDialog(false)} />
+              ) : (
+              <form onSubmit={handleCreateBooking} className="space-y-4">
               <div className="space-y-2">
                 <Label>Select User</Label>
                 <Select name="userId" required value={createUserId} onValueChange={(value) => {
@@ -837,10 +845,14 @@ export default function AdminBookingsPage() {
                   {createBookingMutation.isPending ? "Creating..." : "Create Booking"}
                 </Button>
               </DialogFooter>
-            </form>
+              </form>
+              )}
+            </div>
           </DialogContent>
         </Dialog>
       </div>
+
+      <AdminBookingUploadStatuses />
 
       <div className="grid gap-4 md:grid-cols-4 lg:grid-cols-7">
         <Card>

@@ -52,7 +52,8 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
   const menuItems = [
     { href: "/admin", icon: LayoutDashboard, label: "Dashboard" },
-    { href: "/admin/appointments", icon: CalendarDays, label: "Appointments" },
+    // Retained for restoration; Bookings is the single visible booking entry.
+    { href: "/admin/appointments", icon: CalendarDays, label: "Appointments", hidden: true },
     { href: "/admin/patients", icon: Users, label: "Patients" },
     { href: "/admin/billing", icon: IndianRupee, label: "Billing" },
     { href: "/admin/analytics", icon: BarChart3, label: "Analytics" },
@@ -66,7 +67,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     { href: "/admin/users", icon: Users, label: "User Management" },
     { href: "/admin/agreements", icon: FileSignature, label: "Signed Agreements" },
     { href: "/admin/diagnostics", icon: ActivitySquare, label: "Diagnostics" },
-  ];
+  ].filter((item) => !item.hidden);
 
   const userInitials = user
     ? `${user.firstName?.[0] || ""}${user.lastName?.[0] || ""}`.toUpperCase()

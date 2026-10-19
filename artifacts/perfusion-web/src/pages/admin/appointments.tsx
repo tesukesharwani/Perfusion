@@ -1030,10 +1030,11 @@ export default function AdminAppointmentsPage() {
             Manage consultation appointments across all Care Seekers and Providers
           </p>
         </div>
-        <Button onClick={() => setShowCreate(true)} data-testid="button-create-appointment">
+        {/* Temporarily retained in source; creation now lives in All Bookings. */}
+        {false && <Button onClick={() => setShowCreate(true)} data-testid="button-create-appointment">
           <Plus className="mr-2 h-4 w-4" />
           Create Appointment
-        </Button>
+        </Button>}
       </div>
 
       {/* Stats */}
