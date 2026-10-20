@@ -1,0 +1,38 @@
+### Task
+Fix call decline handling so that when the receiving user declines a call **outside the app**, the calling user is notified and exits the ringing screen, just as happens when the call is declined inside the app.
+
+**Target platform: Both Web and Mobile.**
+
+### Issue
+**Care Seeker / Care Provider → Dashboard or Case File → Audio / Video Call**
+
+Currently:
+- **Declined inside the app:** The caller correctly sees that the call has been declined and exits the ringing screen.
+- **Declined outside the app:** The receiver declines the call using the phone's outside-app incoming-call interface, but the caller continues to see the call ringing.
+
+### Phase 1: Diagnose and plan — no code changes
+
+1. Trace how call declines are handled when the receiver declines inside the app versus through the outside-app incoming-call interface.
+2. Identify why the outside-app decline is not reaching the caller or updating the call state.
+3. Inspect the existing call signaling, native incoming-call handling, and call-state synchronization. Do not assume the cause before investigating.
+4. Check both call directions: Web → Mobile and Mobile → Mobile, as well as other relevant combinations.
+5. List foreseeable regressions and safeguards, particularly for accepting, rejecting, cancelling, timing out, and ending calls. Preserve audio/video connectivity and existing incoming-call behavior.
+6. Identify the exact files and services involved. Check which logic is shared between platforms and how the fix can be isolated.
+
+Present the confirmed findings, smallest proposed fix, affected areas, and safeguards. Clearly distinguish confirmed causes from assumptions.
+
+**Do not change code or configuration during this phase. Wait for my explicit approval before implementation.**
+
+### Phase 2: Implement — only after approval
+
+- Fix the underlying decline-state synchronization issue.
+- Ensure an outside-app decline is communicated to the caller and stops the ringing state.
+- Preserve the existing working in-app decline behavior.
+- Prevent duplicate decline events or incorrect call termination.
+- Do not redesign the calling system or modify unrelated features.
+- If the fix requires changes beyond the approved scope, stop and ask for approval.
+- Do not spend time testing after implementation; I will test it myself.
+
+At completion, report exactly what changed and any known limitations. Do not claim tests were performed if they were not.
+
+**Priority: Make outside-app call declines behave consistently with in-app declines without breaking any existing calling flow.**
