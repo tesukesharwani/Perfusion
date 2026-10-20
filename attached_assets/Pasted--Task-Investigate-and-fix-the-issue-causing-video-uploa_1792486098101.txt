@@ -1,0 +1,39 @@
+### Task
+Investigate and fix the issue causing video uploads to take a long time and eventually show a **“Retry”** message. Check **every place in Perfusion where video uploads are available**, not just the two reported screens.
+
+**Target platform: Mobile app only. Do not modify the website.**
+
+### Issue
+Video uploads are failing in these locations:
+
+1. Care Seeker → Dashboard → Case File → Chat → Attach Video.
+2. Care Seeker → New Consultation → Upload Reports → Attach Video.
+
+The same problem may exist in other upload flows, including Admin → Create Booking. Identify all relevant video-upload locations in the mobile app.
+
+### Phase 1: Diagnose and plan — no code changes
+
+1. Find every mobile screen and workflow that supports video uploads, including chat, consultation booking, reports, and Admin booking where applicable.
+2. Identify the actual cause of the slow uploads and failures. Inspect the existing upload logic, file-size/type restrictions, storage services, and error handling.
+3. Determine whether these screens share the same upload component or service, or use separate implementations.
+4. List the possible regressions from the proposed fix, especially effects on image/document uploads, chat messages, consultation bookings, and existing attachments.
+5. Propose the smallest reliable fix and explain how you will protect existing functionality.
+6. Check whether the affected upload logic or backend services are shared with the website. Keep changes mobile-only wherever possible. If a shared backend change is necessary, explain why and obtain my approval before including it.
+
+Clearly distinguish confirmed findings from assumptions. Do not change code or configuration during this phase.
+
+**Wait for my explicit approval before implementation.**
+
+### Phase 2: Implement — only after approval
+
+- Implement only the approved changes.
+- Fix the underlying cause rather than applying separate workarounds to individual screens.
+- Preserve existing image/document uploads, attachment access, chat functionality, and booking workflows.
+- Do not change upload restrictions or introduce new dependencies without approval.
+- Do not modify unrelated calling, authentication, or other features.
+- If the solution requires expanding the approved scope, stop and ask me first.
+- Do not spend time testing after implementation; I will test it myself.
+
+At completion, report the exact files changed, which upload flows were affected, and any known limitations. Do not claim testing was performed if it was not.
+
+**Priority: Fix video uploads without breaking any existing upload or booking workflow.**
