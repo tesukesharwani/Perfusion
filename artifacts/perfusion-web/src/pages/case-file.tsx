@@ -40,6 +40,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { getCallWindow, getPostRxStatus } from "@/lib/call-window";
 import ClinicalCaseFile from "@/pages/clinical-case-file";
 import { getWebCaseFileAttachmentAccess } from "@/lib/case-file-attachment-access";
+import { getCaseFileMessagePresentation } from "@/lib/case-file-message-presentation";
 
 function getComorbidityEntries(value: string | null | undefined): string[] {
   return (value || "")
@@ -1021,6 +1022,8 @@ function LegacyCaseFilePage() {
                 )}
                 {msgs.map((msg) => {
                   const isMe = msg.senderRole === user?.role;
+                  const presentation = getCaseFileMessagePresentation(msg);
+                  if (presentation.isAdvisoryReference && !presentation.body && !msg.attachment) return null;
                   return (
                     <div key={msg.id} className={`flex min-w-0 flex-col max-w-[85%] ${isMe ? 'ml-auto items-end' : 'mr-auto items-start'}`}>
                       {!isMe && <span className="text-[10px] text-muted-foreground mb-1 ml-1 capitalize">{msg.senderRole}</span>}
@@ -1029,21 +1032,14 @@ function LegacyCaseFilePage() {
                         <div className={`p-3 rounded-2xl border ${isMe ? 'bg-primary/5 border-primary/20 rounded-br-sm' : 'bg-card border-border rounded-bl-sm'} shadow-sm max-w-full min-w-0`}>
                           <AttachmentViewer attachment={msg.attachment} bookingId={bookingId} />
                         </div>
-                      ) : msg.kind === 'clinical_advisory_reference' ? (
+                      ) : presentation.isAdvisoryReference ? (
                         <div className={`p-4 rounded-2xl border ${isMe ? 'bg-primary/10 border-primary/30 rounded-br-sm' : 'bg-card border-border rounded-bl-sm'} shadow-sm w-full min-w-0 sm:min-w-[250px] break-words`}>
                           <div className="flex items-center gap-2 mb-2 text-primary">
                             <ShieldCheck className="h-4 w-4" />
                             <span className="font-semibold text-xs uppercase tracking-wide">Clinical Advisory</span>
                           </div>
                           <p className="whitespace-pre-wrap text-sm">
-                            {(() => {
-                              try {
-                                const parsed = JSON.parse(msg.body || "{}");
-                                return parsed.narrative || msg.body;
-                              } catch {
-                                return msg.body;
-                              }
-                            })()}
+                            {presentation.body}
                           </p>
                         </div>
                       ) : (

@@ -34,6 +34,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { getWebCaseFileAttachmentAccess } from "@/lib/case-file-attachment-access";
+import { getCaseFileMessagePresentation } from "@/lib/case-file-message-presentation";
 import { CaseFileChatMedia } from "@/components/case-file-chat-media";
 import { DocumentShareConfirmation } from "@/components/document-share-confirmation";
 import { useBookingAttachmentUploads, type ChatAttachmentUploadItem } from "@/contexts/BookingAttachmentUploadContext";
@@ -513,11 +514,24 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
     }
   };
 
+  const displayedAdvisoryIds = new Set(caseAdvisories.map((advisory) => advisory.id));
   const feedItems: FeedItem[] = [
     ...chatUploadItems.map((upload) => ({ type: "upload" as const, id: upload.id, at: upload.createdAt, upload })),
     ...caseMessages
       .filter((message) => !["advisory", "clinical_advisory"].includes(message.kind))
-      .map((message) => ({ type: "message" as const, id: `message-${message.id}`, at: message.createdAt, message })),
+      .flatMap((message) => {
+        const presentation = getCaseFileMessagePresentation(message);
+        if (presentation.isAdvisoryReference && (
+          (presentation.advisoryId && displayedAdvisoryIds.has(presentation.advisoryId))
+          || (!presentation.body && !message.attachment)
+        )) return [];
+        return [{
+          type: "message" as const,
+          id: `message-${message.id}`,
+          at: message.createdAt,
+          message: { ...message, body: presentation.body },
+        }];
+      }),
     ...caseAdvisories.map((advisory) => ({ type: "advisory" as const, id: `advisory-${advisory.id}`, at: advisory.authoredAt, advisory })),
   ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
 
