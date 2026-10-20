@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   CallingState,
   ParticipantView,
-  SpeakerLayout,
   StreamCall,
   StreamVideo,
   StreamVideoClient,
@@ -174,7 +173,6 @@ export function StreamCallMedia({ credentials, voiceCall, onConnectionStateChang
     <StreamVideo client={client}>
       <StreamCall call={call}>
         <StreamCallSurface
-          voiceCall={voiceCall}
           localDisplayName={credentials.userName}
           deviceError={deviceError}
           onConnectionStateChange={onConnectionStateChange}
@@ -194,14 +192,12 @@ export function StreamCallMedia({ credentials, voiceCall, onConnectionStateChang
 }
 
 function StreamCallSurface({
-  voiceCall,
   localDisplayName,
   onControlError,
   deviceError,
   runControl,
   onConnectionStateChange,
 }: {
-  voiceCall: boolean;
   localDisplayName: string;
   onControlError: (error: unknown, fallback: string) => void;
   deviceError: string | null;
@@ -291,25 +287,19 @@ function StreamCallSurface({
           {deviceError}
         </p>
       )}
-      {voiceCall ? (
-        <div className="min-h-0 flex-1">
-          <SpeakerLayout participantsBarPosition="bottom" />
-        </div>
-      ) : (
-        <div className="pf-web-stream-call__stage" aria-label="Consultation participants">
-          {participants.map(({ participant, key, label, mirror }) => (
-            <div className="pf-web-stream-call__tile" key={key}>
-              <ParticipantView
-                participant={participant}
-                ParticipantViewUI={null}
-                className="pf-web-stream-call__participant"
-                mirror={mirror}
-              />
-              <div className="pf-web-stream-call__namebar" title={label}>{label}</div>
-            </div>
-          ))}
-        </div>
-      )}
+      <div className="pf-web-stream-call__stage" aria-label="Consultation participants">
+        {participants.map(({ participant, key, label, mirror }) => (
+          <div className="pf-web-stream-call__tile" key={key}>
+            <ParticipantView
+              participant={participant}
+              ParticipantViewUI={null}
+              className="pf-web-stream-call__participant"
+              mirror={mirror}
+            />
+            <div className="pf-web-stream-call__namebar" title={label}>{label}</div>
+          </div>
+        ))}
+      </div>
       <div
         aria-hidden={!controlsVisible}
         onFocusCapture={() => setControlsVisible(true)}
@@ -326,19 +316,17 @@ function StreamCallSurface({
         >
           {microphoneState.isMute ? <MicOff className="h-5 w-5 text-red-300" /> : <Mic className="h-5 w-5" />}
         </button>
-        {!voiceCall && (
-          <button
-            type="button"
-            onClick={() => void toggleCamera()}
-            disabled={!cameraState.hasBrowserPermission || cameraState.isTogglePending}
-            tabIndex={controlsVisible ? 0 : -1}
-            aria-label={cameraState.isMute ? "Turn camera on" : "Turn camera off"}
-            aria-pressed={!cameraState.isMute}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {cameraState.isMute ? <VideoOff className="h-5 w-5 text-red-300" /> : <Video className="h-5 w-5" />}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => void toggleCamera()}
+          disabled={!cameraState.hasBrowserPermission || cameraState.isTogglePending}
+          tabIndex={controlsVisible ? 0 : -1}
+          aria-label={cameraState.isMute ? "Turn camera on" : "Turn camera off"}
+          aria-pressed={!cameraState.isMute}
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {cameraState.isMute ? <VideoOff className="h-5 w-5 text-red-300" /> : <Video className="h-5 w-5" />}
+        </button>
       </div>
     </div>
   );
