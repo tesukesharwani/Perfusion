@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { cert, getApp, initializeApp } from "firebase-admin/app";
 import { getMessaging } from "firebase-admin/messaging";
 import { Expo, type ExpoPushMessage } from "expo-server-sdk";
@@ -17,6 +17,50 @@ interface IncomingCallPush {
   mediaProvider: "daily" | "stream";
   serviceName: string;
   subtitle: string;
+  nativeDeclineUrl?: string;
+  expiresAt?: Date;
+}
+
+export interface NativeDeclineAction {
+  action: "decline";
+  bookingId: string;
+  sessionGeneration: string;
+  recipientUserId: string;
+  installationId: string | null;
+  expiresAt: number;
+}
+
+function signNativeDecline(payload: string): Buffer | null {
+  const secret = process.env.SESSION_SECRET;
+  return secret ? createHmac("sha256", secret).update(`native-call-decline:v1:${payload}`).digest() : null;
+}
+
+function createNativeDeclineToken(action: NativeDeclineAction): string | null {
+  const payload = Buffer.from(JSON.stringify(action)).toString("base64url");
+  const signature = signNativeDecline(payload);
+  return signature ? `${payload}.${signature.toString("base64url")}` : null;
+}
+
+export function verifyNativeDeclineToken(token: unknown): NativeDeclineAction | null {
+  if (typeof token !== "string" || token.length > 4096) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2 || !parts.every((part) => /^[A-Za-z0-9_-]+$/.test(part))) return null;
+  const [payload, encodedSignature] = parts;
+  const expected = signNativeDecline(payload);
+  const signature = Buffer.from(encodedSignature, "base64url");
+  if (!expected || signature.length !== expected.length || !timingSafeEqual(signature, expected)) return null;
+  try {
+    const action = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    if (!action || action.action !== "decline" ||
+        typeof action.bookingId !== "string" || !action.bookingId ||
+        typeof action.sessionGeneration !== "string" || !action.sessionGeneration ||
+        typeof action.recipientUserId !== "string" || !action.recipientUserId ||
+        !(action.installationId === null || (typeof action.installationId === "string" && action.installationId)) ||
+        !Number.isSafeInteger(action.expiresAt) || action.expiresAt <= Date.now()) return null;
+    return action as NativeDeclineAction;
+  } catch {
+    return null;
+  }
 }
 
 type TokenRow = { token: string; platform: string; token_type: string; device_id: string | null };
@@ -103,7 +147,7 @@ export async function notifyMobileIncomingCall(userId: string, call: IncomingCal
   const sentDevices = new Set<string>();
   if (firebase) {
     // FCM data-only messages are parsed by ExpoCallKitTelecomMessagingService before JS starts.
-    const incomingCall = JSON.stringify({
+    const incomingCall = {
       eventId: randomUUID(),
       serverCallId: call.bookingId,
       hasVideo: call.callType === "video",
@@ -119,16 +163,51 @@ export async function notifyMobileIncomingCall(userId: string, call: IncomingCal
         subtitle: call.subtitle,
         patientName: call.callerRole === "seeker" ? call.subtitle : undefined,
       },
-    });
-    // FCM multicast accepts at most 500 tokens per batch.
+    };
+    let nativeDeclineUrl: string | null = null;
+    try {
+      const callback = new URL(call.nativeDeclineUrl || "");
+      if (callback.protocol === "https:" && callback.pathname === "/api/call/native-decline" &&
+          !callback.username && !callback.password && !callback.search && !callback.hash) {
+        nativeDeclineUrl = callback.href;
+      }
+    } catch {
+      // Older callers may omit the optional native fallback; incoming delivery is unchanged.
+    }
+    if (call.nativeDeclineUrl && !nativeDeclineUrl) {
+      logger.warn("[MobilePush] Native decline fallback unavailable: HTTPS callback URL is required");
+    }
+    if (nativeDeclineUrl && !process.env.SESSION_SECRET) {
+      logger.warn("[MobilePush] Native decline fallback unavailable: server signing is not configured");
+    }
+    // Preserve batches of at most 500; each installation receives its own scoped capability.
     for (let offset = 0; offset < androidTokens.length; offset += 500) {
       const batch = androidTokens.slice(offset, offset + 500);
       try {
-        const result = await firebase.sendEachForMulticast({
-          tokens: batch.map((row) => row.token),
-          data: { messageType: "incomingCall", incomingCall },
-          android: { priority: "high", ttl: 45_000 },
-        });
+        const result = await firebase.sendEach(batch.map((row) => {
+          const nativeDeclineToken = nativeDeclineUrl ? createNativeDeclineToken({
+            action: "decline",
+            bookingId: call.bookingId,
+            sessionGeneration: call.sessionGeneration,
+            recipientUserId: userId,
+            installationId: row.device_id || null,
+            expiresAt: call.expiresAt?.getTime() || Date.now() + 45_000,
+          }) : null;
+          return {
+            token: row.token,
+            data: {
+              messageType: "incomingCall",
+              incomingCall: JSON.stringify({
+                ...incomingCall,
+                metadata: {
+                  ...incomingCall.metadata,
+                  ...(nativeDeclineToken ? { nativeDeclineToken, nativeDeclineUrl } : {}),
+                },
+              }),
+            },
+            android: { priority: "high" as const, ttl: 45_000 },
+          };
+        }));
         for (let i = 0; i < result.responses.length; i++) {
           const response = result.responses[i];
           if (response.success) {

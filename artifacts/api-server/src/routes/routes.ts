@@ -1,4 +1,4 @@
-import type { Express } from "express";
+import type { Express, Response } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "../storage";
 import patientsRouter from "./patients";
@@ -36,7 +36,7 @@ import { AGREEMENT_VERSION, AGREEMENT_FULL_TEXT, partnerTypeLabel } from "../ser
 import { sendPushNotification, getVapidPublicKey, type PushPayload } from "../services/push-notifications";
 import { getCallWindow } from "../services/call-window";
 import { parseConsultationStart, resolveConsultationLifecycle } from "../services/consultation-lifecycle";
-import { notifyMobileCallEnded, notifyMobileIncomingCall, notifyMobileMissedCall } from "../services/mobile-call-push";
+import { notifyMobileCallEnded, notifyMobileIncomingCall, notifyMobileMissedCall, verifyNativeDeclineToken, type NativeDeclineAction } from "../services/mobile-call-push";
 import { listProviderRingingDevices, selectProviderRingingDevice } from "../services/provider-ringing-devices";
 import { canReceiveCallOnInstallation } from "../services/call-installation-routing";
 import {
@@ -8121,6 +8121,8 @@ export async function registerRoutes(
         serviceName: booking.serviceName || "",
         subtitle,
         recipientInstallationId,
+        expiresAt: createdSession.expiresAt,
+        nativeDeclineUrl: `${req.get("x-forwarded-proto")?.split(",")[0].trim() === "https" ? "https" : req.protocol}://${req.get("host")}/api/call/native-decline`,
       }).catch((error) => req.log.error({ err: error }, "Mobile incoming-call push failed"));
 
       res.json({ success: true, session: { bookingId, sessionGeneration, status: "ringing", callType, videoRoomUrl, mediaProvider } });
@@ -8243,15 +8245,21 @@ export async function registerRoutes(
   });
 
   // Decline a call — only the intended recipient may decline
-  app.post("/api/call/decline/:bookingId", isAuthenticated, async (req: any, res) => {
+  async function declineIncomingCall(req: any, res: Response, nativeAction?: NativeDeclineAction) {
     try {
-      const userId = req.user?.id;
+      const userId = nativeAction?.recipientUserId || req.user?.id;
       if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
-      const { bookingId } = req.params;
+      const bookingId = nativeAction?.bookingId || req.params.bookingId;
       const session = await storage.getCallSession(bookingId);
       if (!session) return res.status(404).json({ error: "No active call session" });
-      if (!requireCallSessionGeneration(req, res, session)) return;
+      if (nativeAction) {
+        if (nativeAction.sessionGeneration !== session.sessionGeneration ||
+            nativeAction.recipientUserId !== session.recipientUserId ||
+            new Date(session.expiresAt).getTime() <= Date.now()) {
+          return res.status(409).json({ error: "This incoming call is no longer available" });
+        }
+      } else if (!requireCallSessionGeneration(req, res, session)) return;
 
       // Verify the decliner is NOT the caller and IS a participant in the booking
       const booking = await storage.getBookingById(bookingId);
@@ -8261,7 +8269,7 @@ export async function registerRoutes(
       const isProviderUser = provider?.userId === userId;
       if (!isSeeker && !isProviderUser) return res.status(403).json({ error: "Not part of this booking" });
       if (session.callerId === userId) return res.status(403).json({ error: "Caller should use cancel endpoint" });
-      if (!canReceiveCallOnInstallation(session, req.body?.installationId)) {
+      if (!canReceiveCallOnInstallation(session, nativeAction ? nativeAction.installationId : req.body?.installationId)) {
         return res.status(403).json({ error: "This call is targeted to another installation" });
       }
 
@@ -8288,6 +8296,16 @@ export async function registerRoutes(
     } catch (error) {
       res.status(500).json({ error: "Failed to decline call" });
     }
+  }
+
+  app.post("/api/call/decline/:bookingId", isAuthenticated, (req, res) => declineIncomingCall(req, res));
+
+  // A signed capability authorizes only rejection of one recipient's unanswered call.
+  // It is sent in the POST body, never a URL or a general-purpose account credential.
+  app.post("/api/call/native-decline", (req, res) => {
+    const action = verifyNativeDeclineToken(req.body?.token);
+    if (!action) return res.status(401).json({ error: "Invalid or expired call action" });
+    return declineIncomingCall(req, res, action);
   });
 
   // Cancel a call (caller hangs up while ringing)
