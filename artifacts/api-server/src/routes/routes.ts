@@ -1867,13 +1867,32 @@ export async function registerRoutes(
       const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
       const cursor = req.query.cursor ? new Date(String(req.query.cursor)) : null;
       const pool = getPool();
+      // Suppress only generated legacy references whose real upload is already in this chat.
+      // Keep the stored references and genuine historical documents intact.
+      const excludeRedundantLegacyReference = `AND NOT EXISTS (
+        SELECT 1
+        FROM case_file_attachments actual
+        JOIN case_file_messages original_message ON original_message.id = actual.message_id
+        WHERE m.kind = 'attachment'
+          AND m.body IS NULL
+          AND a.source IN ('legacy_document', 'legacy_treatment_chart', 'legacy_report')
+          AND m.id = md5('legacy-attachment-message:' || a.id)
+          AND actual.booking_id = m.booking_id
+          AND actual.id = substring(a.legacy_url FROM '/case-file/attachments/([^/?]+)/download$')
+          AND actual.source NOT LIKE 'legacy_%'
+          AND actual.object_path IS NOT NULL
+          AND original_message.booking_id = actual.booking_id
+          AND original_message.kind = 'attachment'
+      )`;
       const result = cursor
         ? await pool.query(`SELECT m.*, a.id AS attachment_id, a.original_filename, a.mime_type, a.byte_size, a.captured_at, a.duration_seconds, a.object_path, a.legacy_url, a.source, a.category, a.created_at AS attachment_created_at
           FROM case_file_messages m LEFT JOIN case_file_attachments a ON a.message_id = m.id
-          WHERE m.booking_id = $1 AND m.created_at < $2 ORDER BY m.created_at DESC, m.id DESC LIMIT $3`, [access.booking.id, cursor, limit + 1])
+          WHERE m.booking_id = $1 AND m.created_at < $2 ${excludeRedundantLegacyReference}
+          ORDER BY m.created_at DESC, m.id DESC LIMIT $3`, [access.booking.id, cursor, limit + 1])
         : await pool.query(`SELECT m.*, a.id AS attachment_id, a.original_filename, a.mime_type, a.byte_size, a.captured_at, a.duration_seconds, a.object_path, a.legacy_url, a.source, a.category, a.created_at AS attachment_created_at
           FROM case_file_messages m LEFT JOIN case_file_attachments a ON a.message_id = m.id
-          WHERE m.booking_id = $1 ORDER BY m.created_at DESC, m.id DESC LIMIT $2`, [access.booking.id, limit + 1]);
+          WHERE m.booking_id = $1 ${excludeRedundantLegacyReference}
+          ORDER BY m.created_at DESC, m.id DESC LIMIT $2`, [access.booking.id, limit + 1]);
       const hasMore = result.rows.length > limit;
       const rows = result.rows.slice(0, limit).reverse();
       const messages = rows.map((row: any) => ({

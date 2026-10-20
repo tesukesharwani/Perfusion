@@ -292,11 +292,24 @@ async function startServer() {
           AND (b2.status IN ('completed', 'cancelled') OR b2.prescription_approved_at IS NOT NULL)
       )
     `);
+    // These expressions are fixed SQL identifiers below, never request input.
+    const existingChatUploadForLink = (bookingExpression: string, linkExpression: string) => `EXISTS (
+      SELECT 1
+      FROM case_file_attachments actual
+      JOIN case_file_messages original_message ON original_message.id = actual.message_id
+      WHERE actual.booking_id = ${bookingExpression}
+        AND actual.id = substring(${linkExpression} FROM '/case-file/attachments/([^/?]+)/download$')
+        AND actual.source NOT LIKE 'legacy_%'
+        AND actual.object_path IS NOT NULL
+        AND original_message.booking_id = actual.booking_id
+        AND original_message.kind = 'attachment'
+    )`;
     await pool.query(`
       INSERT INTO case_file_attachments (id, booking_id, uploader_user_id, uploader_role, legacy_url, source, category)
       SELECT md5('legacy-document:' || b.id || ':' || u.url), b.id, b.user_id, 'care_seeker', u.url, 'legacy_document', 'uncategorized'
       FROM bookings b CROSS JOIN LATERAL unnest(COALESCE(b.document_urls, ARRAY[]::text[])) AS u(url)
       WHERE u.url IS NOT NULL AND u.url <> '' AND u.url <> 'undefined'
+        AND NOT ${existingChatUploadForLink("b.id", "u.url")}
       ON CONFLICT (id) DO NOTHING
     `);
     await pool.query(`
@@ -304,6 +317,7 @@ async function startServer() {
       SELECT md5('legacy-report:' || b.id || ':' || u.url), b.id, COALESCE(b.provider_id, b.user_id), CASE WHEN b.provider_id IS NULL THEN 'care_seeker' ELSE 'provider' END, u.url, 'legacy_report', 'general'
       FROM bookings b CROSS JOIN LATERAL (VALUES (b.report_url), (b.processed_report_url)) AS u(url)
       WHERE b.booking_type = 'consultation' AND u.url IS NOT NULL AND u.url <> ''
+        AND NOT ${existingChatUploadForLink("b.id", "u.url")}
       ON CONFLICT (id) DO NOTHING
     `);
     await pool.query(`
@@ -341,6 +355,7 @@ async function startServer() {
       SELECT md5('legacy-treatment:' || b.id || ':' || u.url), b.id, b.user_id, 'care_seeker', u.url, 'legacy_treatment_chart', 'treatment_chart'
       FROM bookings b CROSS JOIN LATERAL unnest(COALESCE(b.treatment_chart_urls, ARRAY[]::text[])) AS u(url)
       WHERE u.url IS NOT NULL AND u.url <> '' AND u.url <> 'undefined'
+        AND NOT ${existingChatUploadForLink("b.id", "u.url")}
       ON CONFLICT (id) DO NOTHING
     `);
     await pool.query(`
@@ -368,6 +383,7 @@ async function startServer() {
       FROM case_file_attachments a
       JOIN bookings b ON b.id = a.booking_id
       WHERE a.message_id IS NULL AND a.source LIKE 'legacy_%'
+        AND NOT ${existingChatUploadForLink("a.booking_id", "a.legacy_url")}
       ON CONFLICT (id) DO NOTHING
     `);
     await pool.query(`
