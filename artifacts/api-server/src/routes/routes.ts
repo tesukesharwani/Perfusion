@@ -7961,11 +7961,14 @@ export async function registerRoutes(
       }
 
       // Persist call session to DB — shared across all autoscale instances
-      // Match the native incoming-call timeout for Mobile-started calls.
+      // Match the native incoming-call timeout for Mobile-started calls and
+      // Web Providers calling the consultation's assigned Seeker phone.
       // Use the established session identity, not a per-call header that could
-      // reclassify a Web session. Web/unknown clients retain the existing TTL.
+      // reclassify a session. Unknown/other clients retain the existing TTL.
       const mobileStartedCall = req.session.clientType === "android" || req.session.clientType === "ios";
-      const SESSION_TTL_MS = mobileStartedCall ? 45_000 : 300_000;
+      const webToNativeCall = req.session.clientType === "web" &&
+        callerRole === "provider" && !!recipientInstallationId;
+      const SESSION_TTL_MS = mobileStartedCall || webToNativeCall ? 45_000 : 300_000;
       const sessionGeneration = randomUUID();
       const mediaProvider: "daily" | "stream" = process.env.CALL_MEDIA_PROVIDER === "daily" ? "daily" : "stream";
       let videoRoomUrl = booking.videoRoomId || "";
