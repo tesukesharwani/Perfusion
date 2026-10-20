@@ -1,10 +1,11 @@
 import { Feather } from "@expo/vector-icons";
 import { VideoView, useVideoPlayer } from "expo-video";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
@@ -13,6 +14,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import type { GestureResponderEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import CaseFilePdfPreview from "./CaseFilePdfPreview";
@@ -347,6 +349,12 @@ export function CaseFileMediaViewer({
               onRetry={() => setReload((value) => value + 1)}
               palette={palette}
             />
+          ) : kind === "image" && url && Platform.OS === "android" ? (
+            <AndroidCaseFileImage
+              key={`${attachment?.id}:${visible}`}
+              uri={url}
+              onError={() => setError("The image preview could not be loaded. Retry to refresh its secure link.")}
+            />
           ) : kind === "image" && url ? (
             <ScrollView
               style={styles.imageViewer}
@@ -394,6 +402,110 @@ function ViewerError({
       <Pressable onPress={onRetry} accessibilityRole="button" accessibilityLabel="Retry media preview">
         <Text style={[styles.retryPreview, { color: palette.conversationPrimaryForeground }]}>Retry preview</Text>
       </Pressable>
+    </View>
+  );
+}
+
+function AndroidCaseFileImage({ uri, onError }: { uri: string; onError: () => void }) {
+  const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  const [imageSize, setImageSize] = useState({ width: 0, height: 0 });
+  const [pose, setPose] = useState({ scale: 1, x: 0, y: 0 });
+  const currentPose = useRef(pose);
+  const gestureStart = useRef<{
+    key: string; distance: number; centerX: number; centerY: number;
+    scale: number; x: number; y: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const initial = { scale: 1, x: 0, y: 0 };
+    currentPose.current = initial;
+    gestureStart.current = null;
+    setPose(initial);
+  }, [uri, viewport.width, viewport.height]);
+
+  const responder = useMemo(() => {
+    const sample = (event: GestureResponderEvent) => {
+      const [first, second] = event.nativeEvent.touches;
+      if (!first) return null;
+      return {
+        key: second ? `${first.identifier}:${second.identifier}` : `${first.identifier}`,
+        distance: second ? Math.hypot(second.locationX - first.locationX, second.locationY - first.locationY) : 0,
+        centerX: (second ? (first.locationX + second.locationX) / 2 : first.locationX) - viewport.width / 2,
+        centerY: (second ? (first.locationY + second.locationY) / 2 : first.locationY) - viewport.height / 2,
+      };
+    };
+    const rebase = (event: GestureResponderEvent) => {
+      const point = sample(event);
+      gestureStart.current = point ? { ...point, ...currentPose.current } : null;
+    };
+    const apply = (scale: number, x: number, y: number) => {
+      const fit = imageSize.width > 0 && imageSize.height > 0
+        ? Math.min(viewport.width / imageSize.width, viewport.height / imageSize.height) : 0;
+      const limitX = Math.max(0, (imageSize.width * fit * scale - viewport.width) / 2);
+      const limitY = Math.max(0, (imageSize.height * fit * scale - viewport.height) / 2);
+      const next = {
+        scale,
+        x: Math.max(-limitX, Math.min(limitX, x)),
+        y: Math.max(-limitY, Math.min(limitY, y)),
+      };
+      currentPose.current = next;
+      setPose(next);
+    };
+    const shouldHandle = (event: GestureResponderEvent) =>
+      event.nativeEvent.touches.length >= 2 || currentPose.current.scale > 1;
+
+    return PanResponder.create({
+      onStartShouldSetPanResponder: shouldHandle,
+      onMoveShouldSetPanResponder: shouldHandle,
+      onPanResponderGrant: rebase,
+      onPanResponderStart: rebase,
+      onPanResponderEnd: rebase,
+      onPanResponderMove: (event) => {
+        const point = sample(event);
+        const start = gestureStart.current;
+        if (!point || !start || point.key !== start.key) {
+          rebase(event);
+          return;
+        }
+        const scale = start.distance > 0
+          ? Math.max(1, Math.min(3, start.scale * point.distance / start.distance)) : start.scale;
+        const ratio = scale / start.scale;
+        apply(
+          scale,
+          point.centerX - (start.centerX - start.x) * ratio,
+          point.centerY - (start.centerY - start.y) * ratio,
+        );
+      },
+      onPanResponderRelease: () => { gestureStart.current = null; },
+      onPanResponderTerminate: () => { gestureStart.current = null; },
+    });
+  }, [viewport.width, viewport.height, imageSize.width, imageSize.height]);
+
+  return (
+    <View
+      {...responder.panHandlers}
+      style={styles.androidImageViewer}
+      onLayout={({ nativeEvent: { layout } }) => {
+        setViewport((previous) => previous.width === layout.width && previous.height === layout.height
+          ? previous : { width: layout.width, height: layout.height });
+      }}
+    >
+      <View
+        pointerEvents="none"
+        style={{
+          width: viewport.width,
+          height: viewport.height,
+          transform: [{ translateX: pose.x }, { translateY: pose.y }, { scale: pose.scale }],
+        }}
+      >
+        <Image
+          source={{ uri }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="contain"
+          onLoad={({ nativeEvent: { source } }) => setImageSize({ width: source.width, height: source.height })}
+          onError={onError}
+        />
+      </View>
     </View>
   );
 }
@@ -494,6 +606,7 @@ const styles = StyleSheet.create({
   viewerStatusText: { maxWidth: 340, fontSize: 13, lineHeight: 20, textAlign: "center", fontFamily: "Inter_400Regular" },
   retryPreview: { fontSize: 13, fontFamily: "Inter_600SemiBold", padding: 10 },
   imageViewer: { flex: 1 },
+  androidImageViewer: { flex: 1, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   imageViewerContent: { flexGrow: 1, alignItems: "center", justifyContent: "center" },
   viewerVideo: { width: "100%", justifyContent: "center" },
   videoError: { position: "absolute", bottom: 18, alignSelf: "center", paddingHorizontal: 14, fontSize: 12, textAlign: "center", fontFamily: "Inter_500Medium" },
