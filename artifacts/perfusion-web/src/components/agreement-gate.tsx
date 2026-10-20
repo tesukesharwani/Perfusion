@@ -25,7 +25,9 @@ export function AgreementGate({ children }: { children: React.ReactNode }) {
   });
 
   useEffect(() => {
-    if (user && user.requiresAgreement && location !== "/agreement" && location !== "/privacy-policy") {
+    // Recovery establishes a session before the password-change/skip choice.
+    // Enforce the agreement after that choice, not in the middle of recovery.
+    if (user && user.requiresAgreement && location !== "/agreement" && location !== "/privacy-policy" && location !== "/forgot-password") {
       setLocation("/agreement");
     }
   }, [user, location, setLocation]);

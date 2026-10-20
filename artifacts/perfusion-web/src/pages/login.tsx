@@ -197,7 +197,14 @@ export default function LoginPage() {
                   </FormItem>
                 )}
               />
-              <Button 
+              <Link
+                href="/forgot-password"
+                className="self-end text-sm text-primary hover:underline"
+                data-testid="link-forgot-password"
+              >
+                Forgot Password?
+              </Link>
+              <Button
                 type="submit" 
                 className="w-full" 
                 disabled={loginMutation.isPending}
