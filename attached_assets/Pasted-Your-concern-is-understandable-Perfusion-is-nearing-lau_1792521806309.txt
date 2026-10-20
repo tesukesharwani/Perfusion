@@ -1,0 +1,74 @@
+Your concern is understandable. Perfusion is nearing launch, you're offering the service free during the pilot, and you don't want app-store billing requirements to delay approval or force you to implement a payment system before it's needed.
+
+My initial view: temporarily hiding the billing section in the mobile app is a reasonable option to investigate, but it isn't automatically enough to satisfy Apple or Google. The important distinction is between displaying billing information and actually selling or enabling the purchase of a digital service.
+
+For Perfusion, we should establish three things before making changes:
+
+- Whether your consultation service and the charges shown in the app fall under Apple/Google's in-app payment rules.
+- Whether a genuinely free pilot with no payments enabled creates any billing-related approval issue.
+- Whether hiding the mobile billing interface while retaining the underlying calculations and functionality creates any policy or technical problems.
+
+## What the current policies suggest
+
+- Apple: Its rules explicitly allow alternative payment methods for real-time, one-to-one services such as medical consultations. Whether Perfusion qualifies depends on the actual service and payment model.&#x20;
+
+  [image](https://www.google.com/s2/favicons?domain=https://developer.apple.com\&sz=32)
+
+  Apple Developer
+
+  +1
+
+- Google Play: Its policy says regulated clinical services provided by or on behalf of licensed healthcare professionals should not use Google Play Billing. It also has an exception for certain one-to-one online services. Perfusion's exact model should be checked against these rules.&#x20;
+
+  [image](https://www.google.com/s2/favicons?domain=https://support.google.com\&sz=32)
+
+  Play Console Help
+
+  +1
+
+
+
+So, I would not hide the entire billing section solely because you assume both stores will charge commission or reject the app without their payment systems. Your medical consultation model may fall under exceptions.
+
+Hiding the section can still be a sensible pilot decision if the displayed billing information is unfinished, confusing, or unnecessary for users. But hiding a screen does not automatically resolve a payment-policy issue if the app still offers a purchase flow elsewhere.
+
+## What I suggest asking Replit
+
+Before hiding anything, ask Replit to inspect how billing currently works and recommend the smallest, safest option. The first step should be audit only — no code changes.
+
+### Task
+
+Recommend the safest way to hide the billing section during Perfusion's free pilot without deleting or disrupting existing billing functionality.
+
+**Target platform: Mobile only.** Do not change the web app.
+
+### Phase 1: Audit only — no code changes
+
+Inspect the existing implementation and report:
+
+1. Which billing screens, sections and entry points are visible in the mobile app, for both Care Seekers and Care Providers.
+2. What the billing section actually does: displaying charges, calculating amounts, creating invoices, recording payments, or anything else. Verify this from the existing code rather than assuming.
+3. Whether hiding the mobile interface alone is sufficient, or whether other mobile screens or shared services still expose billing or payment actions.
+4. Whether billing calculations, existing records, APIs and backend functionality can remain untouched while the section is hidden.
+5. Whether the mobile app shares any billing components, APIs or services with the web app, and how to avoid affecting web functionality.
+6. The likely risks of hiding the section, including broken navigation, inaccessible required workflows, altered calculations, data loss and unintended effects on either user role. Explain the specific safeguards for each relevant risk.
+
+### Recommendation required
+
+Compare the simplest viable options, including:
+
+- Hiding the billing section through a targeted mobile-only visibility change.
+- Using an existing pilot or feature flag, if one already exists and is suitable.
+- Any other minimal option justified by the actual implementation.
+
+Recommend one option based on the code you inspect. Clearly distinguish confirmed findings from assumptions. Also explain whether hiding the section is technically sufficient or whether another existing entry point must be considered.
+
+### Approval before implementation
+
+Make no code, configuration, database or data changes during this phase. Report the findings, exact files/components involved, recommended approach and likely regressions with safeguards. Then wait for my explicit approval.
+
+After approval, implement only the approved scope. Preserve all existing calculations, records and functionality, and do not modify the web app or shared backend unless separately approved.
+
+Do not spend time testing after implementation—I will test it myself.
+
+One important point: Replit can tell you what is safe technically, but its opinion alone cannot guarantee App Store or Play Store approval. The policy question should be resolved separately from the code change.
