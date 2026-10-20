@@ -32,3 +32,9 @@ callback confirmations and consultation notifications.
 inbox, show actual callers and times, and derive unread badges from real records.
 Keep loading/error states independent so an inbox failure does not hide existing
 confirmation or consultation information.
+
+Mobile-started calls use a 45-second unanswered ringing window; Web-started calls retain five minutes. This is a call-session rule, so simultaneously ringing Provider Web devices share the Mobile-started expiry.
+
+**Why:** The user approved aligning server expiry with the phone's existing 45-second timeout, including the effect on simultaneously ringing Provider Web sessions. A longer server deadline can leave an unanswered phone call classified as ringing until the caller cancels it.
+
+**How to apply:** Use the established client identity, keep accepted-call duration separate, and preserve explicit decline/cancel semantics. This timing repair does not establish that push delivery or foreground notification presentation works.

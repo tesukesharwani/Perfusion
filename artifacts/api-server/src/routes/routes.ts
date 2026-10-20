@@ -7942,7 +7942,11 @@ export async function registerRoutes(
       }
 
       // Persist call session to DB — shared across all autoscale instances
-      const SESSION_TTL_MS = 300_000; // 5 minutes
+      // Match the native incoming-call timeout for Mobile-started calls.
+      // Use the established session identity, not a per-call header that could
+      // reclassify a Web session. Web/unknown clients retain the existing TTL.
+      const mobileStartedCall = req.session.clientType === "android" || req.session.clientType === "ios";
+      const SESSION_TTL_MS = mobileStartedCall ? 45_000 : 300_000;
       const sessionGeneration = randomUUID();
       const mediaProvider: "daily" | "stream" = process.env.CALL_MEDIA_PROVIDER === "daily" ? "daily" : "stream";
       let videoRoomUrl = booking.videoRoomId || "";
@@ -8146,7 +8150,7 @@ export async function registerRoutes(
         return res.status(409).json({ error: "Answered on another device", code: "CALL_ALREADY_HANDLED", status: session.status });
       }
 
-      // Ring sessions expire after five minutes; an answered call must remain
+      // Ring sessions have a client-specific expiry; an answered call must remain
       // visible to both participants for the duration of the consultation.
       const acceptedSession = await storage.transitionCallSession(bookingId, session.sessionGeneration, ["ringing"], {
         status: "accepted",
