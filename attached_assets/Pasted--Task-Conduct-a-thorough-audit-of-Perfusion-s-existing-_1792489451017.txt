@@ -1,0 +1,58 @@
+### Task
+Conduct a thorough audit of Perfusion's existing calling system and recommend how to make Web ↔ Mobile calls reliable, responsive, and consistent.
+
+**Target platform: Both Web and Mobile.**
+
+### Current problems
+
+1. **Declining calls:** When one user declines a call, the decline sometimes affects only that device. The other device continues ringing.
+2. **Slow connection:** One device may show “Connecting” while the other still shows the incoming-call ringing screen.
+3. **Inconsistent behaviour:** Call connection and call-state updates work sometimes but not reliably.
+
+These problems occur when calling between the website and mobile app, in either direction.
+
+### Phase 1: Audit only — no code changes
+
+Inspect the existing implementation and determine why these problems occur.
+
+1. Trace the complete call lifecycle, from initiating a call to accepting, declining, connecting, timing out, and ending it.
+2. Compare Web → Mobile and Mobile → Web calling. Identify where the two platforms handle call events or call states differently.
+3. Investigate why a decline is not consistently communicated to the other device and why the two devices can display different call states.
+4. Investigate connection delays. Determine whether they originate from call signaling, session creation, event delivery, media connection, or another confirmed cause.
+5. Inspect the existing calling provider, shared backend services, event handlers, and platform-specific code. Do not assume the cause or propose replacing the existing calling system without evidence.
+
+### Mandatory regression assessment
+
+Before recommending changes, identify the foreseeable risks to:
+
+- Incoming and outgoing calls.
+- Accepting, declining, cancelling, and ending calls.
+- Ringing, connecting, missed-call, and timeout states.
+- Audio/video connectivity and existing call controls.
+- Calls when the mobile app is open, in the background, or closed.
+- Care Seeker and Care Provider workflows.
+- Existing mobile and website calling behaviour.
+
+For each relevant risk, explain how the proposed plan would prevent regressions. Pay particular attention to shared code or services: a fix must not make one call direction work while breaking another.
+
+### Required report
+
+Provide a concise, evidence-based report covering:
+
+1. **Confirmed causes:** What is actually going wrong and which files or services are involved.
+2. **Unresolved questions:** What cannot be confirmed from the available code or evidence.
+3. **Recommended plan:** The smallest reliable changes needed to make both devices agree on call status and improve connection speed.
+4. **Safeguards:** How existing calling behaviour will be protected.
+5. **Implementation order:** Which issues should be addressed first and why.
+
+Distinguish confirmed findings from assumptions. If additional logs or information are needed, specify exactly what is missing.
+
+### Strict rules
+
+- This is an **audit and planning task only**. Do not modify code, configuration, dependencies, or data.
+- Do not redesign or replace the calling system without presenting the reason and obtaining approval.
+- Avoid unrelated refactoring and speculative changes.
+- Use simple language and explain technical findings clearly.
+- If any proposed solution changes existing product behaviour or expands the scope, ask me first.
+
+**Stop after presenting the findings and recommended plan. Wait for my explicit approval before implementation. Do not spend time testing after implementation—I will test it myself.**
