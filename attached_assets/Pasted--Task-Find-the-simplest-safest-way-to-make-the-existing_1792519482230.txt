@@ -1,0 +1,45 @@
+### Task
+Find the simplest, safest way to make the existing **web video-call screen** work for audio calls too, instead of maintaining two different call screens.
+
+**Target platform: Web app only. Do not modify mobile.**
+
+### Issue
+**Web app → Care Seeker / Care Provider → Audio Call**
+
+The audio-call screen has two problems:
+- The mute button does not work correctly.
+- Users have no option to switch from audio to video.
+
+The existing video-call screen already has the required controls and works well.
+
+### Intended behaviour
+- When an **audio call** starts, use the existing video-call screen with the camera initially off.
+- When a **video call** starts, use the same screen with the camera initially on.
+- Let users turn their camera on or off during an audio call, just as they currently can during a video call.
+- Ensure the mute button correctly mutes and unmutes the microphone.
+- Switching the camera on or off should not restart or disconnect the call, change its participants, or otherwise alter the ongoing call.
+
+### Phase 1: Inspect and plan — no code changes
+
+1. Compare the existing web audio-call and video-call screens and identify why the audio screen's controls are not working.
+2. Determine whether the existing video-call screen can safely handle both call types with only small changes.
+3. Identify the exact files and calling logic involved.
+4. List foreseeable regressions and safeguards, especially for microphone mute, camera permissions, audio-only calls, video calls, call connection, and call termination.
+5. Check whether any affected components or calling services are shared with mobile. Keep the change web-only; if a shared change is necessary, explain why and ask for approval.
+
+Present your findings, the smallest proposed fix, and how you will protect existing calling behaviour.
+
+**Do not modify code or configuration during this phase. Wait for my explicit approval before implementation.**
+
+### Phase 2: Implement — only after approval
+
+- Implement only the approved changes.
+- Prefer reusing the working video-call screen over building another call interface.
+- Preserve existing call connection, participant layout, mute behaviour, camera controls, and call lifecycle.
+- Do not redesign the screen or change unrelated calling logic.
+- If the fix requires a broader change than approved, stop and ask first.
+- Do not spend time testing after implementation; I will test it myself.
+
+At completion, report exactly what changed and any known limitations.
+
+**Priority: Make audio calls work through the existing screen with minimal changes, without breaking the working video-call experience.**
