@@ -308,15 +308,26 @@ export default function CaseFileScreen() {
   const booking = aggregate.data?.booking;
   const capabilities = aggregate.data?.capabilities;
   const sortedMessages = useMemo<ChatTimelineMessage[]>(
-    () => [
-      ...bookingAttachmentUploads.reconcileChatMessages(bookingId, messages.data?.messages || []),
-      ...bookingAttachmentUploads.chatItems
-        .filter((item) => item.bookingId === bookingId && item.senderUserId === user?.id && !item.message)
-        .map((upload) => ({
-          id: upload.id, senderUserId: upload.senderUserId, senderRole: user?.role || "",
-          kind: "attachment", createdAt: upload.createdAt, upload,
-        })),
-    ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+    () => {
+      const seenAdvisoryIds = new Set<string>();
+      return [
+        ...bookingAttachmentUploads.reconcileChatMessages(bookingId, messages.data?.messages || []),
+        ...bookingAttachmentUploads.chatItems
+          .filter((item) => item.bookingId === bookingId && item.senderUserId === user?.id && !item.message)
+          .map((upload) => ({
+            id: upload.id, senderUserId: upload.senderUserId, senderRole: user?.role || "",
+            kind: "attachment", createdAt: upload.createdAt, upload,
+          })),
+      ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .filter((message) => {
+          const advisoryId = getAdvisoryReferenceId(message);
+          if (!advisoryId) return true;
+          const key = `${bookingId}:${advisoryId}`;
+          if (seenAdvisoryIds.has(key)) return false;
+          seenAdvisoryIds.add(key);
+          return true;
+        });
+    },
     [messages.data?.messages, bookingId, user?.id, user?.role,
       bookingAttachmentUploads.chatItems, bookingAttachmentUploads.reconcileChatMessages],
   );
@@ -852,6 +863,21 @@ function VitalCell({
       {isUrineOutput && <Text style={[styles.vitalTimeQualifier, { color: accent }]}>(last hour)</Text>}
     </View>
   );
+}
+
+function getAdvisoryReferenceId(message: CaseFileMessage): string | null {
+  if (!["clinical_advisory_reference", "clinical_advisory", "advisory"].includes(message.kind)) return null;
+  try {
+    const reference: unknown = typeof message.body === "string"
+      ? JSON.parse(message.body) : message.body;
+    if (reference && typeof reference === "object" && !Array.isArray(reference)) {
+      const advisoryId = (reference as { advisoryId?: unknown }).advisoryId;
+      return typeof advisoryId === "string" && advisoryId.trim() ? advisoryId.trim() : null;
+    }
+  } catch {
+    // Legacy plain-text references have no safe identity to deduplicate by.
+  }
+  return null;
 }
 
 function getVisibleMessageText(message: CaseFileMessage): string {

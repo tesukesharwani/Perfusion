@@ -353,7 +353,13 @@ async function startServer() {
       WHERE NOT EXISTS (
         SELECT 1 FROM case_file_messages m
         WHERE m.id = md5('clinical-advisory-reference:' || a.id)
+          OR (
+            m.booking_id = a.booking_id
+            AND m.kind IN ('clinical_advisory_reference', 'clinical_advisory', 'advisory')
+            AND substring(m.body FROM '"advisoryId"[[:space:]]*:[[:space:]]*"([^"]+)"') = a.id
+          )
       )
+      ON CONFLICT (id) DO NOTHING
     `);
     await pool.query(`
       INSERT INTO case_file_messages (id, booking_id, sender_user_id, sender_role, kind, created_at)

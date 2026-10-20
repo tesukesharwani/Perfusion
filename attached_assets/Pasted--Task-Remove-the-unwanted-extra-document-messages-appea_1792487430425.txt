@@ -1,0 +1,40 @@
+### Task
+Remove the unwanted extra document messages appearing in the Case File chat when documents uploaded through the patient booking form are already displayed correctly.
+
+**Target platform: Both Web and Mobile.**
+
+### Issue
+**Care Provider / Care Seeker → Case File → Chat**
+
+As shown in the attached screenshot, documents uploaded through the patient booking form appear correctly in the chat, but additional unwanted document cards also appear, such as:
+
+- “Treatment Chart · Document”
+- “Uncategorized · Document”
+
+The actual uploaded documents are working correctly. Only the extra, unnecessary chat messages need to be addressed.
+
+### Phase 1: Diagnose and plan — no code changes
+
+1. Trace how booking-form documents become associated with a consultation and appear in the Case File chat.
+2. Identify why the additional document messages are being generated or displayed alongside the actual attachments.
+3. Check whether Web and Mobile use the same attachment records, message-generation logic, or shared services.
+4. List the possible regressions and safeguards, especially for normal chat attachments, treatment charts, reports, existing document history, and both user roles.
+5. Propose the smallest fix that removes only the unwanted extra messages while preserving the actual uploaded documents.
+
+Present the confirmed cause, relevant files and services, proposed fix, affected areas, and regression safeguards.
+
+**Do not modify code or data during this phase. Wait for my explicit approval before implementation.**
+
+### Phase 2: Implement — only after approval
+
+- Remove the unwanted extra messages at their actual source.
+- Preserve the real documents, their categories, access, and existing attachment functionality.
+- Do not delete stored documents or historical records to hide the issue.
+- Do not break ordinary documents intentionally attached through chat.
+- If the fix requires changes beyond the approved scope, stop and ask first.
+- Avoid unrelated refactoring or new user-facing messages.
+- Do not spend time testing after implementation; I will test it myself.
+
+At completion, report exactly what changed and any known limitations.
+
+**Priority: Remove duplicate or unnecessary document messages without affecting genuine attachments or existing chat functionality.**
