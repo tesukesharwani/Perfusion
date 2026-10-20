@@ -18,6 +18,11 @@ function freshTabId() {
 export function CallProvider({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, user } = useAuth();
   const clinicalEmbed = window.name === "perfusion-clinical-workspace";
+  const accountId = isAuthenticated && user?.role === "provider" ? user.id : null;
+  const accountRef = useRef(accountId);
+  accountRef.current = accountId;
+  const requestEpoch = useRef(0);
+  const reconcileIncoming = useRef<() => void>(() => {});
   const [incomingCall, setIncomingCall] = useState<CallEvent | null>(null);
   const [alertsEnabled, setAlertsEnabled] = useState(false);
   const [permissionStatus, setPermissionStatus] = useState<NotificationPermission | "unsupported">("default");
@@ -51,9 +56,9 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     notificationRef.current = null;
   }, []);
 
-  const clearCall = useCallback((broadcast = false) => {
+  const clearCall = useCallback((broadcast = false, markHandled = true) => {
     const current = callRef.current;
-    if (current) handled.current.add(`${current.bookingId}:${current.sessionGeneration || ""}`);
+    if (current && markHandled) handled.current.add(`${current.bookingId}:${current.sessionGeneration || ""}`);
     callRef.current = null;
     setIncomingCall(null);
     stopRinging();
@@ -119,45 +124,126 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   }, [alertsEnabled]);
 
   const handleCallEvent = useCallback((event: CallEvent) => {
+    if (!accountId || accountRef.current !== accountId || clinicalEmbed) return;
     if (event.type === "incoming_call") {
       if (!event.bookingId || !event.sessionGeneration || !leader.current) return;
       const key = `${event.bookingId}:${event.sessionGeneration}`;
       if (handled.current.has(key) || validating.current.has(key)) return;
       if (callRef.current && `${callRef.current.bookingId}:${callRef.current.sessionGeneration}` === key) return;
+      const epoch = requestEpoch.current;
+      const visibleAtRequest = callRef.current;
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 5000);
       validating.current.add(key);
       void fetch(`/api/call/status/${encodeURIComponent(event.bookingId)}`, {
         credentials: "include",
         cache: "no-store",
+        signal: controller.signal,
       }).then(async (response) => {
         const current = response.ok ? await response.json() : null;
-        if (!leader.current || current?.status !== "ringing" ||
+        if (epoch !== requestEpoch.current || accountRef.current !== accountId ||
+            callRef.current !== visibleAtRequest || !leader.current || current?.status !== "ringing" ||
             String(current.sessionGeneration) !== String(event.sessionGeneration)) return;
         if (handled.current.has(key)) return;
-        handled.current.add(key);
         callRef.current = event;
         setIncomingCall(event);
       }).catch(() => {
-        // Ignore a stale/unreachable ring. The server continues its normal timeout/escalation.
-      }).finally(() => validating.current.delete(key));
+        // A later reconciliation can recover an unreachable ring.
+      }).finally(() => {
+        window.clearTimeout(timeout);
+        if (epoch === requestEpoch.current) validating.current.delete(key);
+      });
       return;
     }
     if (["call_accepted", "call_declined", "call_timeout", "call_cancelled", "call_ended"].includes(event.type)) {
+      if (!event.bookingId || !event.sessionGeneration) return;
+      // Also invalidate an incoming validation that has not finished yet.
+      handled.current.add(`${event.bookingId}:${event.sessionGeneration}`);
       if (callRef.current?.bookingId === event.bookingId &&
           callRef.current.sessionGeneration === event.sessionGeneration) clearCall(true);
       channel.current?.postMessage({ type: "handled", bookingId: event.bookingId, sessionGeneration: event.sessionGeneration });
     }
-  }, [clearCall]);
+  }, [accountId, clinicalEmbed, clearCall]);
 
-  useCallEvents(handleCallEvent, undefined, { providerOnly: true, disabled: clinicalEmbed });
+  useCallEvents(handleCallEvent, () => reconcileIncoming.current(), { providerOnly: true, disabled: clinicalEmbed });
+
+  useEffect(() => {
+    requestEpoch.current++;
+    handled.current.clear();
+    validating.current.clear();
+    if (!accountId || clinicalEmbed ||
+        window.matchMedia("(pointer: coarse) and (hover: none)").matches) return;
+    let active = true;
+    let request: AbortController | null = null;
+    const reconcile = async () => {
+      if (!active || !leader.current || request) return;
+      const expected = callRef.current;
+      const controller = new AbortController();
+      request = controller;
+      const timeout = window.setTimeout(() => controller.abort(), 5000);
+      try {
+        const response = await fetch(expected
+          ? `/api/call/status/${encodeURIComponent(expected.bookingId)}`
+          : "/api/call/incoming", {
+          credentials: "include",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) return; // An outage or auth error is not a call outcome.
+        const current = await response.json();
+        if (!active || !leader.current || accountRef.current !== accountId ||
+            callRef.current !== expected) return;
+        if (expected) {
+          const replaced = typeof current?.sessionGeneration === "string" &&
+            current.sessionGeneration !== expected.sessionGeneration;
+          const finished = current?.sessionGeneration === expected.sessionGeneration &&
+            ["accepted", "declined", "cancelled", "timeout", "ended"].includes(current?.status);
+          if (current?.status === "none" || replaced || finished) clearCall(true);
+        } else if (typeof current?.bookingId === "string" &&
+                   typeof current?.sessionGeneration === "string") {
+          handleCallEvent({ ...current, type: "incoming_call" });
+        }
+      } catch {
+        // Keep the current UI on temporary failures; never accept or end a call here.
+      } finally {
+        window.clearTimeout(timeout);
+        if (request === controller) request = null;
+      }
+    };
+    const refresh = () => { void reconcile(); };
+    reconcileIncoming.current = refresh;
+    refresh();
+    const timer = window.setInterval(refresh, 3000);
+    window.addEventListener("online", refresh);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      active = false;
+      requestEpoch.current++;
+      request?.abort();
+      reconcileIncoming.current = () => {};
+      window.clearInterval(timer);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [accountId, clinicalEmbed, clearCall, handleCallEvent]);
 
   useEffect(() => {
     if (clinicalEmbed || user?.role !== "provider" || !("serviceWorker" in navigator)) return;
     const onWorkerMessage = (message: MessageEvent) => {
       const payload = message.data;
-      if (payload?.type === "CALL_ACTION_REJECTED") {
-        const activeCall = callRef.current;
-        if (activeCall && activeCall.bookingId === payload.bookingId &&
-            activeCall.sessionGeneration === payload.sessionGeneration) clearCall(true);
+      if (payload?.type === "CALL_ACTION_REJECTED" || payload?.type === "FOCUS_INCOMING_CALL" ||
+          payload?.type === "RECONCILE_INCOMING_CALL") {
+        reconcileIncoming.current();
+        return;
+      }
+      if (payload?.type === "CALL_STATE_CHANGED") {
+        handleCallEvent({
+          type: payload.callEventType,
+          bookingId: payload.bookingId,
+          sessionGeneration: payload.sessionGeneration,
+        });
         return;
       }
       if (payload?.type !== "INCOMING_CALL" || !payload.sessionGeneration) return;
@@ -203,6 +289,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         void navigator.locks.request(LEASE_KEY, { mode: "exclusive", ifAvailable: true }, async (lock) => {
           if (!active || !lock) return;
           leader.current = true;
+          reconcileIncoming.current();
           await hold;
           leader.current = false;
         }).catch(() => {
@@ -219,14 +306,19 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
           elected = true;
         }
       } catch { elected = true; }
-      if (leader.current && !elected) clearCall(false);
+      const wasLeader = leader.current;
+      if (wasLeader && !elected) clearCall(false, false);
       leader.current = elected;
+      if (elected && !wasLeader) reconcileIncoming.current();
     };
     claim();
     const timer = window.setInterval(claim, 2000);
     if (typeof BroadcastChannel !== "undefined") {
       channel.current = new BroadcastChannel(CHANNEL);
       channel.current.onmessage = (event) => {
+        if (event.data?.type === "handled" && event.data.bookingId && event.data.sessionGeneration) {
+          handled.current.add(`${event.data.bookingId}:${event.data.sessionGeneration}`);
+        }
         if (event.data?.type === "handled" &&
             callRef.current?.bookingId === event.data.bookingId &&
             callRef.current?.sessionGeneration === event.data.sessionGeneration) clearCall(false);
@@ -236,6 +328,9 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         if (event.key === "perfusion-call-handled" && event.newValue) {
           try {
             const data = JSON.parse(event.newValue);
+            if (data.bookingId && data.sessionGeneration) {
+              handled.current.add(`${data.bookingId}:${data.sessionGeneration}`);
+            }
             const activeCall = callRef.current;
             if (activeCall && activeCall.bookingId === data.bookingId &&
                 activeCall.sessionGeneration === data.sessionGeneration) clearCall(false);
@@ -245,6 +340,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       window.addEventListener("storage", storageListener);
       return () => {
         active = false;
+        releaseLock?.();
         window.clearInterval(timer);
         if (leader.current) {
           releaseLock?.();
@@ -253,8 +349,9 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
             if (lease?.id === tab) localStorage.removeItem(LEASE_KEY);
           } catch { /* storage unavailable */ }
         }
+        leader.current = false;
         window.removeEventListener("storage", storageListener);
-        clearCall(false);
+        clearCall(false, false);
       };
     }
     return () => {
@@ -267,11 +364,12 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
           if (lease?.id === tab) localStorage.removeItem(LEASE_KEY);
         } catch { /* storage unavailable */ }
       }
+      leader.current = false;
       channel.current?.close();
       channel.current = null;
-      clearCall(false);
+      clearCall(false, false);
     };
-  }, [isAuthenticated, user?.role, clearCall]);
+  }, [isAuthenticated, user?.id, user?.role, clearCall]);
 
   useEffect(() => {
     if (clinicalEmbed || !isAuthenticated || user?.role !== "provider") return;
@@ -296,6 +394,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     if (isPushSupported() && getNotificationPermission() === "granted") void subscribeToPush();
   };
 
+  const actionEpoch = requestEpoch.current;
   // Seeker sessions never mount call infrastructure or call-related controls.
   if (user?.role === "care_seeker") return <>{children}</>;
   if (clinicalEmbed || user?.role !== "provider") return <>{children}</>;
@@ -325,7 +424,18 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         </div>
       )}
       {incomingCall && (
-        <IncomingCallOverlay callEvent={incomingCall} onDismiss={() => clearCall(true)} />
+        <IncomingCallOverlay
+          key={`${accountId}:${incomingCall.bookingId}:${incomingCall.sessionGeneration}`}
+          callEvent={incomingCall}
+          canCompleteAction={() => requestEpoch.current === actionEpoch && accountRef.current === accountId &&
+            (!callRef.current || (callRef.current.bookingId === incomingCall.bookingId &&
+              callRef.current.sessionGeneration === incomingCall.sessionGeneration))}
+          onDismiss={() => {
+            if (accountRef.current === accountId &&
+                callRef.current?.bookingId === incomingCall.bookingId &&
+                callRef.current.sessionGeneration === incomingCall.sessionGeneration) clearCall(true);
+          }}
+        />
       )}
     </>
   );

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Phone, PhoneOff, Stethoscope } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/queryClient";
@@ -10,11 +10,13 @@ import { getCallbackInstallationId } from "@/lib/callback-device";
 interface Props {
   callEvent: CallEvent | null;
   onDismiss: () => void;
+  canCompleteAction: () => boolean;
 }
 
-export function IncomingCallOverlay({ callEvent, onDismiss }: Props) {
+export function IncomingCallOverlay({ callEvent, onDismiss, canCompleteAction }: Props) {
   const [, navigate] = useLocation();
-  const [accepting, setAccepting] = useState(false);
+  const [pending, setPending] = useState(false);
+  const actionInFlight = useRef(false);
   const { toast } = useToast();
 
   if (!callEvent) return null;
@@ -32,15 +34,21 @@ export function IncomingCallOverlay({ callEvent, onDismiss }: Props) {
   };
 
   const handleAccept = async () => {
-    setAccepting(true);
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
+    setPending(true);
     try {
       const sessionGeneration = callEvent.sessionGeneration;
       if (!sessionGeneration) throw new Error("The call session has changed. Please wait for the latest call alert.");
-      const result = await apiRequest("POST", `/api/call/accept/${callEvent.bookingId}`, {
+      const result = await apiRequest("POST", `/api/call/accept/${encodeURIComponent(callEvent.bookingId)}`, {
         sessionGeneration,
         installationId: getCallbackInstallationId(),
       });
       const data = await result.json().catch(() => ({}));
+      if (!canCompleteAction()) return;
+      if (data?.sessionGeneration && data.sessionGeneration !== sessionGeneration) {
+        throw new Error("The call session has changed");
+      }
       dismissNotification(callEvent.bookingId, sessionGeneration);
       onDismiss();
       // callerRole tells us who called; recipient is the opposite role
@@ -56,7 +64,7 @@ export function IncomingCallOverlay({ callEvent, onDismiss }: Props) {
       const acceptedGeneration = data?.sessionGeneration || sessionGeneration;
       navigate(`/video/${encodeURIComponent(roomUrl)}?returnTo=${returnTo}&accepted=true${voiceParam}&sessionGeneration=${encodeURIComponent(acceptedGeneration)}`);
     } catch (err: any) {
-      setAccepting(false);
+      if (!canCompleteAction()) return;
       const msg = err?.message || "";
       if (msg.includes("404") || msg.includes("No active call")) {
         toast({
@@ -77,19 +85,60 @@ export function IncomingCallOverlay({ callEvent, onDismiss }: Props) {
           variant: "destructive",
         });
       }
+    } finally {
+      actionInFlight.current = false;
+      setPending(false);
     }
   };
 
   const handleDecline = async () => {
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
+    setPending(true);
     try {
       if (!callEvent.sessionGeneration) throw new Error("The call session has changed");
-      await apiRequest("POST", `/api/call/decline/${callEvent.bookingId}`, {
+      await apiRequest("POST", `/api/call/decline/${encodeURIComponent(callEvent.bookingId)}`, {
         sessionGeneration: callEvent.sessionGeneration,
         installationId: getCallbackInstallationId(),
       });
-    } catch {}
-    if (callEvent.sessionGeneration) dismissNotification(callEvent.bookingId, callEvent.sessionGeneration);
-    onDismiss();
+      if (!canCompleteAction()) return;
+      dismissNotification(callEvent.bookingId, callEvent.sessionGeneration);
+      onDismiss();
+    } catch {
+      if (!canCompleteAction()) return;
+      // A lost response may follow a committed decline. Read, never repeat the
+      // mutation automatically, and never join a call accepted by another device.
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 5000);
+      try {
+        const response = await fetch(`/api/call/status/${encodeURIComponent(callEvent.bookingId)}`, {
+          credentials: "include", cache: "no-store", signal: controller.signal,
+        });
+        const current = response.ok ? await response.json() : null;
+        if (!canCompleteAction()) return;
+        const replaced = typeof current?.sessionGeneration === "string" &&
+          current.sessionGeneration !== callEvent.sessionGeneration;
+        const finished = current?.sessionGeneration === callEvent.sessionGeneration &&
+          ["accepted", "declined", "cancelled", "timeout", "ended"].includes(current?.status);
+        if (current?.status === "none" || replaced || finished) {
+          if (callEvent.sessionGeneration) dismissNotification(callEvent.bookingId, callEvent.sessionGeneration);
+          onDismiss();
+          return;
+        }
+      } catch {
+        // Failed verification must not turn into a successful local decline.
+      } finally {
+        window.clearTimeout(timeout);
+      }
+      if (canCompleteAction()) toast({
+        title: "Could not decline call",
+        description: "Please check your connection and try again.",
+        variant: "destructive",
+      });
+    } finally {
+      actionInFlight.current = false;
+      setPending(false);
+    }
   };
 
   return (
@@ -112,6 +161,7 @@ export function IncomingCallOverlay({ callEvent, onDismiss }: Props) {
             <Button
               size="icon"
               onClick={handleDecline}
+              disabled={pending}
               className="h-16 w-16 rounded-full bg-[#3A2530] text-white shadow-lg hover:bg-[#2b1d25]"
               data-testid="button-decline-call"
             >
@@ -125,7 +175,7 @@ export function IncomingCallOverlay({ callEvent, onDismiss }: Props) {
             <Button
               size="icon"
               onClick={handleAccept}
-              disabled={accepting}
+              disabled={pending}
               className="h-16 w-16 rounded-full bg-gradient-to-br from-[#3CC583] to-[#1FA971] text-white shadow-lg hover:brightness-105"
               data-testid="button-accept-call"
             >

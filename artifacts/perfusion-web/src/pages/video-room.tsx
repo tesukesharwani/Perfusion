@@ -13,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useCallEvents, type CallEvent } from "@/hooks/use-call-events";
 import { ClinicalPanel } from "@/components/clinical-panel";
 import { InCallSummaryForm } from "@/components/in-call-summary-form";
-import { StreamCallMedia, type StreamCallCredentials } from "@/components/stream-call-media";
+import { StreamCallMedia, type StreamCallCredentials, type StreamMediaState } from "@/components/stream-call-media";
 import type { Booking } from "@shared/schema";
 
 import { toISTTimeString } from "@/lib/call-window";
@@ -214,6 +214,10 @@ export default function VideoRoomPage() {
   const dailyUrl = activeDailyUrl || getDailyUrl();
   const [callMediaProvider, setCallMediaProvider] = useState<"daily" | "stream" | null>(null);
   const [streamCredentials, setStreamCredentials] = useState<StreamCallCredentials | null>(null);
+  const [streamMediaState, setStreamMediaState] = useState<StreamMediaState>("connecting");
+  const mediaStatusLabel = callMediaProvider === "daily" || streamMediaState === "joined"
+    ? "Live" : streamMediaState === "error" ? "Connection failed"
+      : streamMediaState === "reconnecting" ? "Reconnecting…" : "Connecting…";
   const [mediaSetupError, setMediaSetupError] = useState<string | null>(null);
 
   const buildDailyUrl = (url: string) => {
@@ -973,7 +977,7 @@ export default function VideoRoomPage() {
           </div>
           <Badge variant="outline" className="gap-1 text-green-600 border-green-600/30 bg-green-600/10 text-xs">
             <Video className="h-3 w-3" />
-            Live
+            {mediaStatusLabel}
           </Badge>
           {callMediaProvider === "stream" && (
             <Badge variant="secondary" className="text-xs" data-testid="media-provider-label">Stream</Badge>
@@ -1037,7 +1041,7 @@ export default function VideoRoomPage() {
               </div>
             )}
             {callMediaProvider === "stream" && streamCredentials && (
-              <StreamCallMedia credentials={streamCredentials} voiceCall={isVoiceCall} />
+              <StreamCallMedia credentials={streamCredentials} voiceCall={isVoiceCall} onConnectionStateChange={setStreamMediaState} />
             )}
             {callMediaProvider === "daily" && dailyUrl && dailyToken && (
               <iframe
@@ -1321,7 +1325,7 @@ export default function VideoRoomPage() {
         <div className="flex items-center gap-3">
           <Badge variant="outline" className="gap-1.5 text-green-600 border-green-600/30 bg-green-600/10">
             <Video className="h-3.5 w-3.5" />
-            Live
+            {mediaStatusLabel}
           </Badge>
           {callMediaProvider === "stream" && (
             <Badge variant="secondary" data-testid="media-provider-label">Stream</Badge>
@@ -1375,7 +1379,7 @@ export default function VideoRoomPage() {
           )}
 
           {callMediaProvider === "stream" && streamCredentials && (
-            <StreamCallMedia credentials={streamCredentials} voiceCall={isVoiceCall} />
+            <StreamCallMedia credentials={streamCredentials} voiceCall={isVoiceCall} onConnectionStateChange={setStreamMediaState} />
           )}
           {callMediaProvider === "daily" && dailyUrl && dailyToken && (
             <iframe

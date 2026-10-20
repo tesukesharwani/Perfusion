@@ -202,16 +202,65 @@ self.addEventListener("push", (event) => {
     // Acceptance, hang-up, timeout, or cancellation on another device must
     // remove only the notification belonging to this exact call generation.
     event.waitUntil(
-      self.registration.getNotifications({ tag: `call-${bookingId}` }).then((notifications) => {
+      Promise.all([self.registration.getNotifications({ tag: `call-${bookingId}` }).then((notifications) => {
         notifications.forEach((notification) => {
           if (notification.data?.sessionGeneration === sessionGeneration) {
             notification.close();
           }
         });
-      })
+      }), clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+        windows.forEach((client) => {
+          if (new URL(client.url).origin === self.location.origin) {
+            client.postMessage({ type: "CALL_STATE_CHANGED", callEventType: type, bookingId, sessionGeneration });
+          }
+        });
+      })])
     );
   }
 });
+
+// Reuse the existing incoming notification only when the server confirms it is
+// still ringing. Failed HTTP actions are not proof that somebody handled a call.
+async function recoverIncomingAction(notification) {
+  const data = notification.data || {};
+  if (!data.bookingId || !data.sessionGeneration) return;
+  const windows = await clients.matchAll({ type: "window", includeUncontrolled: true });
+  windows.forEach((client) => {
+    if (new URL(client.url).origin === self.location.origin) {
+      client.postMessage({
+        type: "RECONCILE_INCOMING_CALL",
+        bookingId: data.bookingId,
+        sessionGeneration: data.sessionGeneration,
+      });
+    }
+  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch(`/api/call/status/${encodeURIComponent(data.bookingId)}`, {
+      credentials: "include", cache: "no-store", signal: controller.signal,
+    });
+    if (!response.ok) return;
+    const current = await response.json();
+    if (current?.status !== "ringing" || current.sessionGeneration !== data.sessionGeneration) return;
+    const visible = await self.registration.getNotifications({ tag: notification.tag });
+    if (visible.length) return; // Do not replace a newer notification.
+    await self.registration.showNotification(notification.title, {
+      body: notification.body,
+      icon: notification.icon,
+      badge: notification.badge,
+      tag: notification.tag,
+      data,
+      actions: notification.actions,
+      requireInteraction: true,
+      renotify: false,
+    });
+  } catch {
+    // Never invent a successful action or re-display unverified account data.
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
@@ -321,14 +370,23 @@ self.addEventListener("notificationclick", (event) => {
   if (event.action === "decline" && bookingId && sessionGeneration) {
     // Bind the action to the generation that created this notification.
     event.waitUntil(
-      fetch(`/api/call/decline/${bookingId}`, {
+      fetch(`/api/call/decline/${encodeURIComponent(bookingId)}`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sessionGeneration, ...(installationId ? { installationId } : {}) }),
-      }).then((response) => {
-        if (!response.ok) console.info("[SW] Ignored stale incoming-call decline", bookingId);
-      }).catch((error) => console.error("[SW] Could not decline incoming call", error))
+      }).then(async (response) => {
+        if (!response.ok) {
+          await recoverIncomingAction(event.notification);
+          return;
+        }
+        const windows = await clients.matchAll({ type: "window", includeUncontrolled: true });
+        windows.forEach((client) => {
+          if (new URL(client.url).origin === self.location.origin) {
+            client.postMessage({ type: "CALL_STATE_CHANGED", callEventType: "call_declined", bookingId, sessionGeneration });
+          }
+        });
+      }).catch(() => recoverIncomingAction(event.notification))
     );
     return;
   }
@@ -345,16 +403,14 @@ self.addEventListener("notificationclick", (event) => {
     (async () => {
       // Accept the call first
       if (bookingId && sessionGeneration) {
-        const response = await fetch(`/api/call/accept/${bookingId}`, {
+        const response = await fetch(`/api/call/accept/${encodeURIComponent(bookingId)}`, {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ sessionGeneration, ...(installationId ? { installationId } : {}) }),
         });
         if (!response.ok) {
-          console.info("[SW] Ignored stale incoming-call accept", bookingId);
-          const openClients = await clients.matchAll({ type: "window", includeUncontrolled: true });
-          openClients.forEach((client) => client.postMessage({ type: "CALL_ACTION_REJECTED", bookingId, sessionGeneration }));
+          await recoverIncomingAction(event.notification);
           return;
         }
       }
@@ -370,7 +426,7 @@ self.addEventListener("notificationclick", (event) => {
       if (clients.openWindow) {
         return clients.openWindow(targetUrl);
       }
-    })()
+    })().catch(() => recoverIncomingAction(event.notification))
   );
 });
 
