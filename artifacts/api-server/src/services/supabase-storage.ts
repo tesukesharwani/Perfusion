@@ -124,7 +124,7 @@ export async function deletePrivateCaseFile(objectPath: string): Promise<void> {
   if (error) throw new Error(`Private Case File cleanup failed: ${error.message}`);
 }
 
-export async function downloadLegacyCaseFile(publicUrl: string): Promise<Blob> {
+function legacyCaseFileObjectPath(publicUrl: string): string {
   const configuredUrl = process.env.SUPABASE_URL;
   if (!configuredUrl) throw new Error("Supabase storage is not configured");
   let expectedOrigin: string;
@@ -139,10 +139,37 @@ export async function downloadLegacyCaseFile(publicUrl: string): Promise<Blob> {
   if (parsed.origin !== expectedOrigin || !parsed.pathname.startsWith(prefix) || parsed.search || parsed.hash) {
     throw new Error("Unsupported legacy attachment URL");
   }
-  const objectPath = decodeURIComponent(parsed.pathname.slice(prefix.length));
+  let objectPath: string;
+  try {
+    objectPath = decodeURIComponent(parsed.pathname.slice(prefix.length));
+  } catch {
+    throw new Error("Unsupported legacy attachment path");
+  }
   if (!objectPath || objectPath.includes("..") || objectPath.startsWith("/")) {
     throw new Error("Unsupported legacy attachment path");
   }
+  return objectPath;
+}
+
+export async function createLegacyCaseFileSignedUrl(
+  publicUrl: string,
+  downloadName?: string,
+): Promise<string> {
+  // Only a stored, participant-authorized reference may reach this helper.
+  // Signing does not change bucket privacy or revoke existing public links.
+  const objectPath = legacyCaseFileObjectPath(publicUrl);
+  const client = getClient();
+  const { data, error } = await client.storage.from(BUCKET).createSignedUrl(
+    objectPath, 300, downloadName ? { download: downloadName } : undefined,
+  );
+  if (error || !data?.signedUrl) {
+    throw new Error("Legacy Case File signed download link failed");
+  }
+  return data.signedUrl;
+}
+
+export async function downloadLegacyCaseFile(publicUrl: string): Promise<Blob> {
+  const objectPath = legacyCaseFileObjectPath(publicUrl);
   const client = getClient();
   const { data, error } = await client.storage.from(BUCKET).download(objectPath);
   if (error || !data) throw new Error(`Legacy Case File download failed: ${error?.message || "empty response"}`);

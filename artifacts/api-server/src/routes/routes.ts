@@ -25,7 +25,7 @@ import multer from "multer";
 import path from "path";
 import { caseFileAttachmentMetadata } from "../services/case-file-attachment-metadata";
 import fs from "fs";
-import { uploadFile as supabaseUpload, deletePublicFile, uploadPrivateCaseFile, downloadPrivateCaseFile, downloadLegacyCaseFile, createPrivateCaseFileSignedUrl, deletePrivateCaseFile } from "../services/supabase-storage";
+import { uploadFile as supabaseUpload, deletePublicFile, uploadPrivateCaseFile, downloadPrivateCaseFile, downloadLegacyCaseFile, createPrivateCaseFileSignedUrl, createLegacyCaseFileSignedUrl, deletePrivateCaseFile } from "../services/supabase-storage";
 import { notifyAdminLabBooking, notifyAdminConsultantBooking, notifyUserReportReady, cancelVoiceCall, triggerVoiceCall, triggerBridgeCall, formatPhoneNumber } from "../services/msg91";
 import { generateBookingNumber } from "../services/booking-number";
 import { calculateCustomerPrice, deriveMarginFromPrice, derivePriceFromMargin } from "../services/pricing";
@@ -213,6 +213,45 @@ async function getCaseFileParticipant(bookingId: string, user: any) {
   const isProvider = user?.role === "provider" && provider?.userId === user?.id;
   const allowed = isSeeker || isProvider || user?.role === "admin";
   return { booking, allowed, isSeeker, isProvider, provider };
+}
+
+type CaseFileReadAttachment = {
+  object_path?: string | null;
+  playback_path?: string | null;
+  original_filename?: string | null;
+  mime_type?: string | null;
+  legacy_url?: string | null;
+  source?: string | null;
+};
+
+async function resolveCaseFileReadAttachment(
+  bookingId: string,
+  attachmentId: string,
+  row: CaseFileReadAttachment,
+): Promise<CaseFileReadAttachment | null> {
+  if (row.object_path || !String(row.source || "").startsWith("legacy_")) return row;
+  // Follow only the exact relative reference written by our attachment upload.
+  // No HTTP request, cross-booking lookup or recursive alias following is allowed.
+  const match = /^\/api\/bookings\/([^/?#]+)\/case-file\/attachments\/([^/?#]+)\/download$/.exec(row.legacy_url || "");
+  if (!match) return row;
+  let targetBookingId: string;
+  let targetAttachmentId: string;
+  try {
+    targetBookingId = decodeURIComponent(match[1]);
+    targetAttachmentId = decodeURIComponent(match[2]);
+  } catch {
+    return null;
+  }
+  if (targetBookingId !== bookingId || targetAttachmentId === attachmentId) return null;
+  const target = (await getPool().query(
+    `SELECT object_path, playback_path, original_filename, mime_type, legacy_url, source
+     FROM case_file_attachments WHERE id = $1 AND booking_id = $2
+       AND object_path IS NOT NULL AND object_path <> ''
+       AND source NOT LIKE 'legacy_%'`,
+    [targetAttachmentId, bookingId],
+  )).rows[0] as CaseFileReadAttachment | undefined;
+  if (!target?.object_path || String(target.source || "").startsWith("legacy_")) return null;
+  return target;
 }
 
 async function listCaseFileAdvisories(bookingId: string) {
@@ -2011,8 +2050,10 @@ export async function registerRoutes(
       const access = await getCaseFileParticipant(req.params.bookingId, req.user);
       if (!access.booking) return res.status(404).json({ message: "Booking not found" });
       if (!access.allowed) return res.status(403).json({ message: "Access denied" });
-      const row = (await getPool().query("SELECT legacy_url, object_path, original_filename, mime_type, source FROM case_file_attachments WHERE id = $1 AND booking_id = $2", [req.params.attachmentId, access.booking.id])).rows[0];
-      if (!row) return res.status(404).json({ message: "Attachment not found" });
+      const storedRow = (await getPool().query("SELECT legacy_url, object_path, original_filename, mime_type, source FROM case_file_attachments WHERE id = $1 AND booking_id = $2", [req.params.attachmentId, access.booking.id])).rows[0];
+      if (!storedRow) return res.status(404).json({ message: "Attachment not found" });
+      const row = await resolveCaseFileReadAttachment(access.booking.id, req.params.attachmentId, storedRow);
+      if (!row) return res.status(404).json({ message: "Attachment content is unavailable" });
       const target = row.object_path || row.legacy_url;
       if (!target) return res.status(404).json({ message: "Attachment content is unavailable" });
       // Only Web opts into the new delivery behavior. Existing Mobile callers
@@ -2087,16 +2128,32 @@ export async function registerRoutes(
       if (!["inline", "attachment"].includes(disposition)) {
         return res.status(400).json({ message: "disposition must be inline or attachment" });
       }
-      const row = (await getPool().query(
+      const storedRow = (await getPool().query(
         "SELECT object_path, playback_path, original_filename, mime_type, legacy_url, source FROM case_file_attachments WHERE id = $1 AND booking_id = $2",
         [req.params.attachmentId, access.booking.id],
       )).rows[0];
+      if (!storedRow) return res.status(404).json({ message: "Private attachment not found" });
+      const row = await resolveCaseFileReadAttachment(access.booking.id, req.params.attachmentId, storedRow);
       if (!row) return res.status(404).json({ message: "Private attachment not found" });
       const webDelivery = req.query.client === "web";
       if (webDelivery) res.setHeader("Cache-Control", "private, no-store");
       if (!row.object_path) {
-        if (!webDelivery || !row.legacy_url || !String(row.source || "").startsWith("legacy_")) {
+        if (!row.legacy_url || !String(row.source || "").startsWith("legacy_")) {
           return res.status(404).json({ message: "Private attachment not found" });
+        }
+        if (!webDelivery) {
+          // Native media/download viewers do not inherit API session headers.
+          // Keep their existing { url, expiresIn } contract; never return a
+          // cookie-protected endpoint or fall back to the persistent public URL.
+          if (!/^https?:\/\//i.test(row.legacy_url)) {
+            return res.status(404).json({ message: "Private attachment not found" });
+          }
+          const downloadName = String(row.original_filename || "attachment").replace(/["\r\n\\/]/g, "_");
+          const url = await createLegacyCaseFileSignedUrl(
+            row.legacy_url, disposition === "attachment" ? downloadName : undefined,
+          );
+          res.setHeader("Cache-Control", "private, no-store");
+          return res.json({ url, expiresIn: 300 });
         }
         // Never return the legacy public URL. Retrieval rechecks the session,
         // participant and attachment booking before reading the existing bytes.
@@ -2112,6 +2169,9 @@ export async function registerRoutes(
       );
       res.json({ url, expiresIn, ...(webDelivery ? caseFileAttachmentMetadata(row) : {}) });
     } catch (error) {
+      if (error instanceof Error && error.message.startsWith("Unsupported legacy attachment")) {
+        return res.status(400).json({ message: "Attachment source is unsupported" });
+      }
       req.log?.error({ err: error }, "Case File signed download link failed");
       res.status(500).json({ message: "Failed to create a private download link" });
     }
