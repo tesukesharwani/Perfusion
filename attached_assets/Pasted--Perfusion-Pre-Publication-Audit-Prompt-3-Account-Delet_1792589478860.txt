@@ -1,0 +1,201 @@
+# Perfusion Pre-Publication Audit — Prompt 3: Account Deletion and Data Retention
+
+## Objective
+
+Conduct a **read-only investigation** of account deletion and data-retention handling in the Perfusion application before App Store and Google Play submission.
+
+I am preparing prompts for later implementation. **Do not implement anything in this task.** First establish what currently exists, what is missing, and what the smallest compliant solution should be.
+
+Perfusion handles sensitive healthcare information, consultations, clinical documents, and potentially billing and audit records. Do not assume that deleting a user account means permanently deleting every record associated with that user.
+
+## Investigation scope
+
+Inspect the existing implementation for both **mobile and web**, including backend behavior where relevant.
+
+Determine:
+
+1. Whether a Seeker or Provider can initiate account deletion from within the app.
+2. Whether a user can request account deletion from the web application.
+3. Whether a publicly accessible web page or URL exists for requesting account deletion, as required by applicable Google Play account-deletion policies.
+4. Whether the current implementation provides account deactivation, deletion requests, soft deletion, hard deletion, or only logout.
+5. Which backend routes, services, database tables, and authentication flows currently handle account deletion or account-status changes.
+6. Whether deletion requests require reauthentication, confirmation, administrative approval, or any waiting period.
+7. What happens to related records when an account is deleted or deactivated, including:
+   - Consultations and appointment history
+   - Clinical records and Case File documents
+   - Prescriptions, laboratory reports, radiology reports, and treatment records
+   - Provider profiles and consultation-related information
+   - Billing and payment records
+   - Notifications, device registrations, callback devices, and other account-linked data
+   - Audit logs and records required for security, legal, or operational purposes
+8. Whether the application currently explains which data is deleted, retained, or anonymized, and why.
+9. Whether any third-party authentication, storage, calling, notification, payment, or healthcare integrations need to be considered in a deletion workflow.
+10. What evidence is available to assess compliance with the applicable Apple App Store and Google Play account-deletion requirements. Distinguish code findings from requirements that still need console or policy verification.
+
+## Safety and privacy requirements
+
+- Do not delete, modify, or migrate any user data.
+- Do not execute deletion routes or perform destructive database operations.
+- Do not assume all medical records should be deleted immediately when an account is closed.
+- Do not assume records can be retained indefinitely. Identify retention questions requiring legal, regulatory, or product-owner decisions.
+- Distinguish account credentials and unnecessary personal data from clinical, billing, and audit records that may require separate retention or handling.
+- Do not expose actual personal information, clinical data, credentials, tokens, or secrets in the report.
+- Do not invent legal retention periods or claim legal compliance without supporting evidence.
+- Do not add new consumer-facing messages or propose final deletion wording as though it has already been approved.
+
+## Required output
+
+Return a concise, evidence-based audit with these sections:
+
+### A. Current implementation
+Explain what account deletion currently does, separately for Seeker and Provider where their workflows differ. If no deletion functionality exists, state that clearly.
+
+### B. Relevant code locations
+List the exact files, functions, routes, components, and database structures inspected. Include line numbers when available.
+
+### C. Findings
+For each finding, state:
+- Confirmed finding or unverified concern
+- Supporting code evidence
+- Impact on users or publication readiness
+- Whether it concerns mobile, web, backend, or a shared workflow
+
+### D. Data-retention impact
+Provide a table listing each relevant data category, its current deletion behavior, and the questions that must be resolved before implementation. Do not infer behavior that you cannot verify.
+
+### E. Store-policy gap assessment
+Identify apparent gaps related to account deletion and external deletion-request access. Clearly separate code-confirmed gaps from requirements that need manual verification in App Store Connect or Google Play Console.
+
+### F. Smallest proposed solution
+Recommend the smallest safe approach for:
+- Initiating an account-deletion request
+- Verifying the requesting user's identity
+- Handling account access after a request
+- Deleting or anonymizing eligible data
+- Retaining records only where justified and permitted
+- Explaining retention and deletion outcomes to users
+- Providing any required external deletion-request page
+
+Do not implement this proposal. Identify any decisions that require my approval before implementation.
+
+### G. Regression safeguards
+Explain how the eventual solution can preserve:
+- Existing consultation history and necessary clinical workflows
+- Provider availability and active consultations
+- Billing and audit integrity
+- Authentication and account recovery behavior
+- Existing Seeker and Provider permissions
+- Mobile/web behavior and shared backend functionality
+
+### H. Decisions needed from me
+List only the decisions that cannot be established from the existing code or reliable policy evidence. Do not ask me to decide technical details that can be determined through investigation.
+
+## Mandatory execution rules
+
+Follow every rule below exactly. This task is an audit only, so stop after reporting findings and recommendations.
+
+# PERFUSION — MANDATORY REPLIT EXECUTION RULES
+
+Apply every rule below to this task. These instructions are mandatory and take precedence over convenience or assumptions.
+
+## 1. Confirm the Target Platform First
+Before implementation, establish the intended target:
+- Mobile app
+- Web app
+- Both mobile and web
+The person requesting the change must explicitly decide the scope. If it is missing or ambiguous, ask before proceeding. Never assume the target platform.
+
+## 2. Understand and Diagnose Before Coding
+Before making any changes, briefly report:
+1. What you understood.
+2. The likely root cause or areas you will inspect.
+3. The relevant files, components, APIs, backend services, database structures, or dependencies.
+4. The smallest change you propose.
+5. The expected impact on existing functionality.
+Do not modify code, configuration, or data during this initial stage.
+Wait for explicit approval before implementation.
+
+## 3. Mandatory Cross-Platform Impact Check
+Determine whether the affected code or dependencies are shared between mobile and web, including components, styling, APIs, backend services, database logic, authentication, permissions, packages, notifications, and calling systems.
+Explicitly state:
+- Whether the proposed change could affect the other platform.
+- What could be affected.
+- How the change will be isolated or protected.
+If meaningful cross-platform impact exists, explain the risk and obtain approval before proceeding. Even when both platforms are selected, identify shared dependencies and potential regressions.
+Protect existing working functionality, especially the nearly-ready mobile app.
+
+## 4. Find the Actual Root Cause
+Trace the relevant workflow before choosing a solution.
+- Do not guess based only on the visible symptom.
+- Compare working and failing scenarios when useful.
+- Fix the underlying cause, not merely the symptom.
+- Stop unnecessary investigation once sufficient evidence is available.
+Clearly distinguish confirmed findings from hypotheses.
+
+## 5. Make the Smallest Targeted Change
+Implement only what is necessary to solve the approved issue.
+Do not introduce unrelated refactoring, cleanup, dependencies, architectural changes, duplicate systems, or unnecessary database/API changes.
+Prefer extending existing components and logic over building parallel implementations.
+
+## 6. Preserve Existing Functionality
+Unless explicitly approved, do not change existing:
+- Features, workflows, navigation, or UI behavior.
+- API contracts, authentication, or permissions.
+- Database structures, records, or business logic.
+- User roles, booking rules, consultation states, or calling behavior.
+- Other screens or features that use the same components.
+A fix for one scenario must not silently break another.
+
+## 7. Check Affected Parties and Regression Risks
+Identify relevant impacts on Seeker, Provider, Admin, other screens, user/device states, existing records, and shared workflows.
+Keep this assessment focused on the approved task. Do not turn a small fix into a broad audit or refactor.
+
+## 8. Never Add Unrequested Consumer-Facing Messages
+Do not independently introduce or modify messages visible to end users, including notifications, alerts, pop-ups, error text, validation messages, loading/empty states, tooltips, banners, emails, SMS, push notifications, button labels, or confirmation dialogs.
+If a new message appears necessary, first show the requester:
+- Exact proposed wording.
+- Where it will appear.
+- When it will be triggered.
+- Why it is necessary.
+Wait for approval before adding it.
+Use wording explicitly provided in the approved task without asking again for the same wording. Do not add extra messages beyond the approved scope.
+
+## 9. Respect Explicit Exclusions
+Never modify a system explicitly excluded from the task.
+Examples include the mobile app during a web-only task, specific integrations, feature flags, database columns, or unrelated workflows.
+If a necessary fix appears to require touching an excluded system, explain why and obtain approval first.
+
+## 10. Do Not Redesign Without Approval
+For UI changes, follow the supplied specifications and preserve existing behavior.
+Prefer targeted styling or component changes. If the requested outcome requires a significant structural redesign, layout change, or architectural change not already approved, stop and ask.
+Do not confuse visual similarity with functional duplication; trace the underlying behavior before removing an action or component.
+
+## 11. Audit-Only Means No Implementation
+If the requester asks for an audit, investigation, diagnosis, review, or report only:
+- Do not change code, configuration, or data.
+- Report findings and recommendations.
+- Identify risks and proposed fixes.
+- Wait for approval before implementation.
+
+## 12. Keep Work Cost-Conscious
+Avoid unnecessary exploration, repeated investigations, broad refactors, overengineering, and irrelevant changes.
+Use milestones only for genuinely large tasks. For small fixes, use one focused implementation.
+
+## 13. Recheck Approval if Scope Changes
+Approval applies only to the described implementation scope. If diagnosis reveals that the fix requires materially different behavior, a new feature, a structural redesign, a change to an excluded system, or a meaningful increase in cross-platform impact, stop and explain the difference.
+Wait for approval before expanding the scope.
+
+## 14. No Post-Implementation Testing
+Do not spend time testing after implementation—the requester will test it themselves.
+Focus on diagnosis, root-cause correction, and implementation. Do not claim that tests were run or behavior was verified if they were not.
+This does not remove the obligation to reason carefully about regressions and preserve existing behavior.
+
+## 15. Required Execution Sequence
+Follow this sequence for every task:
+Understand → Confirm target platform → Diagnose → Assess shared dependencies and impact → Propose the smallest fix → Wait for approval → Implement only the approved change.
+If the target platform is unspecified, ask. If approval is missing, wait. If unrequested messaging is needed, ask. If the scope changes, obtain approval again.
+The requester controls scope and implementation decisions. Do not make those decisions independently.
+
+## Final instruction
+
+This is a **read-only audit**. Do not implement, edit, delete, migrate, or reconfigure anything. Return the findings, supporting evidence, risks, and smallest recommended next step. Stop and wait for my approval before any future implementation.
