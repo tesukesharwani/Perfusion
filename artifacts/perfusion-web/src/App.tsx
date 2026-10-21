@@ -9,6 +9,7 @@ import { CallProvider } from "@/components/call-provider";
 
 import Home from "@/pages/home";
 import LandingPage from "@/pages/landing";
+import AccountDeletionPage from "@/pages/account-deletion";
 import LoginPage from "@/pages/login";
 import ForgotPasswordPage from "@/pages/forgot-password";
 import PrivacyPolicyPage from "@/pages/privacy-policy";
@@ -110,6 +111,7 @@ function Router() {
       <Route path="/login" component={LoginPage} />
       <Route path="/forgot-password" component={ForgotPasswordPage} />
       <Route path="/privacy-policy" component={PrivacyPolicyPage} />
+      <Route path="/account-deletion" component={AccountDeletionPage} />
       <Route path="/admin/login" component={LoginPage} />
       <Route path="/register" component={RegisterPage} />
       <Route path="/select-role" component={SelectRolePage} />

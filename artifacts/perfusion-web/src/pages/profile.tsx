@@ -464,6 +464,22 @@ function ChangePasswordCard() {
   );
 }
 
+function AccountDeletionProfileLink() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Account deletion</CardTitle>
+        <CardDescription>Submit a verified request for review. Submitting does not immediately close your account.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Link href="/account-deletion" className="text-sm font-medium text-destructive underline underline-offset-4" data-testid="link-account-deletion">
+          Review account deletion options
+        </Link>
+      </CardContent>
+    </Card>
+  );
+}
+
 function ProfileLogout({
   pending,
   failed,
@@ -892,6 +908,7 @@ export default function ProfilePage() {
 
         {photoCard}
 
+        <AccountDeletionProfileLink />
         <ChangePasswordCard />
 
         {/* Display Details — shown to seekers */}
@@ -1314,6 +1331,7 @@ export default function ProfilePage() {
           </Card>
         )}
 
+        <AccountDeletionProfileLink />
         <ChangePasswordCard />
 
         <ImageCropDialog open={cropOpen} onOpenChange={setCropOpen} imageFile={photoCropFile} onCropComplete={handleCropComplete} aspect={1} title="Crop Profile Photo" />
@@ -1400,6 +1418,7 @@ export default function ProfilePage() {
           </Card>
         )}
 
+        <AccountDeletionProfileLink />
         <ChangePasswordCard />
 
         <ImageCropDialog open={cropOpen} onOpenChange={setCropOpen} imageFile={photoCropFile} onCropComplete={handleCropComplete} aspect={1} title="Crop Profile Photo" />
@@ -1513,6 +1532,7 @@ export default function ProfilePage() {
       {user?.role === "care_seeker" && <WardContactsCard />}
       {user?.role === "care_seeker" && <CallbackDevicesCard userId={String(user.id)} />}
 
+      {(user?.role === "care_seeker" || user?.role === "provider") && <AccountDeletionProfileLink />}
       <ChangePasswordCard />
 
       {user?.role === "provider" && provider && (

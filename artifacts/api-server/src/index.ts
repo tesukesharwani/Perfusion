@@ -9,6 +9,7 @@ import { startSeekerAppointmentReminderScheduler } from "./services/seeker-appoi
 import { verifyMobileCallPush } from "./services/mobile-call-push";
 import { ensureActiveCallbackDeviceSchema } from "./services/consultation-callback-devices";
 import { ensurePendingPatientBillingSchema } from "./services/patient-billing-calculation";
+import { ensureAccountDeletionSchema } from "./services/account-deletion";
 
 const rawPort = process.env["PORT"];
 
@@ -36,6 +37,7 @@ async function startServer() {
     const pool = getPool();
     await ensureActiveCallbackDeviceSchema();
     await ensurePendingPatientBillingSchema();
+    await ensureAccountDeletionSchema();
     await pool.query(`ALTER TABLE call_sessions ADD COLUMN IF NOT EXISTS call_type varchar(10) NOT NULL DEFAULT 'video'`);
     await pool.query(`ALTER TABLE call_sessions ADD COLUMN IF NOT EXISTS session_generation varchar NOT NULL DEFAULT gen_random_uuid()`);
     await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS call_sessions_generation_idx ON call_sessions(session_generation)`);

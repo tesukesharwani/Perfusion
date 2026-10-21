@@ -432,6 +432,13 @@ export default function ProfileScreen() {
             colors={colors}
             onPress={() => router.push("/help-support" as never)}
           />
+          <ProfileLink
+            icon="trash-2"
+            title="Account deletion"
+            subtitle="Submit a verified request for review"
+            colors={colors}
+            onPress={() => router.push("/account-deletion" as never)}
+          />
         </>
       )}
 
@@ -1067,6 +1074,7 @@ function ProviderMyProfile() {
             <ProfileLink icon="calendar" title="Availability" subtitle="Weekly hours, pause consultations" colors={colors} onPress={() => router.push("/availability" as never)} />
             <ProfileLink icon="lock" title="Change Password" colors={colors} onPress={() => router.push("/change-password" as never)} />
             <ProfileLink icon="help-circle" title="Help & Support" colors={colors} onPress={() => router.push("/help-support" as never)} />
+            <ProfileLink icon="trash-2" title="Account deletion" subtitle="Submit a verified request for review" colors={colors} onPress={() => router.push("/account-deletion" as never)} />
           </View>
           <View style={providerProfileStyles.logoutArea}>
             <Pressable

@@ -14,6 +14,7 @@ import {
 import { mobileConsultantAssetReference, registerConsultantListAssetRoutes } from "./consultant-list-assets";
 import { setupAuth, isAuthenticated, isLoggedIn, isAdmin, isProvider, updateUserRole } from "../auth";
 import { registerAuthRoutes } from "../auth/routes";
+import { registerAccountDeletionRoutes } from "./account-deletion";
 import type { BookingStatus, UserRole, ProviderType, ProviderStatus, ServiceStatus } from "@workspace/db";
 import { consultants, bookings, hospitalCitySchema } from "@workspace/db";
 import { db, getPool } from "../db";
@@ -522,6 +523,7 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
   registerAuthRoutes(app);
+  registerAccountDeletionRoutes(app);
   app.use("/api", patientFinanceRouter);
   app.use("/api", patientsRouter);
   app.use("/api", portalNotificationsRouter);
@@ -1306,6 +1308,21 @@ export async function registerRoutes(
       const consultant = await storage.getConsultantById(req.params.id);
       if (!consultant) {
         return res.status(404).json({ message: "Consultant not found" });
+      }
+      // Closed profiles are no longer public. Existing authenticated historical readers
+      // can still resolve professional identity; Case File permissions remain unchanged.
+      if (consultant.status === "paused" && consultant.providerId) {
+        const closed = await getPool().query(`
+          SELECT 1 FROM account_deletion_requests r JOIN providers p ON p.user_id=r.user_id
+          WHERE p.id=$1 AND r.status='completed'
+        `, [consultant.providerId]);
+        if (closed.rowCount) {
+          const viewer = req.session.userId
+            ? await getPool().query("SELECT 1 FROM users WHERE id=$1 AND is_active", [req.session.userId])
+            : null;
+          if (!viewer?.rowCount) return res.status(404).json({ message: "Consultant not found" });
+          res.setHeader("Cache-Control", "private, no-store");
+        }
       }
       const slotOverrides = await storage.getSlotOverrides(consultant.id);
       const availabilityPreview = getConsultantAvailabilityPreview(consultant, slotOverrides);

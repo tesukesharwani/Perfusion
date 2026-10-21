@@ -46,6 +46,7 @@ import { Users, Shield, Building, User, Loader2, Edit2, Camera, Upload, FileText
 import { ImageCropDialog } from "@/components/ui/image-crop-dialog";
 import { apiRequest } from "@/lib/queryClient";
 import { getGetPatientRegistryContextQueryKey, useSetHospitalPatientCity } from "@workspace/api-client-react";
+import { AdminAccountDeletionPanel } from "@/components/admin-account-deletion-panel";
 
 const editProfileSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
@@ -394,6 +395,8 @@ export default function AdminUsersPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <AdminAccountDeletionPanel />
 
       {/* Edit Profile Dialog */}
       <Dialog open={!!editingUser} onOpenChange={(open) => { if (!open) { setEditingUser(null); setPendingPhotoUrl(null); } }}>
