@@ -1,0 +1,270 @@
+# PERFUSION — READ-ONLY INVESTIGATION OF LEGACY CLINICAL-FILE ACCESS
+
+## Task
+
+Investigate and diagnose the confirmed authorization gap involving legacy clinical-file routes identified in the Perfusion pre-publication audit.
+
+**Target platform: Both Mobile App and Web App, including investigation of the shared backend and storage integrations.**
+
+**Execution mode: READ-ONLY AUDIT. NO IMPLEMENTATION.**
+
+I am still investigating the project and require a clear explanation of the actual cause before approving any changes. Do not assume that a particular fix is safe merely because a route appears unprotected.
+
+## 1. Audit context
+
+The previous audit identified the following route definitions in `artifacts/api-server/src/app.ts`, approximately lines 58–78:
+
+- `/api/uploads/reports`
+- `/api/uploads/documents`
+- `/api/uploads/prescriptions`
+- `/api/uploads/consultant-photos`
+- `/api/uploads/consultant-signatures`
+- `/api/uploads/call-documents`
+
+The audit reported that several `express.static(...)` handlers are registered before session authentication is installed.
+
+Related code identified by the previous audit includes:
+
+- `artifacts/api-server/src/app.ts`
+- `artifacts/api-server/src/routes/routes.ts`
+- `artifacts/api-server/src/services/supabase-storage.ts`
+- The existing protected Case File attachment download and signed-URL workflows, reported near `routes.ts:1992` and `routes.ts:2064`
+- All actual Mobile and Web consumers of these legacy URLs
+- Relevant upload writers, URL helpers, storage configuration and authorization middleware
+
+These locations are leads from the previous audit. Reinspect the current source and verify the actual code before drawing conclusions. Do not assume the line numbers remain unchanged.
+
+The previous audit also reported that some legacy handlers use a public-URL storage helper and may fall back to local disk if cloud storage fails. The production bucket's actual access configuration and real-file accessibility were not established.
+
+**Do not treat an authorization gap in code as proof that real patient records have been accessed or exposed.** Clearly separate confirmed code behavior from unverified production exposure.
+
+## 2. Required initial response — no changes
+
+Before proposing implementation, investigate the current code and report:
+
+1. **Actual root cause:** Explain precisely how each relevant route is registered, whether authentication and participant authorization are applied, and what protection exists at the actual download location.
+2. **Route-by-route inventory:** Identify which paths are static file-serving routes, which are upload endpoints, and which are protected download endpoints. Do not conflate uploading with downloading.
+3. **File classification:** Determine which routes can serve clinical records or other sensitive files and which, if any, intentionally serve public assets such as consultant profile photos.
+4. **Storage behavior:** Trace how local disk, Supabase storage, public URLs, private buckets and signed URLs are used. Identify relevant fallback behavior and configuration dependencies. Do not disclose secrets.
+5. **Real consumers:** Trace the actual Mobile and Web code that creates, stores, requests, opens or downloads these URLs. Include relevant Seeker, Provider and Admin workflows and historical records.
+6. **Exposure assessment:** Establish what can be proven from source code alone and what requires verification in the deployed environment. Do not enumerate, retrieve or expose real patient files. Do not perform exploit attempts.
+7. **Smallest safe remediation proposal:** Recommend the narrowest change that would protect sensitive files while preserving legitimate access to historical documents and intentionally public assets.
+8. **Regression assessment:** Explain what could break for Seeker, Provider, Admin, booking documents, Case File attachments, reports, prescriptions, treatment charts, signatures, consultant photos and call documents.
+9. **Evidence and uncertainty:** For every important conclusion, identify the relevant file/function/route and distinguish confirmed findings, hypotheses and items requiring external verification.
+
+Do not modify code, configuration, dependencies, permissions, database records, storage policies, files or external settings during this investigation.
+
+## 3. Security requirements for the investigation
+
+- Do not expose clinical files, patient identifiers, private URLs, access tokens, signed URLs or credentials in the report.
+- Do not access real patient documents to prove exposure.
+- Do not make production storage buckets public or private.
+- Do not change Supabase policies, storage permissions, environment variables or deployment configuration.
+- Do not block all `/api/uploads/*` routes indiscriminately.
+- Do not delete, move, rename or migrate existing documents.
+- Do not replace the current storage system or introduce a parallel upload/download mechanism.
+- Do not change authentication, user roles, consultation states, booking behavior or unrelated APIs.
+- Do not assume every file in these paths is sensitive; classify intended public assets separately.
+- Do not assume a URL is safe merely because its filename is random or difficult to guess.
+- Do not claim that production exposure has been confirmed unless authorized, non-sensitive evidence actually establishes it.
+
+## 4. Required investigation of the safest remediation
+
+Assess the following possibilities without implementing any of them:
+
+- Protect sensitive downloads with the existing authentication and consultation-participant authorization mechanisms.
+- Reuse existing protected Case File attachment access patterns where technically appropriate, without forcing unrelated legacy records into an incompatible workflow.
+- Keep intentionally public consultant profile images separate from confidential clinical documents.
+- Determine whether legacy URLs are embedded in existing database records, messages or other persisted data and whether a proposed change would invalidate them.
+- Determine whether Supabase public URLs or local-disk fallback paths could bypass authorization even after a route-level change.
+- Identify whether old records require a compatibility mechanism to remain accessible to their authorized participants.
+- Determine what additional production-side evidence is required to verify bucket access, deployment behavior and historical-file compatibility.
+
+These are investigation options, not authorization to implement them. Do not select a solution solely on assumption. Explain the trade-offs and wait for approval.
+
+## 5. Scope and cross-platform impact
+
+The investigation may inspect the shared backend and both client codebases. It must remain limited to the legacy clinical-file authorization issue.
+
+Explicitly identify:
+
+- Mobile-specific consumers.
+- Web-specific consumers.
+- Shared backend routes and storage helpers.
+- Any shared database records or URL formats involved.
+- Effects on Seeker, Provider and Admin.
+- Risks to historical files, consultation workflows, uploads and public profile assets.
+- How a proposed change could be isolated to minimize regressions.
+
+Do not modify the Mobile App, Web App, shared backend, database, storage or any other system. If a later fix would require changes across these boundaries, explain why and obtain my explicit approval before implementation.
+
+## 6. Required final report
+
+Return a concise, evidence-based report with these sections:
+
+1. **Executive conclusion:** What is confirmed, what remains unverified, and why the finding matters.
+2. **Route inventory:** Each relevant route, purpose, authentication status, authorization status and file sensitivity.
+3. **Actual file-access flow:** How files move from upload to storage to authorized or unauthorized retrieval.
+4. **Client-consumer inventory:** Which Mobile and Web features depend on the affected paths.
+5. **Exposure assessment:** What is proven by code inspection and what requires production verification.
+6. **Smallest proposed fix:** Exact files/functions likely to require changes, the intended authorization behavior and any storage-side work that might be necessary.
+7. **Regression safeguards:** How legitimate historical access, public profile images, Case File, reports, prescriptions, signatures, call documents and other affected workflows would be preserved.
+8. **Approval required:** List the specific changes, if any, that need my approval before implementation.
+9. **Unresolved questions:** Only the questions that materially affect the correctness or safety of the proposed fix.
+
+Do not implement the proposed fix in this task. Stop after presenting the report and wait for my explicit approval.
+
+---
+
+# PERFUSION — MANDATORY REPLIT EXECUTION RULES
+
+Apply every rule below to this task. These instructions are mandatory and take precedence over convenience or assumptions.
+
+## 1. Confirm the Target Platform First
+
+Before implementation, establish the intended target:
+
+- Mobile app
+- Web app
+- Both mobile and web
+
+The person requesting the change must explicitly decide the scope. If it is missing or ambiguous, ask before proceeding. Never assume the target platform.
+
+## 2. Understand and Diagnose Before Coding
+
+Before making any changes, briefly report:
+
+1. What you understood.
+2. The likely root cause or areas you will inspect.
+3. The relevant files, components, APIs, backend services, database structures, or dependencies.
+4. The smallest change you propose.
+5. The expected impact on existing functionality.
+
+Do not modify code, configuration, or data during this initial stage.
+
+Wait for explicit approval before implementation.
+
+## 3. Mandatory Cross-Platform Impact Check
+
+Determine whether the affected code or dependencies are shared between mobile and web, including components, styling, APIs, backend services, database logic, authentication, permissions, packages, notifications, and calling systems.
+
+Explicitly state:
+
+- Whether the proposed change could affect the other platform.
+- What could be affected.
+- How the change will be isolated or protected.
+
+If meaningful cross-platform impact exists, explain the risk and obtain approval before proceeding. Even when both platforms are selected, identify shared dependencies and potential regressions.
+
+Protect existing working functionality, especially the nearly-ready mobile app.
+
+## 4. Find the Actual Root Cause
+
+Trace the relevant workflow before choosing a solution.
+
+- Do not guess based only on the visible symptom.
+- Compare working and failing scenarios when useful.
+- Fix the underlying cause, not merely the symptom.
+- Stop unnecessary investigation once sufficient evidence is available.
+
+Clearly distinguish confirmed findings from hypotheses.
+
+## 5. Make the Smallest Targeted Change
+
+Implement only what is necessary to solve the approved issue.
+
+Do not introduce unrelated refactoring, cleanup, dependencies, architectural changes, duplicate systems, or unnecessary database/API changes.
+
+Prefer extending existing components and logic over building parallel implementations.
+
+## 6. Preserve Existing Functionality
+
+Unless explicitly approved, do not change existing:
+
+- Features, workflows, navigation, or UI behavior.
+- API contracts, authentication, or permissions.
+- Database structures, records, or business logic.
+- User roles, booking rules, consultation states, or calling behavior.
+- Other screens or features that use the same components.
+
+A fix for one scenario must not silently break another.
+
+## 7. Check Affected Parties and Regression Risks
+
+Identify relevant impacts on Seeker, Provider, Admin, other screens, user/device states, existing records, and shared workflows.
+
+Keep this assessment focused on the approved task. Do not turn a small fix into a broad audit or refactor.
+
+## 8. Never Add Unrequested Consumer-Facing Messages
+
+Do not independently introduce or modify messages visible to end users, including notifications, alerts, pop-ups, error text, validation messages, loading/empty states, tooltips, banners, emails, SMS, push notifications, button labels, or confirmation dialogs.
+
+If a new message appears necessary, first show the requester:
+
+- Exact proposed wording.
+- Where it will appear.
+- When it will be triggered.
+- Why it is necessary.
+
+Wait for approval before adding it.
+
+Use wording explicitly provided in the approved task without asking again for the same wording. Do not add extra messages beyond the approved scope.
+
+## 9. Respect Explicit Exclusions
+
+Never modify a system explicitly excluded from the task.
+
+Examples include the mobile app during a web-only task, specific integrations, feature flags, database columns, or unrelated workflows.
+
+If a necessary fix appears to require touching an excluded system, explain why and obtain approval first.
+
+## 10. Do Not Redesign Without Approval
+
+For UI changes, follow the supplied specifications and preserve existing behavior.
+
+Prefer targeted styling or component changes. If the requested outcome requires a significant structural redesign, layout change, or architectural change not already approved, stop and ask.
+
+Do not confuse visual similarity with functional duplication; trace the underlying behavior before removing an action or component.
+
+## 11. Audit-Only Means No Implementation
+
+If the requester asks for an audit, investigation, diagnosis, review, or report only:
+
+- Do not change code, configuration, or data.
+- Report findings and recommendations.
+- Identify risks and proposed fixes.
+- Wait for approval before implementation.
+
+## 12. Keep Work Cost-Conscious
+
+Avoid unnecessary exploration, repeated investigations, broad refactors, overengineering, and irrelevant changes.
+
+Use milestones only for genuinely large tasks. For small fixes, use one focused implementation.
+
+## 13. Recheck Approval if Scope Changes
+
+Approval applies only to the described implementation scope. If diagnosis reveals that the fix requires materially different behavior, a new feature, a structural redesign, a change to an excluded system, or a meaningful increase in cross-platform impact, stop and explain the difference.
+
+Wait for approval before expanding the scope.
+
+## 14. No Post-Implementation Testing
+
+Do not spend time testing after implementation—the requester will test it themselves.
+
+Focus on diagnosis, root-cause correction, and implementation. Do not claim that tests were run or behavior was verified if they were not.
+
+This does not remove the obligation to reason carefully about regressions and preserve existing behavior.
+
+## 15. Required Execution Sequence
+
+Follow this sequence for every task:
+
+Understand → Confirm target platform → Diagnose → Assess shared dependencies and impact → Propose the smallest fix → Wait for approval → Implement only the approved change.
+
+If the target platform is unspecified, ask. If approval is missing, wait. If unrequested messaging is needed, ask. If the scope changes, obtain approval again.
+
+The requester controls scope and implementation decisions. Do not make those decisions independently.
+
+---
+
+**Final instruction for this task:** These mandatory rules and the read-only audit requirement both apply. The current authorization is for investigation and reporting only. No remediation is approved. Stop after delivering the evidence-based report and wait for my explicit approval.
