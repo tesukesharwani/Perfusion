@@ -1,0 +1,287 @@
+# Account deletion and data retention audit
+
+**Scope:** Mobile, Web and the shared backend.  
+**Read-only:** No deletion endpoints were called. No user records, code, configuration or policies were changed.
+
+## A. Current implementation
+
+**There is currently no complete user-initiated account-deletion workflow for either Seekers or Providers.**
+
+| Capability | Seeker | Provider |
+|---|---|---|
+| Mobile Profile → request/delete account | Not found | Not found |
+| Web Profile → request/delete account | Not found | Not found |
+| Sign out | Implemented | Implemented |
+| Admin activation/deactivation | Implemented through shared account-status endpoint | Same |
+| Persisted deletion request, identity verification and completion tracking | Not found | Not found |
+| Account-linked personal-data deletion/anonymization | Not found | Not found |
+
+### What deactivation actually does
+
+Admin can change the account’s `isActive` field.
+
+The endpoint calls a storage method that updates **that field only**. It does not invoke deletion or anonymization of account details, clinical records, files or third-party data.
+
+Protected API requests check `isActive`; an inactive account is rejected and its presented session is destroyed. Password login and Mobile Google exchange also check account activity.
+
+**This is access suspension—not account deletion.** It does not establish immediate revocation of every already-issued third-party credential or open connection.
+
+### What logout does
+
+`POST /api/auth/logout`:
+
+- Attempts to remove the user’s Web push subscriptions.
+- Destroys the presented application session.
+- Clears its session cookie.
+
+It does **not** delete the account, consultations or associated personal information.
+
+### External deletion requests
+
+The public privacy policy provides contact-based requests for access, correction and deletion of personal information.
+
+However:
+
+- No dedicated account-deletion page or clearly implemented external account-deletion process was found.
+- No request intake/tracking or fulfillment mechanism was found.
+- The actual deletion URL entered in Play Console was not inspected.
+
+A separate dedicated page is not necessarily mandatory if another web resource fully meets Google’s requirements. **The existing generic privacy-policy contact paragraph does not establish that it does.**
+
+---
+
+## B. Relevant code locations
+
+Paths below are relative to the named application or repository.
+
+| Location | Evidence |
+|---|---|
+| Mobile `app/(tabs)/profile.tsx:126–140, 439–457` | Seeker sign-out flow; Provider Profile also has logout handling. No account-deletion control found |
+| Web `src/pages/profile.tsx:467–491, 785–786, 1194, 1555` | Profile logout component and role-specific usage; no account-deletion flow found |
+| Web `src/pages/admin/users.tsx` | Activate/Deactivate action |
+| API `src/routes/routes.ts:4802–4815` | `PATCH /api/admin/users/:id/active`, protected by `isAdmin` |
+| API `src/storage.ts:819–822` | `updateUserActive()` updates `users.isActive` |
+| API `src/auth/index.ts:317–325` | `isAuthenticated` rejects missing/inactive accounts and destroys the presented session |
+| API `src/auth/routes.ts:825–841` | Logout behavior |
+| API `src/auth/routes.ts:844–853` | Current-user endpoint rejects inactive accounts |
+| API `src/auth/routes.ts:434, 555, 633, 678, 738` | Activity checks in Mobile Google exchange and relevant login/recovery paths |
+| `lib/db/src/schema/models/auth.ts:29–36` | Account email, password hash, Google ID and active status |
+| `lib/db/src/schema/patients.ts:8, 13` | Patient records reference account IDs with restrictive deletion relationships |
+| `lib/db/src/schema/patient-pricing.ts:29, 44` | Financial-event actor references restrict deletion |
+| `lib/db/src/schema/schema.ts:255–257` | Callback-device ownership has a cascading user relationship |
+| API `src/services/supabase-storage.ts:44, 120` | File deletion helpers exist, but no account-deletion orchestration was found |
+| `lib/legal/privacy-policy.json`, sections 7–8 | General retention and privacy-request wording |
+
+Targeted searches of backend routes/services, database schemas and the API specification did not find a deletion-request service, request table or account-deletion endpoint.
+
+---
+
+## C. Findings
+
+### 1. Missing in-app deletion initiation
+**Confirmed — Mobile and Web**
+
+Both roles can sign out, but no account-deletion initiation was found.
+
+**Impact:** publication-readiness gap for an application supporting account creation.
+
+### 2. Admin deactivation is not sufficient
+**Confirmed — shared backend**
+
+The implementation preserves account fields and related data while disabling access.
+
+**Impact:** it cannot be represented as completed account deletion in the UI, policy or store declarations.
+
+### 3. No established external account-deletion process
+**Confirmed code gap; external/manual operations unverified**
+
+The privacy policy permits contacting Perfusion, but no account-specific intake, verification or tracked fulfillment was found.
+
+**Impact:** Google’s external deletion resource requirement is not established as satisfied.
+
+### 4. No deletion-specific verification or waiting process
+**Confirmed absence in inspected implementation**
+
+There is no deletion confirmation, reauthentication challenge, request review, completion record or defined waiting period.
+
+**Impact:** these safeguards need implementation; existing registration/recovery verification does not automatically provide them.
+
+### 5. Deleting a user row is not a safe substitute
+**Confirmed schema concern — shared database**
+
+Some clinical/financial relationships restrict deletion; callback-device ownership can cascade.
+
+**Impact:** a blanket hard delete could fail or remove linked operational data. The correct approach must separate account identity from justified retained records.
+
+### 6. Retention is not operationally defined
+**Confirmed documentation gap; external procedures unverified**
+
+The policy states general purposes and legal requirements but does not establish category-specific retention criteria, request completion times or processor cleanup.
+
+**Impact:** neither immediate deletion of everything nor indefinite retention can be justified from current evidence.
+
+### 7. Third-party cleanup is not coordinated
+**Confirmed absence of an account-level coordinator**
+
+No account-deletion flow coordinates storage, calling identities, notification registrations or payment-provider records.
+
+**Impact:** deleting only a database account would not establish complete fulfillment.
+
+---
+
+## D. Data-retention impact
+
+**Current behavior below refers to the inspected deactivation endpoint—not an account-deletion operation, which does not exist.**
+
+| Data category | Current behavior | Decision/evidence needed before implementation |
+|---|---|---|
+| Account contact details, password hash, Google ID | Deactivation leaves these unchanged | Which fields can be erased/anonymized; prevent recovery or OAuth from restoring a deleted identity |
+| Consultations and appointment history | No cleanup invoked | Retain justified clinical context while removing unnecessary account information |
+| Patient registry and demographics | No cleanup invoked; restrictive account references exist | Hospital responsibilities, lawful retention and authorized access after closure |
+| Clinical records, vitals and advisories | No account-level cleanup found | Retention grounds, periods/criteria and permitted future readers |
+| Reports, charts, radiology/lab files and generated PDFs | Storage deletion helpers exist; no deletion coordinator | Retain/delete per record category; include originals, derivatives and legacy storage |
+| Case File messages and attachments | No account-level cleanup found | Separate clinical communications from unnecessary personal content |
+| Provider profile, photo, signature and credentials | Deactivation does not sanitize them | Separate public profile removal from signatures/identity embedded in historical signed documents |
+| Availability and future appointments | No account-deletion transition exists | Resolve future bookings without leaving an unavailable Provider bookable or changing active consultations unexpectedly |
+| Billing, payment and financial audit records | No cleanup invoked; some references restrict deletion | Applicable financial retention and treatment of account identifiers |
+| Application sessions and recovery material | Inactive accounts fail protected checks; no deletion-wide purge | Revoke all account sessions, recovery challenges and outstanding exchange capabilities |
+| Push tokens, callback devices and installation associations | Some standalone cleanup routes exist; no coordinated account closure | Stop future delivery and clear unnecessary registrations without losing required historical assignments |
+| Audit and security logs | No deletion-specific handling found | Retention/access criteria; avoid unnecessary identity retention in logs |
+| Third-party identities, files and operational records | No coordinated deletion found | Provider deletion APIs, contractual exceptions, retention and evidence of completion |
+| Backups, browser drafts and device caches | No account-deletion handling established | Backup expiry/restoration safeguards and local cleanup limitations |
+
+No production data, database triggers or external manual procedures were inspected. Therefore, this is not a claim about the physical contents of every retained system.
+
+---
+
+## E. Store-policy gap assessment
+
+### Apple
+
+[Apple’s account-deletion guidance](https://developer.apple.com/support/offering-account-deletion-in-your-app/) states that:
+
+- Users must be able to initiate deletion in the app.
+- Temporary disabling/deactivation alone is insufficient.
+- Confirmation and identity verification are appropriate.
+- Manual fulfillment can be acceptable if completion takes a reasonable time and users receive timing information and completion confirmation.
+- Additional customer-service steps may be appropriate for highly regulated industries.
+- Legally required retention must be explained.
+
+**Perfusion gap:** no in-app initiation or demonstrated fulfillment process.
+
+Healthcare context can support necessary safeguards. It does **not** automatically authorize indefinite retention, an indefinite pending request or discretionary refusal to delete eligible data.
+
+### Google Play
+
+[Google’s account-deletion guidance](https://support.google.com/googleplay/android-developer/answer/13327111) requires applicable apps to provide:
+
+- An in-app deletion path.
+- An external web resource for requesting account and associated-data deletion.
+- Accurate deletion disclosures.
+- Appropriate handling of data processed by service providers.
+
+**Perfusion gap:** neither the in-app path nor a complete external process was established.
+
+### Still requiring manual verification
+
+- Actual App Store Connect and Play Console answers.
+- The external deletion URL submitted to Google.
+- Any account-deletion procedures operated outside the application.
+- Legal retention requirements applicable to Perfusion’s operating jurisdictions.
+
+**Store approval and legal compliance cannot be certified from source inspection alone.**
+
+---
+
+## F. Smallest proposed solution
+
+Your previously stated direction remains workable: **initiate a deletion request from Profile rather than immediately destroying records.** But it must lead to actual deletion of eligible account data—not just access suspension.
+
+### 1. One shared request workflow
+
+Add a small request mechanism used by:
+
+- Mobile Seeker and Provider Profiles.
+- Web Seeker and Provider Profiles.
+- A public Web deletion-request resource.
+
+Use the shared backend to track verification, progress, retained-data decisions and completion. Avoid separate Mobile/Web deletion systems.
+
+### 2. Verify identity and intent
+
+Use a purpose-bound confirmation challenge delivered to the account’s existing verified contact.
+
+This should work for password and Google-only users. Reuse the existing email delivery infrastructure, **not password-reset authorization or recovery sessions**.
+
+For a shared hospital login, verify authority to close the hospital account without introducing individual staff accounts.
+
+### 3. Separate requesting deletion from closing access
+
+Recommended behavior:
+
+- An unverified request does not disable the account.
+- A verified request is tracked and reviewed for required retention and active obligations.
+- Final closure disables future account access and revokes credentials/sessions.
+- Active consultations and future bookings follow an explicitly approved transition—not an accidental consequence of toggling a flag.
+
+Any waiting period must be justified and communicated; no duration is proposed as legally required.
+
+### 4. Delete eligible data; preserve only justified records
+
+- Erase/anonymize unnecessary account and profile information.
+- Remove obsolete notification/device registrations.
+- Remove public profile material where appropriate.
+- Retain clinical, financial and audit records only under approved grounds and criteria.
+- Where necessary, preserve a non-login reference identity for historical integrity rather than an active account with all personal fields intact.
+- Coordinate required processor requests and record their outcomes.
+
+### 5. Explain the result
+
+Before submission, users need to understand:
+
+- What the request does.
+- Expected completion timing.
+- What will be deleted.
+- What may remain, why and for how long/by what criteria.
+- When access ends and how outstanding consultations/billing are handled.
+
+**No final wording or new messages are proposed as approved content.**
+
+### 6. External Web resource
+
+Provide a public, clearly identifiable account-deletion resource that works without the installed app. It should offer the same verified request process and explain retention.
+
+No new public URL is claimed to exist.
+
+---
+
+## G. Regression safeguards
+
+- **Clinical history:** no cascade deletion or broken patient/booking associations; preserve immutable signed records.
+- **Historical access:** retain access only for already-authorized parties. A closed Seeker account cannot itself keep logging in; do not silently grant another account access.
+- **Provider scheduling:** prevent new bookings after closure while handling already-confirmed work explicitly.
+- **Billing:** preserve ledger integrity and historical amounts; do not alter pricing or follow-up classification.
+- **Authentication:** revoke password/OAuth/recovery/session access at final closure without changing normal sign-in for unaffected users.
+- **Calling:** assess outstanding push delivery, native call credentials and open connections; removing a push token alone is not full revocation.
+- **Roles:** preserve existing Seeker/Provider/Admin permissions; introduce no hospital staff-account model.
+- **Both clients:** one server-owned request state; pending requests must not globally disrupt older APKs or existing Web workflows.
+- **Reliability:** make fulfillment resumable and idempotent so partial processor/storage failures do not falsely mark deletion complete.
+
+---
+
+## H. Decisions needed from you
+
+Only these product/legal/operational decisions remain:
+
+1. **Retention:** approved categories, grounds and periods/criteria for clinical, financial and audit records.
+2. **Hospital authority:** who may authorize closure of a shared hospital account.
+3. **Outstanding care:** how confirmed future consultations and active consultations are resolved before final closure.
+4. **Access timing:** whether a verified request leaves access available until completion or offers an earlier voluntary suspension.
+5. **Operations:** who fulfills requests and what realistic completion timeframe will be communicated.
+6. **Hospital closure:** who, if anyone, may access retained hospital records afterward, under an independently justified authorization process.
+
+The request-based Profile approach is already understood; there is no need to decide that again.
+
+**Conclusion:** the current implementation offers logout and Admin deactivation, not complete account deletion. A request-based workflow is a reasonable minimal direction, provided it completes eligible-data deletion and handles justified retention explicitly.
+
+**Stopped after audit. No implementation, destructive action, build, test or store-setting change was performed.**
