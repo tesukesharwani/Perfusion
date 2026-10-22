@@ -64,3 +64,4 @@
 - [Native accessibility props](native-accessibility-props.md) — web ARIA roles are not interchangeable with accessibilityRole; unsupported native values can throw outside JS error handlers.
 - [Admin booking consolidation](admin-booking-consolidation.md) — one Admin Bookings form, based on Mobile Seeker fields and data journey; hide Appointments after consolidation.
 - [Admin portal usage](admin-access-usage.md) — Admin is used on Web, not Mobile; separate store-approval blockers from shared-backend security recommendations.
+- [Launch-audit sample data](launch-audit-data-context.md) — older public consultations were dummy data; assess future real-clinical upload privacy separately.

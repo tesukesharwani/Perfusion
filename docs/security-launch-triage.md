@@ -4,8 +4,8 @@ Review and approve one item at a time. This document is a plan, not an authoriza
 
 ## Numbered review list
 
-1. **Admin password handling — security recommendation, not an established store-rejection blocker.** Prevent startup credential resets and credential logging. The Admin portal is used on Web, not Mobile. No repair or live account check is approved; await the user's decision after distinguishing store requirements from general security hardening.
-2. **Historical clinical-file privacy — P0.** Previously reported public-file exposure needs controlled remediation without deleting records or breaking authorized access. Live status must be checked before changes.
+1. **Admin password handling — postponed by the user.** Security recommendation, not an established store-rejection blocker. The Admin portal is used on Web, not Mobile. No repair or live account check is approved.
+2. **Historical clinical-file privacy — reassess using the user's dummy-data clarification.** The user states the older consultations contained no real patients. Public dummy files alone are not evidence of a patient-data breach and do not justify urgent bulk migration for store submission. Current Case File uploads use private storage, but public legacy upload endpoints still exist; establish actual clinical usage before concluding future real-patient uploads are protected everywhere. No repair is approved.
 3. **Upload-handler vulnerabilities — P1.** Plan a targeted Multer repair while preserving all upload paths.
 4. **Spreadsheet-import vulnerabilities — P1.** Assess and contain the existing spreadsheet parser's risks.
 5. **Web PDF-viewer vulnerability — P1 assessment.** Establish scripting-related applicability before selecting a compatible mitigation.
@@ -15,6 +15,19 @@ Review and approve one item at a time. This document is a plan, not an authoriza
 9. **Old copies and development-tool findings — P2.** Distinguish currently resolved release dependencies from stale or other-workspace copies.
 
 Priorities are engineering launch recommendations, not guarantees about store-review outcomes. Findings not reproduced or rechecked in production must not be described as confirmed production exploits.
+
+## Store-focused shortlist
+
+This shortlist is distinct from the original security queue. General hardening is deferred unless evidence establishes a submission-policy failure or an actual risk to real users' data.
+
+1. **Submission declarations:** Google Play Health apps declaration and Data safety; Apple App Privacy; accurate medical claims, applicable disclosures, developer identity and review information. Console completion has not been verified.
+2. **Final binary permissions:** confirm permissions and usage descriptions in the submitted artifacts; justify calling/full-screen permissions and avoid unjustified broad media access. Location is blocked in source, not verified in a newly built artifact.
+3. **Deletion and privacy resources:** in-app deletion entries, a public Web request page and login privacy link are present in source. Confirm deployment, submission links, realistic deletion timing and lawful retention disclosures; do not rebuild these features merely because a general checklist mentions them.
+4. **Reviewer access and stability:** usable non-sensitive reviewer accounts, review instructions and accessible backend for the implemented role/device flow. No new functional tests or builds were performed in this triage.
+5. **Release-format compatibility:** Play AAB/signing/target-API/native-library compatibility and Apple signing/SDK/privacy-manifest requirements remain unverified for the actual submission artifacts.
+6. **Real clinical-data confidentiality:** distinguish historical dummy material from new clinical uploads. A remaining public helper or endpoint is not proof of a current patient-data exposure, but cannot be ignored if actual clinical documents still use it.
+
+No final APK/AAB/IPA, live console configuration or production deletion flow was certified by this review.
 
 ## Item 1: proposed repair
 
