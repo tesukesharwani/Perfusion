@@ -39,6 +39,10 @@
         "backgroundImage": "./assets/images/adaptive-icon-background.png",
         "backgroundColor": "#7A2E4D"
       },
+      "blockedPermissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ],
       "permissions": [
         "CAMERA",
         "RECORD_AUDIO",
