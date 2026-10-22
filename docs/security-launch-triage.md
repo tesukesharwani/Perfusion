@@ -4,7 +4,7 @@ Review and approve one item at a time. This document is a plan, not an authoriza
 
 ## Numbered review list
 
-1. **Admin password handling — P0.** Current discussion. Prevent startup credential resets and credential logging. Implementation not approved.
+1. **Admin password handling — security recommendation, not an established store-rejection blocker.** Prevent startup credential resets and credential logging. The Admin portal is used on Web, not Mobile. No repair or live account check is approved; await the user's decision after distinguishing store requirements from general security hardening.
 2. **Historical clinical-file privacy — P0.** Previously reported public-file exposure needs controlled remediation without deleting records or breaking authorized access. Live status must be checked before changes.
 3. **Upload-handler vulnerabilities — P1.** Plan a targeted Multer repair while preserving all upload paths.
 4. **Spreadsheet-import vulnerabilities — P1.** Assess and contain the existing spreadsheet parser's risks.

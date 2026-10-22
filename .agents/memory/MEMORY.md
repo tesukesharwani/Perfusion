@@ -63,3 +63,4 @@
 - [Mobile machine-readable dates](mobile-machine-dates.md) — construct IST date keys from explicit parts; locale display formatting and hidden modal evaluation can break screen entry.
 - [Native accessibility props](native-accessibility-props.md) — web ARIA roles are not interchangeable with accessibilityRole; unsupported native values can throw outside JS error handlers.
 - [Admin booking consolidation](admin-booking-consolidation.md) — one Admin Bookings form, based on Mobile Seeker fields and data journey; hide Appointments after consolidation.
+- [Admin portal usage](admin-access-usage.md) — Admin is used on Web, not Mobile; separate store-approval blockers from shared-backend security recommendations.
