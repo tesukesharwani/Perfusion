@@ -118,7 +118,7 @@ async function getMobileAuthUser(req: any, user: any): Promise<any> {
     const location = provider?.location || provider?.address;
     return location ? { ...user, location } : user;
   } catch (error) {
-    console.error("Could not load provider location for mobile auth response:", error);
+    console.error("auth.mobile.provider_location_lookup_failed");
     return user;
   }
 }
@@ -261,7 +261,7 @@ export function registerAuthRoutes(app: Express): void {
       req.session.mobileGoogleCodeChallenge = codeChallenge;
       req.session.save((error: unknown) => {
         if (error) {
-          console.error("Mobile Google OAuth state save error:", error);
+          console.error("auth.google.mobile.state_save_failed");
           return res.redirect(getMobileGoogleErrorUrl("session_failed"));
         }
         passport.authenticate("google", {
@@ -289,20 +289,20 @@ export function registerAuthRoutes(app: Express): void {
       (req, res, next) => {
         const callbackURL = getCallbackURL(req);
         console.log("Google OAuth callback with callbackURL:", callbackURL);
-        console.log("Google OAuth callback query params:", req.query);
+        console.log("auth.google.callback_received");
         passport.authenticate("google", {
           session: false,
           callbackURL,
         } as any, (err: any, user: any, info: any) => {
           if (err) {
-            console.error("Google OAuth authenticate error:", err);
+            console.error("auth.google.authentication_failed");
             if (res.locals.mobileGoogleOAuth) {
               return res.redirect(getMobileGoogleErrorUrl("google_failed"));
             }
             return res.redirect("/login?error=google_failed");
           }
           if (!user) {
-            console.error("Google OAuth no user returned. Info:", info);
+            console.error("auth.google.no_user_returned");
             if (res.locals.mobileGoogleOAuth) {
               return res.redirect(getMobileGoogleErrorUrl("google_failed"));
             }
@@ -315,7 +315,7 @@ export function registerAuthRoutes(app: Express): void {
       async (req: any, res) => {
         try {
           const googleUser = req.user;
-          console.log("Google callback processing user:", { id: googleUser?.id, isNew: googleUser?.isNew });
+          console.log("auth.google.callback_processing");
           if (!googleUser || !googleUser.id) {
             console.error("Google callback: no user id");
             if (res.locals.mobileGoogleOAuth) {
@@ -340,7 +340,7 @@ export function registerAuthRoutes(app: Express): void {
               `${MOBILE_GOOGLE_REDIRECT_URI}?ticket=${encodeURIComponent(ticket)}`;
             return req.session.destroy((error: unknown) => {
               if (error) {
-                console.error("Mobile Google OAuth session cleanup error:", error);
+                console.error("auth.google.mobile.session_cleanup_failed");
               }
               res.redirect(redirectUrl);
             });
@@ -357,7 +357,7 @@ export function registerAuthRoutes(app: Express): void {
           req.session.userId = googleUser.id;
           req.session.save(async (err: any) => {
             if (err) {
-              console.error("Session save error after Google auth:", err);
+              console.error("auth.google.web.session_save_failed");
               return res.redirect("/login?error=session_failed");
             }
 
@@ -369,7 +369,7 @@ export function registerAuthRoutes(app: Express): void {
               }
 
               const u = await getUserById(googleUser.id);
-              console.log("Google callback: existing user lookup:", { role: u?.role, approvalStatus: u?.approvalStatus, hospitalName: u?.hospitalName });
+              console.log("auth.google.web.account_lookup_completed");
 
               if (u && !u.hospitalName && u.approvalStatus === "pending") {
                 console.log("Google callback: user has no hospital details, redirecting to complete-profile");
@@ -394,12 +394,12 @@ export function registerAuthRoutes(app: Express): void {
               }
               res.redirect("/home");
             } catch (innerErr) {
-              console.error("Google callback inner error:", innerErr);
+              console.error("auth.google.web.post_session_processing_failed");
               res.redirect("/home");
             }
           });
         } catch (error) {
-          console.error("Google callback error:", error);
+          console.error("auth.google.callback_processing_failed");
           if (res.locals.mobileGoogleOAuth) {
             return res.redirect(getMobileGoogleErrorUrl("google_failed"));
           }
@@ -463,7 +463,7 @@ export function registerAuthRoutes(app: Express): void {
           needsProfile: user.role !== "admin" && !user.hospitalName,
         });
       } catch (error) {
-        console.error("Mobile Google sign-in exchange error:", error);
+        console.error("auth.google.mobile.exchange_failed");
         return res.status(500).json({ message: "Could not complete Google sign-in." });
       }
     });
