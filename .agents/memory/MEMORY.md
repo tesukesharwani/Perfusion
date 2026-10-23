@@ -1,3 +1,4 @@
+- [Consultation recording requirement](consultation-recording-requirement.md) — intended lawful recording of all consultations; do not confuse requirements with proven recording and retention.
 - [Account deletion and retention](account-deletion-retention.md) — request-based Profile flow; protect lawful clinical history without treating login disabling as full deletion.
 - [Click-wrap agreement system](agreement-system.md) — server-owned version/text (single source); /api/auth/user returns requiresAgreement; gate redirects to /agreement page; PDF generated async post-response.
 - [Persistent upload fallback](persistent-upload-fallback.md) — deployed uploads must not silently fall back to local disk; return an explicit error when durable storage is unavailable.
