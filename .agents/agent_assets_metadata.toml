@@ -271,3 +271,17 @@ mtime_ms = 1792830113911
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/b54d1fa8-f823-4028-a441-e1d0ef240bfd/c5dc7012-362c-444c-b51a-5146f0136008"
 storage_version_token = "1792830123386762"
 content_type = "image/png"
+
+[[outputs]]
+id = "JO1Ox862PMPQA86A7Rwq9"
+uri = "file://attached_assets/perfusion-google-play-feature-graphic-1024x500.png"
+type = "image"
+title = "Perfusion — Google Play Feature Graphic"
+description = "1024 × 500 px PNG, approximately 348 KB. Perfusion branding, Sora typography and illustrative remote-consultation imagery."
+logical_id = "e33b9855-c850-4f26-bf31-1766381062e4"
+content_hash = "sha256:a518f731aa5346bba0e801187e18dee7792f672f3a1c9603783be2cb395ac65f"
+size = 356756
+mtime_ms = 1792830487466
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/e33b9855-c850-4f26-bf31-1766381062e4/708011e2-650c-472b-8c36-db3f2138f7a4"
+storage_version_token = "1792830499969036"
+content_type = "image/png"
