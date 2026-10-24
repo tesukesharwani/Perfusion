@@ -257,3 +257,17 @@ mtime_ms = 1792420009892
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/93079bdd-9afc-4972-b204-baa0a04de588/d8b443cc-08ff-463f-ac43-e07623ab3028"
 storage_version_token = "1792420058066658"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "BpzNVDqaav71wajNIWUmv"
+uri = "file://attached_assets/perfusion-google-play-icon-512.png"
+type = "image"
+title = "Perfusion — Google Play App Icon"
+description = "512 × 512 px, 32-bit sRGB PNG, 23 KB. Existing Perfusion branding with full-square background; no pre-rounded corners or added drop shadow."
+logical_id = "b54d1fa8-f823-4028-a441-e1d0ef240bfd"
+content_hash = "sha256:8248e91e84f720ea4230ca5eb03085a673c5f6ef4ac98a93e6db02e86025340d"
+size = 23329
+mtime_ms = 1792830113911
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/b54d1fa8-f823-4028-a441-e1d0ef240bfd/c5dc7012-362c-444c-b51a-5146f0136008"
+storage_version_token = "1792830123386762"
+content_type = "image/png"
