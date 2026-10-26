@@ -19,7 +19,7 @@ module.exports = function exifrAndroidCompatibility({ types: t, template }) {
       Program(programPath, state) {
         const filename = state.filename;
         if (
-          state.file.opts.caller?.platform !== "android" ||
+          !["android", "ios"].includes(state.file.opts.caller?.platform) ||
           !filename ||
           path.basename(filename) !== path.basename(exifrEntry) ||
           fs.realpathSync(filename) !== exifrEntry
