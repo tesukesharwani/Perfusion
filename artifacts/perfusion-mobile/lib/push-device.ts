@@ -26,9 +26,12 @@ export function getPushDeviceId(): Promise<string> {
           throw new Error("This browser cannot save an installation identity. Enable local storage and try again.");
         }
       }
+      let readPending = false;
       try {
         loginDiagnostic("installation.read.begin");
+        readPending = true;
         const saved = await SecureStore.getItemAsync(KEY);
+        readPending = false;
         loginDiagnostic("installation.read.end");
         if (saved) {
           loginDiagnostic("installation.end");
@@ -41,6 +44,7 @@ export function getPushDeviceId(): Promise<string> {
         loginDiagnostic("installation.end");
         return id;
       } catch {
+        if (readPending) loginDiagnostic("installation.read.failed");
         throw new Error("This device cannot securely save its installation identity. Check device storage and try again.");
       }
     })().catch((error) => {

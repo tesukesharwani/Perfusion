@@ -4,3 +4,4 @@ import type { DiagnosticStage } from "./ios-login-diagnostics.types";
 export const iosLoginDiagnosticsEnabled = false;
 export function loginDiagnostic(_stage: DiagnosticStage): void {}
 export function observeDiagnosticCancellation(_promise: Promise<unknown>): void {}
+export function observeDiagnosticCallImport(_promise: Promise<unknown>): void {}

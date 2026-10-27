@@ -1,7 +1,7 @@
 import { requireNativeModule } from "expo";
 import { Platform } from "react-native";
 import { apiFetch } from "@/hooks/useApi";
-import { loginDiagnostic } from "./ios-login-diagnostics";
+import { loginDiagnostic, observeDiagnosticCallImport } from "./ios-login-diagnostics";
 
 import type {
   CallSession,
@@ -38,7 +38,10 @@ async function getCallsModule(): Promise<CallsModule | null> {
   if (Platform.OS === "web") return null;
   if (!callsModulePromise) {
     loginDiagnostic("calls.module.begin");
-    callsModulePromise = import("expo-callkit-telecom").catch(() => {
+    loginDiagnostic("calls.import.begin");
+    const moduleImport = import("expo-callkit-telecom");
+    observeDiagnosticCallImport(moduleImport);
+    callsModulePromise = moduleImport.catch(() => {
       loginDiagnostic("calls.module.failed");
       return null;
     });
@@ -109,12 +112,18 @@ function isSameCallSession(
 }
 
 export async function getNativeActiveCallSession(): Promise<CallSession | null> {
+  loginDiagnostic("calls.active.module.begin");
   const calls = await getCallsModule();
+  loginDiagnostic("calls.active.module.end");
   if (!calls) return null;
 
   try {
-    return await calls.getActiveCallSession();
+    loginDiagnostic("calls.active.session.begin");
+    const session = await calls.getActiveCallSession();
+    loginDiagnostic("calls.active.session.end");
+    return session;
   } catch (error) {
+    loginDiagnostic("calls.active.session.failed");
     console.warn("[native-calls] Could not read the active system call", error);
     return null;
   }
@@ -161,13 +170,15 @@ export async function initializeNativeCalls(
 
   loginDiagnostic("calls.module.ready");
   loginDiagnostic("calls.listeners.begin");
-  const subscriptions = [
-    calls.addVoIPPushTokenUpdatedListener((event) => {
+  loginDiagnostic("calls.listener.token.begin");
+  const tokenSubscription = calls.addVoIPPushTokenUpdatedListener((event) => {
       if (event.token) {
         handlers.onToken(event.token, event.type).catch(() => {});
       }
-    }),
-    calls.addCallAnsweredListener(async ({ id, requestId }) => {
+    });
+  loginDiagnostic("calls.listener.token.end");
+  loginDiagnostic("calls.listener.answer.begin");
+  const answerSubscription = calls.addCallAnsweredListener(async ({ id, requestId }) => {
       const session = await calls.getActiveCallSession();
       const bookingId = bookingIdFromSession(session);
       if (!bookingId) {
@@ -181,8 +192,10 @@ export async function initializeNativeCalls(
       } catch {
         await calls.failIncomingCallConnected(id, requestId);
       }
-    }),
-    calls.addCallEndedListener(({ session }) => {
+    });
+  loginDiagnostic("calls.listener.answer.end");
+  loginDiagnostic("calls.listener.end.begin");
+  const endSubscription = calls.addCallEndedListener(({ session }) => {
       const bookingId = bookingIdFromSession(session);
       const sessionGeneration = generationFromSession(session);
       if (bookingId && sessionGeneration) {
@@ -190,13 +203,18 @@ export async function initializeNativeCalls(
           console.warn("[native-calls] Could not sync a system call end", error);
         });
       }
-    }),
-  ];
+    });
+  loginDiagnostic("calls.listener.end.end");
+  const subscriptions = [tokenSubscription, answerSubscription, endSubscription];
   loginDiagnostic("calls.listeners.end");
 
   loginDiagnostic("calls.push.begin");
+  loginDiagnostic("calls.voip.register.begin");
   calls.registerVoIPPush();
+  loginDiagnostic("calls.voip.register.end");
+  loginDiagnostic("calls.voip.token.begin");
   const currentToken = calls.getVoIPPushToken();
+  loginDiagnostic("calls.voip.token.end");
   loginDiagnostic("calls.push.return");
   if (currentToken) {
     handlers.onToken(currentToken.token, currentToken.type).catch(() => {});

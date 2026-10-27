@@ -400,7 +400,15 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
   const reconcileNativeCall = useCallback(async () => {
     if (!user || Platform.OS === "web") return;
-    const session = await getNativeActiveCallSession();
+    loginDiagnostic("calls.reconcile.session.begin");
+    let session: Awaited<ReturnType<typeof getNativeActiveCallSession>>;
+    try {
+      session = await getNativeActiveCallSession();
+      loginDiagnostic("calls.reconcile.session.end");
+    } catch (error) {
+      loginDiagnostic("calls.reconcile.session.failed");
+      throw error;
+    }
     const bookingId = session?.incomingCallEvent?.metadata?.bookingId;
     const sessionGeneration =
       session?.incomingCallEvent?.metadata?.sessionGeneration;
@@ -540,9 +548,11 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       },
       onToken: registration.register,
     }).then((dispose) => {
+      loginDiagnostic("calls.initialize.continuation.begin");
       loginDiagnostic("calls.initialize.resolved");
       if (cancelled) dispose();
       else cleanup = dispose;
+      loginDiagnostic("calls.initialize.continuation.end");
     }).catch((error) => {
       loginDiagnostic("calls.initialize.failed");
       if (!cancelled) console.warn("[call-context] Could not initialize native calls", error);

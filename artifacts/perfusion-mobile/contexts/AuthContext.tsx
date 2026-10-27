@@ -33,15 +33,21 @@ WebBrowser.maybeCompleteAuthSession();
 async function registerMobilePushToken(): Promise<void> {
   if (Platform.OS === "web") return;
   loginDiagnostic("push.begin");
+  let permissionReadPending = false;
+  let permissionRequestPending = false;
   try {
     loginDiagnostic("push.permissions.begin");
+    permissionReadPending = true;
     const { status: existingStatus } =
       await Notifications.getPermissionsAsync();
+    permissionReadPending = false;
     loginDiagnostic("push.permissions.end");
     let finalStatus = existingStatus;
     if (existingStatus !== "granted") {
       loginDiagnostic("push.permission.request");
+      permissionRequestPending = true;
       const { status } = await Notifications.requestPermissionsAsync();
+      permissionRequestPending = false;
       loginDiagnostic("push.permission.return");
       finalStatus = status;
     }
@@ -64,6 +70,8 @@ async function registerMobilePushToken(): Promise<void> {
     });
     loginDiagnostic("push.register.end");
   } catch {
+    if (permissionReadPending) loginDiagnostic("push.permissions.failed");
+    if (permissionRequestPending) loginDiagnostic("push.permission.failed");
     loginDiagnostic("push.failed");
     // Non-fatal — push notifications are optional
   }

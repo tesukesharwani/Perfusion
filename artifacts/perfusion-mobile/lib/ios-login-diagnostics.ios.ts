@@ -59,6 +59,20 @@ export function loginDiagnostic(stage: DiagnosticStage): void {
   }
 }
 
+/** Observe module settlement only in the explicitly enabled iOS Release capture. */
+export function observeDiagnosticCallImport(promise: Promise<unknown>): void {
+  if (!iosLoginDiagnosticsEnabled) return;
+  try {
+    // Observe only: never substitute or await this promise in the calling flow.
+    void promise.then(
+      () => { loginDiagnostic("calls.import.fulfilled"); },
+      () => { loginDiagnostic("calls.import.rejected"); },
+    );
+  } catch {
+    // Diagnostics must never abort module loading.
+  }
+}
+
 /** Called only by the diagnostic gate, before mounting any auth providers. */
 export function startLoginDiagnosticCapture(): void {
   try {
