@@ -39,6 +39,8 @@ import { getBaseUrl, getStoredCookie } from "@/hooks/useApi";
 import { getPushDeviceId } from "@/lib/push-device";
 import { useIsInPiPMode } from "@/lib/stream-pip";
 import { AppAlert } from "@/components/AppAlert";
+import { IOSLoginDiagnosticGate } from "@/components/IOSLoginDiagnosticGate";
+import { loginDiagnostic } from "@/lib/ios-login-diagnostics";
 
 setBaseUrl(getBaseUrl());
 setCookieGetter(Platform.OS === "web" ? null : getStoredCookie);
@@ -136,6 +138,10 @@ function ActiveCallHost() {
 
 function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
   const { user, loading, callbackDevices, callbackDevicesLoading, callbackDevicesError } = useAuth();
+  if (user) loginDiagnostic("root.auth.render");
+  useEffect(() => {
+    if (user) loginDiagnostic("root.auth.commit");
+  }, [user]);
   const { activeCall } = useCall();
   const queryClient = useQueryClient();
   const currentInstallation = useQuery({
@@ -406,7 +412,11 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
     void SplashScreen.hideAsync();
   }, [canDismissSplash]);
 
-  if (showingWelcome) return <BrandedLoading />;
+  if (showingWelcome) {
+    if (user) loginDiagnostic("root.welcome.render");
+    return <BrandedLoading />;
+  }
+  if (user && redirectHref) loginDiagnostic("root.redirect.render");
 
   return (
     <>
@@ -489,7 +499,7 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
   );
 }
 
-export default function RootLayout() {
+function NormalRootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -524,5 +534,13 @@ export default function RootLayout() {
         </ErrorBoundary>
       </SafeAreaProvider>
     </AppThemeProvider>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <IOSLoginDiagnosticGate>
+      <NormalRootLayout />
+    </IOSLoginDiagnosticGate>
   );
 }

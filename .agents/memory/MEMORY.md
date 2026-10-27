@@ -66,3 +66,4 @@
 - [Admin booking consolidation](admin-booking-consolidation.md) — one Admin Bookings form, based on Mobile Seeker fields and data journey; hide Appointments after consolidation.
 - [Admin portal usage](admin-access-usage.md) — Admin is used on Web, not Mobile; separate store-approval blockers from shared-backend security recommendations.
 - [Launch-audit sample data](launch-audit-data-context.md) — older public consultations were dummy data; assess future real-clinical upload privacy separately.
+- [iOS Release diagnostic evidence](ios-release-diagnostic-evidence.md) — establish readable Release-log capture before another build; a failing builtin does not prove its caller or cause.

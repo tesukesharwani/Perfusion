@@ -28,14 +28,20 @@ import { useColors } from "@/hooks/useColors";
 import { BRAND_GRADIENT, designTokens } from "@/constants/designTokens";
 import { cardShadow } from "@/constants/nativeShadows";
 import { Booking, isSeekerRole } from "@/lib/mobile-models";
+import { loginDiagnostic } from "@/lib/ios-login-diagnostics";
 
 function useConsultations(role?: string, userId?: string, active = true) {
   return useQuery<Booking[]>({
     queryKey: ["consultations", role, userId],
     queryFn: async ({ signal }) => {
+      loginDiagnostic("dashboard.query.begin");
       const endpoint = role === "provider" ? "/api/provider/bookings" : "/api/bookings";
       const response = await apiFetch(endpoint, { signal });
-      if (!response.ok) throw new Error("Unable to load consultations");
+      loginDiagnostic("dashboard.query.response");
+      if (!response.ok) {
+        loginDiagnostic("dashboard.query.failed");
+        throw new Error("Unable to load consultations");
+      }
       return response.json();
     },
     enabled: !!role && active,
@@ -52,6 +58,8 @@ function greeting() {
 }
 
 export default function DashboardScreen() {
+  loginDiagnostic("dashboard.render");
+  React.useEffect(() => { loginDiagnostic("dashboard.commit"); }, []);
   const palette = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -60,6 +68,7 @@ export default function DashboardScreen() {
   const screenActive = useScreenActive();
   const missedCalls = useMissedCallInbox(user?.id, screenActive);
   const consultations = useConsultations(user?.role, user?.id, screenActive);
+  if (consultations.isError) loginDiagnostic("dashboard.query.failed");
   const [remindersOpen, setRemindersOpen] = React.useState(false);
   const callbackReminders = useQuery<Array<{ bookingId: string; patientName: string; deviceName: string | null; dueAt: string | null }>>({
     queryKey: ["mobile-callback-device-reminders", user?.id],
@@ -72,6 +81,8 @@ export default function DashboardScreen() {
     },
     refetchInterval: screenActive ? 15_000 : false,
   });
+  loginDiagnostic("dashboard.process.begin");
+  if (consultations.data !== undefined) loginDiagnostic("dashboard.data.begin");
   const bookings = [...(consultations.data || [])]
     .sort((a, b) => {
       const aDate = new Date(a.scheduledDate || a.appointmentSlot || 0).getTime();
@@ -79,6 +90,8 @@ export default function DashboardScreen() {
       return bDate - aDate;
     })
     .slice(0, 20);
+  loginDiagnostic("dashboard.process.end");
+  if (consultations.data !== undefined) loginDiagnostic("dashboard.data.end");
 
   const consultationStatus = useMutation({
     mutationFn: async (booking: Booking) => {
@@ -100,11 +113,13 @@ export default function DashboardScreen() {
     },
   });
 
+  loginDiagnostic("dashboard.summary.begin");
   const liveCount = bookings.filter((item) => ["ongoing", "in_progress", "processing"].includes(item.status)).length;
   const notificationCount = (callbackReminders.data?.length || 0) + (missedCalls.query.data?.unreadCount || 0);
   const name = user?.firstName || user?.name?.split(" ")[0] || "there";
   const date = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
   const hospitalPlace = user?.hospitalAddress || user?.location || user?.city;
+  loginDiagnostic("dashboard.summary.end");
 
   return (
     <>

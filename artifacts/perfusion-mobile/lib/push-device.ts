@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
+import { loginDiagnostic } from "./ios-login-diagnostics";
 
 const KEY = "perfusion_push_device_id";
 let deviceIdPromise: Promise<string> | null = null;
@@ -10,6 +11,7 @@ function createDeviceId() {
 
 export function getPushDeviceId(): Promise<string> {
   if (!deviceIdPromise) {
+    loginDiagnostic("installation.begin");
     deviceIdPromise = (async () => {
       if (Platform.OS === "web") {
         try {
@@ -25,15 +27,24 @@ export function getPushDeviceId(): Promise<string> {
         }
       }
       try {
+        loginDiagnostic("installation.read.begin");
         const saved = await SecureStore.getItemAsync(KEY);
-        if (saved) return saved;
+        loginDiagnostic("installation.read.end");
+        if (saved) {
+          loginDiagnostic("installation.end");
+          return saved;
+        }
         const id = createDeviceId();
+        loginDiagnostic("installation.write.begin");
         await SecureStore.setItemAsync(KEY, id);
+        loginDiagnostic("installation.write.end");
+        loginDiagnostic("installation.end");
         return id;
       } catch {
         throw new Error("This device cannot securely save its installation identity. Check device storage and try again.");
       }
     })().catch((error) => {
+      loginDiagnostic("installation.failed");
       deviceIdPromise = null;
       throw error;
     });

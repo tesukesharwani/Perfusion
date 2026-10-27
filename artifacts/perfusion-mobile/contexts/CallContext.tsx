@@ -25,6 +25,7 @@ import {
 } from "@/lib/native-calls";
 import { createNativeCallRegistration } from "@/lib/native-call-registration";
 import { getPushDeviceId } from "@/lib/push-device";
+import { loginDiagnostic } from "@/lib/ios-login-diagnostics";
 
 export interface IncomingCallData {
   bookingId: string;
@@ -459,6 +460,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
     let cleanup = () => {};
     let cancelled = false;
+    loginDiagnostic("calls.effect");
     const registration = createNativeCallRegistration(
       Platform.OS,
       () => !cancelled && registrationUserIdRef.current === user.id,
@@ -538,9 +540,11 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       },
       onToken: registration.register,
     }).then((dispose) => {
+      loginDiagnostic("calls.initialize.resolved");
       if (cancelled) dispose();
       else cleanup = dispose;
     }).catch((error) => {
+      loginDiagnostic("calls.initialize.failed");
       if (!cancelled) console.warn("[call-context] Could not initialize native calls", error);
     });
 

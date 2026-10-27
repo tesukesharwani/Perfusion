@@ -1,6 +1,7 @@
 import { requireNativeModule } from "expo";
 import { Platform } from "react-native";
 import { apiFetch } from "@/hooks/useApi";
+import { loginDiagnostic } from "./ios-login-diagnostics";
 
 import type {
   CallSession,
@@ -36,7 +37,11 @@ let callsModulePromise: Promise<CallsModule | null> | null = null;
 async function getCallsModule(): Promise<CallsModule | null> {
   if (Platform.OS === "web") return null;
   if (!callsModulePromise) {
-    callsModulePromise = import("expo-callkit-telecom").catch(() => null);
+    loginDiagnostic("calls.module.begin");
+    callsModulePromise = import("expo-callkit-telecom").catch(() => {
+      loginDiagnostic("calls.module.failed");
+      return null;
+    });
   }
   return callsModulePromise;
 }
@@ -144,14 +149,18 @@ export async function endNativeCallForSession(
 export async function initializeNativeCalls(
   handlers: NativeCallHandlers,
 ): Promise<() => void> {
+  loginDiagnostic("calls.initialize.begin");
   const calls = await getCallsModule();
   if (!calls) {
+    loginDiagnostic("calls.initialize.unavailable");
     if (Platform.OS === "android") {
       console.warn("[native-calls] Native call push integration is unavailable in this build");
     }
     return () => {};
   }
 
+  loginDiagnostic("calls.module.ready");
+  loginDiagnostic("calls.listeners.begin");
   const subscriptions = [
     calls.addVoIPPushTokenUpdatedListener((event) => {
       if (event.token) {
@@ -183,13 +192,17 @@ export async function initializeNativeCalls(
       }
     }),
   ];
+  loginDiagnostic("calls.listeners.end");
 
+  loginDiagnostic("calls.push.begin");
   calls.registerVoIPPush();
   const currentToken = calls.getVoIPPushToken();
+  loginDiagnostic("calls.push.return");
   if (currentToken) {
     handlers.onToken(currentToken.token, currentToken.type).catch(() => {});
   }
 
+  loginDiagnostic("calls.initialize.return");
   return () => subscriptions.forEach((subscription) => subscription.remove());
 }
 

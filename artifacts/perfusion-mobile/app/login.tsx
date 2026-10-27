@@ -17,6 +17,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { BrandMark } from "@/components/BrandMark";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { loginDiagnostic } from "@/lib/ios-login-diagnostics";
 
 export default function LoginScreen() {
   const colors = useColors();
@@ -35,17 +36,24 @@ export default function LoginScreen() {
     needsVerification: boolean;
     approvalStatus?: string;
   }) => {
-    if (authenticatedUser.needsVerification) {
-      router.replace("/verify-email");
-    } else if (authenticatedUser.needsProfile) {
-      router.replace("/complete-profile");
-    } else if (
-      authenticatedUser.approvalStatus === "pending" ||
-      authenticatedUser.approvalStatus === "rejected"
-    ) {
-      router.replace("/account-status");
-    } else {
-      router.replace("/(tabs)");
+    loginDiagnostic("route.begin");
+    try {
+      if (authenticatedUser.needsVerification) {
+        router.replace("/verify-email");
+      } else if (authenticatedUser.needsProfile) {
+        router.replace("/complete-profile");
+      } else if (
+        authenticatedUser.approvalStatus === "pending" ||
+        authenticatedUser.approvalStatus === "rejected"
+      ) {
+        router.replace("/account-status");
+      } else {
+        router.replace("/(tabs)");
+      }
+      loginDiagnostic("route.return");
+    } catch (error) {
+      loginDiagnostic("route.failed");
+      throw error;
     }
   };
 
@@ -58,12 +66,14 @@ export default function LoginScreen() {
     setError(null);
     setGoogleAccount(false);
     try {
+      loginDiagnostic("login.submit");
       const authenticatedUser = await login(email.trim(), password);
       if (Platform.OS !== "web") {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
       routeAfterLogin(authenticatedUser);
     } catch (e: any) {
+      loginDiagnostic("login.failed");
       const message = e?.message || "Login failed. Please try again.";
       setError(message);
       setGoogleAccount(message.toLowerCase().includes("google"));

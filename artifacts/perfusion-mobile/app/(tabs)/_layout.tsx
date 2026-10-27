@@ -5,8 +5,11 @@ import React from "react";
 import { Platform, StyleSheet } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
+import { loginDiagnostic } from "@/lib/ios-login-diagnostics";
 
 export default function TabLayout() {
+  loginDiagnostic("tabs.render");
+  React.useEffect(() => { loginDiagnostic("tabs.commit"); }, []);
   const colors = useColors();
   const isIOS = Platform.OS === "ios";
 

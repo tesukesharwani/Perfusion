@@ -138,7 +138,8 @@
           }
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "./plugins/withIOSLoginDiagnostics"
     ],
     "experiments": {
       "typedRoutes": true,
