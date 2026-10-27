@@ -6,6 +6,7 @@ import {
   type LoginDiagnosticSwitch, type LoginDiagnosticSwitches,
 } from "./ios-login-diagnostics.types";
 import type { File } from "expo-file-system";
+import { navigationDiagnosticCategory, type NavigationDiagnosticContext } from "./ios-login-diagnostics.types";
 
 export const iosLoginDiagnosticsEnabled =
   Platform.OS === "ios" && !__DEV__ && settings.enabled === true;
@@ -22,6 +23,53 @@ let recordingError = false;
 let fatalRecovery: (() => void) | null = null;
 let lifecycleRecords = 0;
 const lifecycleMounts = { dashboard: 0, tabs: 0 };
+let navigationRecords = 0;
+let navigationContext: NavigationDiagnosticContext | null = null;
+let previousNavigationSnapshot = "";
+let lastTabsRouteKey: string | undefined;
+let tabsRouteInstance = 0;
+
+function appendNavigation(stage: "nav.root.snapshot" | "nav.request", source: "root" | "login" | "other", destination: unknown): void {
+  try {
+    if (!iosLoginDiagnosticsEnabled || !active || navigationRecords >= 40 || sequence >= MAX_RECORDS) return;
+    const categories = ["login", "tabs", "verification", "profile", "agreement", "callback-device", "other"];
+    const reasons = ["unauthenticated", "verification", "profile", "agreement", "callback-device", "authenticated-tabs", "other", "none"];
+    navigationRecords += 1;
+    append(asciiJSON({
+      seq: ++sequence, ms: Date.now() - startedAt, stage,
+      navigationSeq: navigationRecords, navigationCapReached: navigationRecords === 40,
+      source, destination: navigationDiagnosticCategory(destination),
+      contextKnown: navigationContext !== null,
+      currentRoute: categories.includes(navigationContext?.currentRoute ?? "") ? navigationContext!.currentRoute : "other",
+      gateReason: reasons.includes(navigationContext?.gateReason ?? "") ? navigationContext!.gateReason : "none",
+      showingWelcome: navigationContext?.showingWelcome === true,
+      accountIdentityChanged: navigationContext?.accountIdentityChanged === true,
+      tabsRouteInstance, tabsRoutePresent: lastTabsRouteKey !== undefined,
+    }));
+  } catch { /* Recorder failures must not affect navigation. */ }
+}
+
+/** A render-time gate snapshot, NOT a navigation request. Keys stay in memory only. */
+export function recordRootNavigation(context: NavigationDiagnosticContext, tabsRouteKey?: string): void {
+  try {
+    if (!iosLoginDiagnosticsEnabled || !active) return;
+    navigationContext = context;
+    if (tabsRouteKey !== lastTabsRouteKey) {
+      if (tabsRouteKey !== undefined) tabsRouteInstance += 1;
+      lastTabsRouteKey = tabsRouteKey;
+    }
+    const snapshot = JSON.stringify([context, tabsRouteInstance, lastTabsRouteKey !== undefined]);
+    if (snapshot === previousNavigationSnapshot) return;
+    previousNavigationSnapshot = snapshot;
+    const destinations = { login: "/login", tabs: "/(tabs)", verification: "/verify-email", profile: "/complete-profile", agreement: "/agreement", "callback-device": "/callback-device", other: "" };
+    appendNavigation("nav.root.snapshot", "root", destinations[context.destination]);
+  } catch { /* Never publish React state from diagnostics. */ }
+}
+
+/** Record immediately before the existing replacement call; do not intercept it. */
+export function recordNavigationRequest(source: "login" | "root" | "other", href: unknown): void {
+  appendNavigation("nav.request", source, href);
+}
 
 /** Repeating lifecycle evidence has its own shared cap and never changes app state. */
 export function recordLoginLifecycle(
@@ -312,6 +360,11 @@ export function startLoginDiagnosticCapture(): void {
     bytesWritten = 0;
     seen = {};
     lifecycleRecords = 0;
+    navigationRecords = 0;
+    navigationContext = null;
+    previousNavigationSnapshot = "";
+    lastTabsRouteKey = undefined;
+    tabsRouteInstance = 0;
     startedAt = Date.now();
     captureHeader();
     active = true;

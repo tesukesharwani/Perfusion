@@ -1,4 +1,27 @@
 // Progress markers remain fixed; error details use the iOS-only bounded sanitizer.
+export type NavigationDiagnosticCategory = "login" | "tabs" | "verification" | "profile" | "agreement" | "callback-device" | "other";
+export type NavigationDiagnosticReason = "unauthenticated" | "verification" | "profile" | "agreement" | "callback-device" | "authenticated-tabs" | "other" | "none";
+export interface NavigationDiagnosticContext {
+  currentRoute: NavigationDiagnosticCategory;
+  destination: NavigationDiagnosticCategory;
+  gateReason: NavigationDiagnosticReason;
+  showingWelcome: boolean;
+  accountIdentityChanged: boolean;
+}
+
+/** Only fixed route categories may enter the navigation diagnostic log. */
+export function navigationDiagnosticCategory(href: unknown): NavigationDiagnosticCategory {
+  switch (href) {
+    case "/login": return "login";
+    case "/": case "/(tabs)": return "tabs";
+    case "/verify-email": return "verification";
+    case "/complete-profile": return "profile";
+    case "/agreement": return "agreement";
+    case "/callback-device": return "callback-device";
+    default: return "other";
+  }
+}
+
 export interface LoginDiagnosticSwitches {
   keepAliveOnFatal: boolean;
   skipCallsInitialize: boolean;

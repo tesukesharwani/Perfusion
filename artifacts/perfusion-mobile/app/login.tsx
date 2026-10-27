@@ -17,7 +17,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { BrandMark } from "@/components/BrandMark";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
-import { loginDiagnostic } from "@/lib/ios-login-diagnostics";
+import { loginDiagnostic, recordNavigationRequest } from "@/lib/ios-login-diagnostics";
 
 export default function LoginScreen() {
   const colors = useColors();
@@ -39,15 +39,19 @@ export default function LoginScreen() {
     loginDiagnostic("route.begin");
     try {
       if (authenticatedUser.needsVerification) {
+        recordNavigationRequest("login", "/verify-email");
         router.replace("/verify-email");
       } else if (authenticatedUser.needsProfile) {
+        recordNavigationRequest("login", "/complete-profile");
         router.replace("/complete-profile");
       } else if (
         authenticatedUser.approvalStatus === "pending" ||
         authenticatedUser.approvalStatus === "rejected"
       ) {
+        recordNavigationRequest("login", "/account-status");
         router.replace("/account-status");
       } else {
+        recordNavigationRequest("login", "/(tabs)");
         router.replace("/(tabs)");
       }
       loginDiagnostic("route.return");
