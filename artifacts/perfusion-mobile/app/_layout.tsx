@@ -250,6 +250,7 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
       !isRecoveryFlow &&
       user &&
       (user.role === "admin" || user.approvalStatus === "approved") &&
+      (Platform.OS !== "ios" || !user.needsProfile) &&
       (onboardingPaths.includes(pathname) || (pathname === "/agreement" && !providerNeedsAgreement))
     ) {
       redirectHref = "/(tabs)";
