@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { callManager, useAudioDeviceStatus } from "@stream-io/video-react-native-sdk";
+import { getCallsModule } from "@/lib/native-calls";
 
 import type { AudioSession } from "expo-callkit-telecom";
 
@@ -107,9 +108,12 @@ export function useCallAudioRouting(owner: AudioOwner) {
         }
       };
 
-      void import("expo-callkit-telecom")
+      const modulePromise = Platform.OS === "ios"
+        ? getCallsModule()
+        : import("expo-callkit-telecom");
+      void modulePromise
         .then((calls) => {
-          if (!active) return;
+          if (!active || !calls) return;
           callsRef.current = calls;
           routeSubscription = calls.addAudioRouteChangedListener((event) => {
             try {

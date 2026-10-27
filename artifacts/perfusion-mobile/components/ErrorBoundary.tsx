@@ -1,6 +1,7 @@
 import React, { Component, ComponentType, PropsWithChildren } from "react";
 
 import { ErrorFallback, ErrorFallbackProps } from "@/components/ErrorFallback";
+import { recordLoginBoundaryError } from "@/lib/ios-login-diagnostics";
 
 export type ErrorBoundaryProps = PropsWithChildren<{
   FallbackComponent?: ComponentType<ErrorFallbackProps>;
@@ -69,6 +70,7 @@ export class ErrorBoundary extends Component<
   }
 
   componentDidCatch(error: Error, info: { componentStack: string }): void {
+    recordLoginBoundaryError(error, info.componentStack);
     // TEMPORARY: remove after the affected-device trace has been collected.
     console.error("[TEMP mobile render diagnosis]", JSON.stringify({
       name: /^(Error|TypeError|ReferenceError|RangeError|SyntaxError|URIError|EvalError|AggregateError)$/.test(error.name)

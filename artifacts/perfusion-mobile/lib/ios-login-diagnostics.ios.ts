@@ -131,7 +131,8 @@ function resumeErrorCapture(): void {
 }
 
 function recordJavaScriptError(
-  stage: "js.error" | "js.rejection", error: unknown, isFatal: boolean,
+  stage: "js.error" | "js.rejection" | "boundary.error",
+  error: unknown, isFatal: boolean, componentStack?: string,
 ): void {
   if (!iosLoginDiagnosticsEnabled || recordingError) return;
   recordingError = true;
@@ -150,6 +151,11 @@ function recordJavaScriptError(
       stack: typeof stack === "string"
         ? stack.slice(0, 16384).split(/\r?\n/).slice(0, 8).map(sanitizedStackLine)
         : [],
+      ...(stage === "boundary.error" ? {
+        componentStack: typeof componentStack === "string"
+          ? componentStack.slice(0, 16384).split(/\r?\n/).slice(0, 8).map(sanitizedStackLine)
+          : [],
+      } : {}),
     };
     // Never console-log error contents or pass raw error objects to storage.
     append(asciiJSON(record));
@@ -158,6 +164,10 @@ function recordJavaScriptError(
   } finally {
     recordingError = false;
   }
+}
+
+export function recordLoginBoundaryError(error: unknown, componentStack?: string): void {
+  recordJavaScriptError("boundary.error", error, false, componentStack);
 }
 
 type GlobalErrorHandler = (error: unknown, isFatal?: boolean) => void;

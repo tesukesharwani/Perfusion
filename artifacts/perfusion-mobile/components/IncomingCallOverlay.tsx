@@ -17,10 +17,28 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppAlert } from "@/components/AppAlert";
 import { useCall } from "@/contexts/CallContext";
 import { ACCEPT_CALL_GRADIENT, INCOMING_CALL_GRADIENT, designTokens } from "@/constants/designTokens";
+import { skipLoginDiagnosticStep } from "@/lib/ios-login-diagnostics";
 
 export function IncomingCallOverlay() {
-  const { incomingCall, acceptCall, declineCall } = useCall();
+  const skipRingtone = Platform.OS === "ios" && skipLoginDiagnosticStep(
+    "skipIncomingCallRingtonePlayer", "calls.ringtone.skipped",
+  );
+  return skipRingtone
+    ? <IncomingCallOverlayContent ringtone={null} />
+    : <IncomingCallOverlayWithRingtone />;
+}
+
+function IncomingCallOverlayWithRingtone() {
   const ringtone = useAudioPlayer(require("../assets/audio/perfusion_ring.wav"));
+  return <IncomingCallOverlayContent ringtone={ringtone} />;
+}
+
+function IncomingCallOverlayContent({
+  ringtone,
+}: {
+  ringtone: ReturnType<typeof useAudioPlayer> | null;
+}) {
+  const { incomingCall, acceptCall, declineCall } = useCall();
   const insets = useSafeAreaInsets();
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const [responding, setResponding] = useState(false);
@@ -47,12 +65,14 @@ export function IncomingCallOverlay() {
     }
     // This overlay is only shown when the native call UI cannot be reported.
     // Native calls play through the Android incoming-call notification channel.
-    ringtone.loop = true;
-    ringtone.play();
+    if (ringtone) {
+      ringtone.loop = true;
+      ringtone.play();
+    }
     return () => {
       pulse.stop();
-      ringtone.pause();
-      ringtone.seekTo(0).catch(() => {});
+      ringtone?.pause();
+      ringtone?.seekTo(0).catch(() => {});
     };
   }, [incomingCall?.bookingId, incomingCall?.sessionGeneration, pulseAnim, ringtone]);
 
@@ -68,7 +88,7 @@ export function IncomingCallOverlay() {
   const handleAccept = async () => {
     if (responding) return;
     setResponding(true);
-    ringtone.pause();
+    ringtone?.pause();
     if (Platform.OS !== "web") {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
@@ -76,7 +96,7 @@ export function IncomingCallOverlay() {
       await acceptCall(incomingCall.bookingId);
       router.push(`/call/${incomingCall.bookingId}?mode=${incomingCall.callType === "voice" ? "voice" : "video"}&generation=${incomingCall.sessionGeneration || ""}`);
     } catch (error) {
-      ringtone.play();
+      ringtone?.play();
       AppAlert.alert(
         "Could not accept call",
         error instanceof Error ? error.message : "Please check your connection and try again.",
@@ -89,14 +109,14 @@ export function IncomingCallOverlay() {
   const handleDecline = async () => {
     if (responding) return;
     setResponding(true);
-    ringtone.pause();
+    ringtone?.pause();
     if (Platform.OS !== "web") {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     }
     try {
       await declineCall(incomingCall.bookingId);
     } catch (error) {
-      ringtone.play();
+      ringtone?.play();
       AppAlert.alert(
         "Could not decline call",
         error instanceof Error ? error.message : "Please check your connection and try again.",

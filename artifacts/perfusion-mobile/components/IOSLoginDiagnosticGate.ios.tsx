@@ -44,6 +44,8 @@ function RecoveryScreen({ onContinue }: { onContinue: () => void }) {
           ["skipCallsImport", "Skip calls import"],
           ["skipPushPermissionRequest", "Skip push permission request"],
           ["skipInstallationRead", "Skip installation read"],
+          ["skipIncomingCallRingtonePlayer", "Skip incoming-call ringtone player"],
+          ["skipTabBarBlur", "Skip tab bar blur"],
         ] as const).map(([key, label]) => (
           <View key={key} style={styles.switchRow}>
             <Text style={[styles.body, styles.switchLabel]}>{label}</Text>

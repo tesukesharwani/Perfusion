@@ -1,4 +1,4 @@
-import { requireNativeModule } from "expo";
+import { requireNativeModule, requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 import { apiFetch } from "@/hooks/useApi";
 import { loginDiagnostic, observeDiagnosticCallImport, skipLoginDiagnosticStep } from "./ios-login-diagnostics";
@@ -34,11 +34,25 @@ type CallsModule = typeof import("expo-callkit-telecom");
 
 let callsModulePromise: Promise<CallsModule | null> | null = null;
 
-async function getCallsModule(): Promise<CallsModule | null> {
+export async function getCallsModule(): Promise<CallsModule | null> {
   if (Platform.OS === "web") return null;
   if (skipLoginDiagnosticStep("skipCallsImport", "calls.import.skipped")) return null;
   if (!callsModulePromise) {
     loginDiagnostic("calls.module.begin");
+    if (Platform.OS === "ios") {
+      // Do not evaluate the package's throwing module factory when it is absent.
+      // Also contain failures from ensureNativeModulesAreInstalled, which runs
+      // outside requireOptionalNativeModule's own lookup try/catch.
+      let available = false;
+      try {
+        available = requireOptionalNativeModule("ExpoCallKitTelecom") != null;
+      } catch {}
+      if (!available) {
+        loginDiagnostic("calls.module.unavailable");
+        callsModulePromise = Promise.resolve(null);
+        return callsModulePromise;
+      }
+    }
     loginDiagnostic("calls.import.begin");
     const moduleImport = import("expo-callkit-telecom");
     observeDiagnosticCallImport(moduleImport);

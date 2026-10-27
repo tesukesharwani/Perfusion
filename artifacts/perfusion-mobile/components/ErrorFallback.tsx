@@ -26,6 +26,10 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
   const [isModalVisible, setIsModalVisible] = useState(false);
 
   const handleRestart = async () => {
+    if (Platform.OS === "ios") {
+      resetError();
+      return;
+    }
     try {
       await reloadAppAsync();
     } catch (restartError) {

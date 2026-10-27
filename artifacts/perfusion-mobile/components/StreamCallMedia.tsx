@@ -44,6 +44,7 @@ import { elevatedShadow } from "@/constants/nativeShadows";
 import { useCallAudioRouting } from "@/hooks/useCallAudioRouting";
 import { logCallDiagnostic } from "@/lib/consultation-call";
 import { safeApiErrorMessage } from "@/lib/safe-api-error";
+import { getNativeActiveCallSession } from "@/lib/native-calls";
 
 interface StreamCredentials {
   apiKey: string;
@@ -195,8 +196,9 @@ export function StreamCallMedia({
       await streamCallTeardownTail;
       if (!isLive()) return;
 
-      const nativeCalls = await import("expo-callkit-telecom");
-      const nativeSession = await nativeCalls.getActiveCallSession();
+      const nativeSession = Platform.OS === "ios"
+        ? await getNativeActiveCallSession()
+        : await (await import("expo-callkit-telecom")).getActiveCallSession();
       if (!isLive()) return;
       const metadata = nativeSession?.incomingCallEvent?.metadata;
       const nativeOwnsAudio =

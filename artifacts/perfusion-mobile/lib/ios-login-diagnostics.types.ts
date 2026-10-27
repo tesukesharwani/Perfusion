@@ -5,6 +5,8 @@ export interface LoginDiagnosticSwitches {
   skipCallsImport: boolean;
   skipPushPermissionRequest: boolean;
   skipInstallationRead: boolean;
+  skipIncomingCallRingtonePlayer: boolean;
+  skipTabBarBlur: boolean;
 }
 
 export type LoginDiagnosticSwitch = keyof LoginDiagnosticSwitches;
@@ -15,6 +17,8 @@ export const defaultLoginDiagnosticSwitches: LoginDiagnosticSwitches = {
   skipCallsImport: false,
   skipPushPermissionRequest: false,
   skipInstallationRead: false,
+  skipIncomingCallRingtonePlayer: false,
+  skipTabBarBlur: false,
 };
 
 export const diagnosticStages = [
@@ -66,6 +70,8 @@ export const diagnosticStages = [
   "missed.query.end", "missed.query.failed",
   "calls.initialize.skipped", "calls.import.skipped",
   "push.permission.skipped", "installation.read.skipped",
+  "calls.module.unavailable",
+  "calls.ringtone.skipped", "tabs.blur.skipped",
 ] as const;
 
 export type DiagnosticStage = typeof diagnosticStages[number];
