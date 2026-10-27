@@ -1,4 +1,22 @@
-// Fixed vocabulary only. Never accept error objects, API data, identities or URLs.
+// Progress markers remain fixed; error details use the iOS-only bounded sanitizer.
+export interface LoginDiagnosticSwitches {
+  keepAliveOnFatal: boolean;
+  skipCallsInitialize: boolean;
+  skipCallsImport: boolean;
+  skipPushPermissionRequest: boolean;
+  skipInstallationRead: boolean;
+}
+
+export type LoginDiagnosticSwitch = keyof LoginDiagnosticSwitches;
+
+export const defaultLoginDiagnosticSwitches: LoginDiagnosticSwitches = {
+  keepAliveOnFatal: false,
+  skipCallsInitialize: false,
+  skipCallsImport: false,
+  skipPushPermissionRequest: false,
+  skipInstallationRead: false,
+};
+
 export const diagnosticStages = [
   "capture.started",
   "login.submit", "login.request", "login.response", "login.json.begin",
@@ -46,6 +64,8 @@ export const diagnosticStages = [
   "dashboard.summary.begin", "dashboard.summary.end",
   "missed.installation.begin", "missed.installation.end", "missed.query.begin",
   "missed.query.end", "missed.query.failed",
+  "calls.initialize.skipped", "calls.import.skipped",
+  "push.permission.skipped", "installation.read.skipped",
 ] as const;
 
 export type DiagnosticStage = typeof diagnosticStages[number];

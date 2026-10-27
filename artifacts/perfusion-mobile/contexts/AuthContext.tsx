@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { fetchWithTimeout } from "@/lib/request-timeout";
 import { onSessionUnauthorized } from "@/lib/session-events";
 import { clearSessionQueries } from "@/lib/query-session";
-import { loginDiagnostic } from "@/lib/ios-login-diagnostics";
+import { loginDiagnostic, skipLoginDiagnosticStep } from "@/lib/ios-login-diagnostics";
 import type {
   PasswordResetPassword,
   PasswordResetVerification,
@@ -44,6 +44,7 @@ async function registerMobilePushToken(): Promise<void> {
     loginDiagnostic("push.permissions.end");
     let finalStatus = existingStatus;
     if (existingStatus !== "granted") {
+      if (skipLoginDiagnosticStep("skipPushPermissionRequest", "push.permission.skipped")) return;
       loginDiagnostic("push.permission.request");
       permissionRequestPending = true;
       const { status } = await Notifications.requestPermissionsAsync();

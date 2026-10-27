@@ -1,7 +1,10 @@
 import { Platform } from "react-native";
 import settings from "../ios-login-diagnostics.json";
 import build from "./ios-login-build.json";
-import { diagnosticStages, type DiagnosticStage } from "./ios-login-diagnostics.types";
+import {
+  diagnosticStages, defaultLoginDiagnosticSwitches, type DiagnosticStage,
+  type LoginDiagnosticSwitch, type LoginDiagnosticSwitches,
+} from "./ios-login-diagnostics.types";
 import type { File } from "expo-file-system";
 
 export const iosLoginDiagnosticsEnabled =
@@ -14,13 +17,202 @@ let startedAt = 0;
 let bytesWritten = 0;
 let seen: Partial<Record<DiagnosticStage, boolean>> = {};
 let logFile: File | null = null;
+let switches: LoginDiagnosticSwitches = { ...defaultLoginDiagnosticSwitches };
+let recordingError = false;
+let fatalRecovery: (() => void) | null = null;
+
+function diagnosticDirectory() {
+  const { Directory, Paths } = require("expo-file-system") as typeof import("expo-file-system");
+  const directory = new Directory(Paths.document, "perfusion-ios-login-diagnostics");
+  directory.create({ idempotent: true, intermediates: true });
+  return directory;
+}
+
+function switchFile(): File {
+  const { File } = require("expo-file-system") as typeof import("expo-file-system");
+  return new File(diagnosticDirectory(), "ios-login-switches.json");
+}
+
+export function getLoginDiagnosticSwitches(): LoginDiagnosticSwitches {
+  return { ...switches };
+}
+
+export function setLoginDiagnosticSwitch(
+  key: LoginDiagnosticSwitch, value: boolean,
+): LoginDiagnosticSwitches {
+  try {
+    if (!iosLoginDiagnosticsEnabled) return getLoginDiagnosticSwitches();
+    const next = { ...switches, [key]: value };
+    // Same private local filesystem as the log; no Keychain or push APIs.
+    switchFile().write(JSON.stringify(next));
+    switches = next;
+  } catch {
+    // Do not apply a switch that could not be saved.
+  }
+  return getLoginDiagnosticSwitches();
+}
+
+export function skipLoginDiagnosticStep(
+  key: LoginDiagnosticSwitch, stage: DiagnosticStage,
+): boolean {
+  if (!iosLoginDiagnosticsEnabled || !switches[key]) return false;
+  loginDiagnostic(stage);
+  return true;
+}
+
+export function onDiagnosticFatalError(listener: () => void): () => void {
+  if (!iosLoginDiagnosticsEnabled) return () => {};
+  fatalRecovery = listener;
+  return () => { if (fatalRecovery === listener) fatalRecovery = null; };
+}
 
 function captureFile(): File {
   // No native storage/sharing imports or calls until an enabled iOS diagnostic action.
-  const { Directory, File, Paths } = require("expo-file-system") as typeof import("expo-file-system");
-  const directory = new Directory(Paths.document, "perfusion-ios-login-diagnostics");
-  directory.create({ idempotent: true, intermediates: true });
-  return new File(directory, "perfusion-ios-login.jsonl");
+  const { File } = require("expo-file-system") as typeof import("expo-file-system");
+  return new File(diagnosticDirectory(), "perfusion-ios-login.jsonl");
+}
+
+/** Redact before truncating, including the first line of an Error stack. */
+function sanitizedText(value: unknown, limit: number): string {
+  if (typeof value !== "string") return "";
+  return value.slice(0, 8192)
+    .replace(/\b(?:Bearer|Basic)\s+\S+/gi, "[credential]")
+    .replace(/\b(?:(?:access|refresh|id)[_-]?token|token|password|secret|cookie|authorization|api[_-]?key)\b["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, "[credential]")
+    .replace(/\beyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[token]")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+    .replace(/(?:https?|wss?):\/\/[^\s)]+/gi, "[url]")
+    .replace(/\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/gi, "[id]")
+    .replace(/(?:\+?\d[\d ().-]{5,}\d)/g, "[number]")
+    .replace(/\b[A-Za-z0-9_-]{24,}\b/g, "[long-id]")
+    .slice(0, limit);
+}
+
+function sanitizedStackLine(line: string): string {
+  // Keep source line/column offsets useful for mapping. Only preserve trailing
+  // numeric coordinates of a recognizable frame, never numbers in its message.
+  if (!/^\s*at\b|^[^@\s]+@/.test(line)) return sanitizedText(line, 300);
+  const location = line.match(/([:@]\d+(?::\d+)?\)?)$/)?.[0];
+  if (!location) return sanitizedText(line, 300);
+  const body = line.slice(0, -location.length);
+  return sanitizedText(body, 260) + location.slice(0, 40);
+}
+
+function asciiJSON(value: unknown): string {
+  return JSON.stringify(value).replace(/[\u007f-\uffff]/g, (character) =>
+    "\\u" + character.charCodeAt(0).toString(16).padStart(4, "0")) + "\n";
+}
+
+function captureHeader(): void {
+  const Constants = (require("expo-constants") as typeof import("expo-constants")).default;
+  const nativeBuild = Constants.platform?.ios?.buildNumber ?? "unknown";
+  const safe = (value: unknown) =>
+    typeof value === "string" && /^[a-zA-Z0-9._-]{1,80}$/.test(value) ? value : "unknown";
+  append(asciiJSON({
+    formatVersion: settings.formatVersion,
+    sourceDigest: safe(build.sourceDigest),
+    captureBuild: safe(build.captureBuild),
+    nativeBuild: safe(nativeBuild),
+    startedAt: new Date(startedAt).toISOString(),
+    switches: getLoginDiagnosticSwitches(),
+  }));
+}
+
+/** Append a new session without destroying a previously saved reproduction. */
+function resumeErrorCapture(): void {
+  if (active) return;
+  logFile = captureFile();
+  if (!logFile.exists) logFile.write("");
+  bytesWritten = logFile.size;
+  sequence = 0;
+  seen = {};
+  startedAt = Date.now();
+  captureHeader();
+  active = true;
+}
+
+function recordJavaScriptError(
+  stage: "js.error" | "js.rejection", error: unknown, isFatal: boolean,
+): void {
+  if (!iosLoginDiagnosticsEnabled || recordingError) return;
+  recordingError = true;
+  try {
+    resumeErrorCapture();
+    // Leave room beyond ordinary progress markers for the original exception.
+    if (sequence >= MAX_RECORDS + 16) return;
+    const details = error != null && (typeof error === "object" || typeof error === "function")
+      ? error as { name?: unknown; message?: unknown; stack?: unknown } : null;
+    const message = details ? details.message : error;
+    const stack = details?.stack;
+    const record = {
+      seq: ++sequence, ms: Date.now() - startedAt, stage, isFatal,
+      name: sanitizedText(details?.name, 80),
+      message: sanitizedText(message, 200),
+      stack: typeof stack === "string"
+        ? stack.slice(0, 16384).split(/\r?\n/).slice(0, 8).map(sanitizedStackLine)
+        : [],
+    };
+    // Never console-log error contents or pass raw error objects to storage.
+    append(asciiJSON(record));
+  } catch {
+    // Includes throwing getters and unavailable storage. Never recurse into ErrorUtils.
+  } finally {
+    recordingError = false;
+  }
+}
+
+type GlobalErrorHandler = (error: unknown, isFatal?: boolean) => void;
+
+function installJavaScriptErrorCapture(): void {
+  if (!iosLoginDiagnosticsEnabled) return;
+  try {
+    const file = switchFile();
+    if (file.exists) {
+      const saved: unknown = JSON.parse(file.textSync());
+      if (saved && typeof saved === "object") {
+        for (const key of Object.keys(defaultLoginDiagnosticSwitches) as LoginDiagnosticSwitch[]) {
+          switches[key] = (saved as Record<string, unknown>)[key] === true;
+        }
+      }
+    }
+  } catch {
+    switches = { ...defaultLoginDiagnosticSwitches };
+  }
+  try {
+    const runtime = globalThis as typeof globalThis & {
+      ErrorUtils?: {
+        getGlobalHandler: () => GlobalErrorHandler;
+        setGlobalHandler: (handler: GlobalErrorHandler) => void;
+      };
+      HermesInternal?: {
+        enablePromiseRejectionTracker?: (options: {
+          allRejections: boolean;
+          onUnhandled: (id: number, error: unknown) => void;
+          onHandled: (id: number) => void;
+        }) => void;
+      };
+    };
+    const original = runtime.ErrorUtils?.getGlobalHandler();
+    if (original && runtime.ErrorUtils) {
+      runtime.ErrorUtils.setGlobalHandler((error, isFatal) => {
+        recordJavaScriptError("js.error", error, isFatal === true);
+        if (isFatal === true && switches.keepAliveOnFatal) {
+          // Best-effort recovery of the existing screen, not a repaired app state.
+          try { setTimeout(() => { try { fatalRecovery?.(); } catch {} }, 0); } catch {}
+          return;
+        }
+        original(error, isFatal);
+      });
+    }
+    // RN enables Hermes tracking only in __DEV__. Enable the existing engine
+    // hook in this Release diagnostic variant, without changing Promise itself.
+    runtime.HermesInternal?.enablePromiseRejectionTracker?.({
+      allRejections: true,
+      onUnhandled: (_id, error) => { recordJavaScriptError("js.rejection", error, false); },
+      onHandled: () => {},
+    });
+  } catch {
+    // An unavailable runtime hook must not prevent login or replace its behavior.
+  }
 }
 
 function append(line: string): void {
@@ -85,18 +277,7 @@ export function startLoginDiagnosticCapture(): void {
     bytesWritten = 0;
     seen = {};
     startedAt = Date.now();
-    const Constants = (require("expo-constants") as typeof import("expo-constants")).default;
-    const nativeBuild = Constants.platform?.ios?.buildNumber ?? "unknown";
-    // Only safe build identifiers, never the whole config/manifest/environment.
-    const safe = (value: unknown) => typeof value === "string" && /^[a-zA-Z0-9._-]{1,80}$/.test(value)
-      ? value : "unknown";
-    append(JSON.stringify({
-      formatVersion: settings.formatVersion,
-      sourceDigest: safe(build.sourceDigest),
-      captureBuild: safe(build.captureBuild),
-      nativeBuild: safe(nativeBuild),
-      startedAt: new Date(startedAt).toISOString(),
-    }) + "\n");
+    captureHeader();
     active = true;
     loginDiagnostic("capture.started");
   } catch {
@@ -137,3 +318,6 @@ export function observeDiagnosticCancellation(promise: Promise<unknown>): void {
     );
   } catch {}
 }
+
+// Runs when this existing diagnostic module is imported, before login effects.
+installJavaScriptErrorCapture();

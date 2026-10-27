@@ -1,6 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
-import { loginDiagnostic } from "./ios-login-diagnostics";
+import { loginDiagnostic, skipLoginDiagnosticStep } from "./ios-login-diagnostics";
 
 const KEY = "perfusion_push_device_id";
 let deviceIdPromise: Promise<string> | null = null;
@@ -28,6 +28,11 @@ export function getPushDeviceId(): Promise<string> {
       }
       let readPending = false;
       try {
+        if (skipLoginDiagnosticStep("skipInstallationRead", "installation.read.skipped")) {
+          // Do not mint a replacement identity or perform writes/API calls.
+          // Dependent work remains paused until the next process/reproduction.
+          return await new Promise<string>(() => {});
+        }
         loginDiagnostic("installation.read.begin");
         readPending = true;
         const saved = await SecureStore.getItemAsync(KEY);

@@ -1,7 +1,7 @@
 import { requireNativeModule } from "expo";
 import { Platform } from "react-native";
 import { apiFetch } from "@/hooks/useApi";
-import { loginDiagnostic, observeDiagnosticCallImport } from "./ios-login-diagnostics";
+import { loginDiagnostic, observeDiagnosticCallImport, skipLoginDiagnosticStep } from "./ios-login-diagnostics";
 
 import type {
   CallSession,
@@ -36,6 +36,7 @@ let callsModulePromise: Promise<CallsModule | null> | null = null;
 
 async function getCallsModule(): Promise<CallsModule | null> {
   if (Platform.OS === "web") return null;
+  if (skipLoginDiagnosticStep("skipCallsImport", "calls.import.skipped")) return null;
   if (!callsModulePromise) {
     loginDiagnostic("calls.module.begin");
     loginDiagnostic("calls.import.begin");
@@ -159,6 +160,7 @@ export async function initializeNativeCalls(
   handlers: NativeCallHandlers,
 ): Promise<() => void> {
   loginDiagnostic("calls.initialize.begin");
+  if (skipLoginDiagnosticStep("skipCallsInitialize", "calls.initialize.skipped")) return () => {};
   const calls = await getCallsModule();
   if (!calls) {
     loginDiagnostic("calls.initialize.unavailable");

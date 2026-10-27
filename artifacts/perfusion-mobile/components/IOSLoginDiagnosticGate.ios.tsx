@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text } from "react-native";
+import { Pressable, SafeAreaView, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import colors from "@/constants/colors";
 import {
@@ -7,7 +7,11 @@ import {
   savedLoginDiagnosticStatus,
   shareLoginDiagnosticCapture,
   startLoginDiagnosticCapture,
+  getLoginDiagnosticSwitches,
+  setLoginDiagnosticSwitch,
+  onDiagnosticFatalError,
 } from "@/lib/ios-login-diagnostics.ios";
+import type { LoginDiagnosticSwitch } from "@/lib/ios-login-diagnostics.types";
 
 const palette = colors.light;
 
@@ -15,6 +19,7 @@ function RecoveryScreen({ onContinue }: { onContinue: () => void }) {
   const [status] = useState(savedLoginDiagnosticStatus);
   const [sharing, setSharing] = useState(false);
   const [message, setMessage] = useState("");
+  const [switches, setSwitches] = useState(getLoginDiagnosticSwitches);
   useEffect(() => {
     try { void SplashScreen.hideAsync().catch(() => {}); } catch {}
   }, []);
@@ -33,6 +38,19 @@ function RecoveryScreen({ onContinue }: { onContinue: () => void }) {
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.label}>iOS diagnostic build only</Text>
         <Text style={styles.title}>Login troubleshooting</Text>
+        {([
+          ["keepAliveOnFatal", "Keep app alive on fatal JS error"],
+          ["skipCallsInitialize", "Skip calls initialize"],
+          ["skipCallsImport", "Skip calls import"],
+          ["skipPushPermissionRequest", "Skip push permission request"],
+          ["skipInstallationRead", "Skip installation read"],
+        ] as const).map(([key, label]) => (
+          <View key={key} style={styles.switchRow}>
+            <Text style={[styles.body, styles.switchLabel]}>{label}</Text>
+            <Switch accessibilityLabel={label} value={switches[key]}
+              onValueChange={(value) => setSwitches(setLoginDiagnosticSwitch(key as LoginDiagnosticSwitch, value))} />
+          </View>
+        ))}
         <Text style={styles.body}>
           After a crash, share the saved log first. Automatic sign-in is paused on this screen so you can retrieve it.
         </Text>
@@ -65,6 +83,7 @@ function RecoveryScreen({ onContinue }: { onContinue: () => void }) {
 
 export function IOSLoginDiagnosticGate({ children }: { children: React.ReactNode }) {
   const [running, setRunning] = useState(false);
+  useEffect(() => onDiagnosticFatalError(() => setRunning(false)), []);
   if (!iosLoginDiagnosticsEnabled || running) return children;
   return <RecoveryScreen onContinue={() => setRunning(true)} />;
 }
@@ -75,6 +94,8 @@ const styles = StyleSheet.create({
   label: { color: palette.primary, fontSize: 14, fontWeight: "600" },
   title: { color: palette.foreground, fontSize: 28, fontWeight: "700" },
   body: { color: palette.foreground, fontSize: 16, lineHeight: 24 },
+  switchRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  switchLabel: { flex: 1 },
   button: { backgroundColor: palette.primaryAction, borderRadius: 12, padding: 16 },
   buttonText: { color: palette.primaryForeground, textAlign: "center", fontWeight: "600", fontSize: 16 },
   disabled: { opacity: 0.4 },
