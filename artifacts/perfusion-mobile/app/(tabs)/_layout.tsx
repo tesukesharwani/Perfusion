@@ -5,11 +5,15 @@ import React from "react";
 import { Platform, StyleSheet } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
-import { loginDiagnostic, skipLoginDiagnosticStep } from "@/lib/ios-login-diagnostics";
+import { loginDiagnostic, recordLoginLifecycle, skipLoginDiagnosticStep } from "@/lib/ios-login-diagnostics";
 
 export default function TabLayout() {
   loginDiagnostic("tabs.render");
   React.useEffect(() => { loginDiagnostic("tabs.commit"); }, []);
+  React.useEffect(() => {
+    const instance = recordLoginLifecycle("tabs.mount");
+    return () => { recordLoginLifecycle("tabs.unmount", instance); };
+  }, []);
   const colors = useColors();
   const isIOS = Platform.OS === "ios";
   const skipBlur = isIOS && skipLoginDiagnosticStep("skipTabBarBlur", "tabs.blur.skipped");

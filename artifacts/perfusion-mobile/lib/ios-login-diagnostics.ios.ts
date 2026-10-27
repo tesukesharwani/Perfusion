@@ -20,6 +20,31 @@ let logFile: File | null = null;
 let switches: LoginDiagnosticSwitches = { ...defaultLoginDiagnosticSwitches };
 let recordingError = false;
 let fatalRecovery: (() => void) | null = null;
+let lifecycleRecords = 0;
+const lifecycleMounts = { dashboard: 0, tabs: 0 };
+
+/** Repeating lifecycle evidence has its own shared cap and never changes app state. */
+export function recordLoginLifecycle(
+  stage: "dashboard.mount" | "dashboard.unmount" | "dashboard.reminders" | "tabs.mount" | "tabs.unmount",
+  instance = 0,
+  visible?: boolean,
+): number {
+  try {
+    if (!iosLoginDiagnosticsEnabled || !active) return 0;
+    if (stage === "dashboard.mount") instance = ++lifecycleMounts.dashboard;
+    if (stage === "tabs.mount") instance = ++lifecycleMounts.tabs;
+    if (lifecycleRecords >= 40 || sequence >= MAX_RECORDS) return instance;
+    lifecycleRecords += 1;
+    append(asciiJSON({
+      seq: ++sequence, ms: Date.now() - startedAt, stage, instance,
+      ...(stage === "dashboard.reminders" ? { visible: visible === true } : {}),
+    }));
+    return instance;
+  } catch {
+    // A failed diagnostic write must never interrupt mount, cleanup or dismissal.
+    return instance;
+  }
+}
 
 function diagnosticDirectory() {
   const { Directory, Paths } = require("expo-file-system") as typeof import("expo-file-system");
@@ -286,6 +311,7 @@ export function startLoginDiagnosticCapture(): void {
     sequence = 0;
     bytesWritten = 0;
     seen = {};
+    lifecycleRecords = 0;
     startedAt = Date.now();
     captureHeader();
     active = true;

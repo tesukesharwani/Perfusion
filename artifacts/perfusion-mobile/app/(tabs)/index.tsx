@@ -28,7 +28,7 @@ import { useColors } from "@/hooks/useColors";
 import { BRAND_GRADIENT, designTokens } from "@/constants/designTokens";
 import { cardShadow } from "@/constants/nativeShadows";
 import { Booking, isSeekerRole } from "@/lib/mobile-models";
-import { loginDiagnostic } from "@/lib/ios-login-diagnostics";
+import { loginDiagnostic, recordLoginLifecycle } from "@/lib/ios-login-diagnostics";
 
 function useConsultations(role?: string, userId?: string, active = true) {
   return useQuery<Booking[]>({
@@ -60,6 +60,12 @@ function greeting() {
 export default function DashboardScreen() {
   loginDiagnostic("dashboard.render");
   React.useEffect(() => { loginDiagnostic("dashboard.commit"); }, []);
+  const diagnosticInstance = React.useRef(0);
+  React.useEffect(() => {
+    const instance = recordLoginLifecycle("dashboard.mount");
+    diagnosticInstance.current = instance;
+    return () => { recordLoginLifecycle("dashboard.unmount", instance); };
+  }, []);
   const palette = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -70,6 +76,10 @@ export default function DashboardScreen() {
   const consultations = useConsultations(user?.role, user?.id, screenActive);
   if (consultations.isError) loginDiagnostic("dashboard.query.failed");
   const [remindersOpen, setRemindersOpen] = React.useState(false);
+  const [iosRemindersMounted, setIOSRemindersMounted] = React.useState(false);
+  React.useEffect(() => {
+    recordLoginLifecycle("dashboard.reminders", diagnosticInstance.current, remindersOpen);
+  }, [remindersOpen]);
   const callbackReminders = useQuery<Array<{ bookingId: string; patientName: string; deviceName: string | null; dueAt: string | null }>>({
     queryKey: ["mobile-callback-device-reminders", user?.id],
     enabled: seeker && screenActive,
@@ -144,6 +154,7 @@ export default function DashboardScreen() {
             disabled={!seeker}
             testID="dashboard-notification-bell"
             onPress={() => {
+              if (Platform.OS === "ios") setIOSRemindersMounted(true);
               setRemindersOpen(true);
               void callbackReminders.refetch();
               if (missedCalls.installation.data) void missedCalls.query.refetch();
@@ -253,7 +264,7 @@ export default function DashboardScreen() {
       </View>
       </View>
     </ScrollView>
-    <Modal visible={remindersOpen} transparent animationType="slide" onRequestClose={() => setRemindersOpen(false)}>
+    {(Platform.OS !== "ios" || iosRemindersMounted) && <Modal visible={remindersOpen} transparent animationType="slide" onRequestClose={() => setRemindersOpen(false)}>
       <View style={styles.reminderBackdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => setRemindersOpen(false)} />
         <View testID="dashboard-notification-sheet" style={[styles.reminderSheet, { backgroundColor: palette.card, borderColor: palette.border, paddingBottom: Math.max(insets.bottom, 18) }]}>
@@ -305,7 +316,7 @@ export default function DashboardScreen() {
           </ScrollView>
         </View>
       </View>
-    </Modal>
+    </Modal>}
     </>
   );
 }
