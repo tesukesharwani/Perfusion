@@ -22,6 +22,7 @@ export interface PrescriptionPdfData {
   patientWeight: string | null;
   patientAllergies: string | null;
   patientAllergyNotSpecified: boolean;
+  patientComorbidities?: string | null;
   consultantName: string;
   consultantSpecialization: string | null;
   consultantQualification: string | null;
@@ -139,6 +140,72 @@ function drawMultilineText(page: PDFPage, text: string, y: number, font: PDFFont
     y -= 13;
   }
   return y - 4;
+}
+
+/** History alone supports long unbroken words; leave other PDF fields unchanged. */
+function wrapPatientHistory(text: string, font: PDFFont): string[] {
+  const maxWidth = CONTENT_W - 20;
+  const lines: string[] = [];
+  for (const paragraph of sanitize(text).split("\n")) {
+    let line = "";
+    for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+      if (font.widthOfTextAtSize(word, 9) > maxWidth) {
+        if (line) lines.push(line);
+        line = "";
+        let width = 0;
+        for (const character of word) {
+          const characterWidth = font.widthOfTextAtSize(character, 9);
+          if (width + characterWidth > maxWidth && line) {
+            lines.push(line);
+            line = "";
+            width = 0;
+          }
+          line += character;
+          width += characterWidth;
+        }
+      } else {
+        const candidate = line ? `${line} ${word}` : word;
+        if (font.widthOfTextAtSize(candidate, 9) > maxWidth) {
+          lines.push(line);
+          line = word;
+        } else {
+          line = candidate;
+        }
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+function drawPatientMedicalHistory(
+  doc: PDFDocument, pages: PDFPage[], page: PDFPage, y: number,
+  history: string, font: PDFFont, fontBold: PDFFont,
+): [PDFPage, number] {
+  const originalPage = page;
+  [page, y] = needsNewPage(doc, pages, page, y, 42);
+  if (page !== originalPage) {
+    y = drawSectionTitle(page, "PATIENT DETAILS (CONTINUED)", y, fontBold);
+  }
+  const drawLabel = (continued: boolean) => {
+    page.drawText(`Comorbidities / Past Illness${continued ? " (continued)" : ""}`, {
+      x: MARGIN + 10, y, size: 9, font, color: GREY,
+    });
+    y -= 15;
+  };
+  drawLabel(false);
+  for (const line of wrapPatientHistory(history, fontBold)) {
+    if (y < 62) {
+      page = doc.addPage([PAGE_W, PAGE_H]);
+      pages.push(page);
+      y = drawSectionTitle(page, "PATIENT DETAILS (CONTINUED)", PAGE_H - 40, fontBold);
+      drawLabel(true);
+    }
+    page.drawText(line, { x: MARGIN + 10, y, size: 9, font: fontBold, color: DARK });
+    y -= 13;
+  }
+  // Leave sufficient space for the existing specialist block after added history.
+  return needsNewPage(doc, pages, page, y - 4, 180);
 }
 
 function drawPaginatedTrailField(
@@ -316,6 +383,10 @@ export async function generateAndStorePrescriptionPdf(
     y = drawLabelValue(page, "Allergies", "Not specified", y, font, fontBold);
   } else if (data.patientAllergies) {
     y = drawLabelValue(page, "Allergies", `Yes - ${data.patientAllergies}`, y, font, fontBold);
+  }
+  const patientHistory = data.patientComorbidities?.trim();
+  if (patientHistory) {
+    [page, y] = drawPatientMedicalHistory(doc, pages, page, y, patientHistory, font, fontBold);
   }
   y -= 8;
 

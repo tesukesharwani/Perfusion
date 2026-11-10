@@ -315,6 +315,19 @@ function caseFileFreshness(observedAt: Date | string | null) {
   return age <= 60 * 60 * 1000 ? "fresh" : age <= 4 * 60 * 60 * 1000 ? "aging" : "stale";
 }
 
+/** PDF context comes only from this encounter, never an account-level profile. */
+async function getBookingPdfComorbidities(
+  bookingId: string,
+  database: Pick<PoolClient, "query"> = getPool(),
+): Promise<string | null> {
+  const result = await database.query(
+    "SELECT comorbidities FROM case_file_summaries WHERE booking_id = $1",
+    [bookingId],
+  );
+  const value = result.rows[0]?.comorbidities;
+  return typeof value === "string" ? value.trim() || null : null;
+}
+
 async function syncLegacyCaseFileSummary(booking: any) {
   if (booking?.bookingType !== "consultation" || caseFileReadOnly(booking) || booking?.prescriptionApprovedAt) return;
   await getPool().query(`UPDATE case_file_summaries
@@ -2265,6 +2278,7 @@ export async function registerRoutes(
         }
         const pdfData: PrescriptionPdfData = {
           bookingId: booking.id,
+          patientComorbidities: await getBookingPdfComorbidities(booking.id),
           bookingNumber,
           approvedAt: authoredAt,
           approverIp: req.ip || req.socket?.remoteAddress || "unknown",
@@ -3461,6 +3475,7 @@ export async function registerRoutes(
 
       const pdfData: PrescriptionPdfData = {
         bookingId: freshBooking.id,
+        patientComorbidities: await getBookingPdfComorbidities(freshBooking.id),
         bookingNumber: (freshBooking as any).bookingNumber || `PFN-${freshBooking.id.substring(0, 8).toUpperCase()}`,
         approvedAt,
         approverIp,
@@ -3590,6 +3605,7 @@ export async function registerRoutes(
 
       const pdfData: PrescriptionPdfData = {
         bookingId: booking.id,
+        patientComorbidities: await getBookingPdfComorbidities(booking.id),
         bookingNumber: (booking as any).bookingNumber || `PFN-${booking.id.substring(0, 8).toUpperCase()}`,
         approvedAt: new Date((booking as any).prescriptionApprovedAt),
         approverIp: (booking as any).prescriptionApproverIp || "unknown",
@@ -3716,6 +3732,7 @@ export async function registerRoutes(
 
         const basePdfData: PrescriptionPdfData = {
           bookingId: booking.id,
+          patientComorbidities: await getBookingPdfComorbidities(booking.id, client),
           bookingNumber: (booking as any).bookingNumber || `PFN-${booking.id.substring(0, 8).toUpperCase()}`,
           approvedAt,
           approverIp,
@@ -3947,6 +3964,7 @@ export async function registerRoutes(
       const approvedAt = new Date(latestReview.approved_at);
       const pdfData: PrescriptionPdfData = {
         bookingId: booking.id,
+        patientComorbidities: await getBookingPdfComorbidities(booking.id),
         bookingNumber: (booking as any).bookingNumber || `PFN-${booking.id.substring(0, 8).toUpperCase()}`,
         approvedAt,
         approverIp: latestReview.approver_ip || "unknown",
