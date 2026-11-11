@@ -8,6 +8,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppAlert } from "@/components/AppAlert";
+import { CallbackDeviceError } from "@/components/CallbackDeviceError";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
@@ -377,7 +378,7 @@ export default function CallbackDeviceScreen() {
         maxLength={25}
         testID="callback-phone-number"
       />
-      {!!error && <Text style={{ color: colors.destructive }} accessibilityRole="alert">{error}</Text>}
+      {!!error && <CallbackDeviceError message={error} color={colors.destructive} />}
       <Pressable
         onPress={() => void save()}
         disabled={saving || callbackDevicesLoading || !!callbackDevicesError || !currentInstallation.data}
@@ -393,7 +394,7 @@ export default function CallbackDeviceScreen() {
       )}
       </>
       )}
-      {!showDeviceForm && !!error && <Text style={{ color: colors.destructive }} accessibilityRole="alert">{error}</Text>}
+      {!showDeviceForm && !!error && <CallbackDeviceError message={error} color={colors.destructive} />}
       {onboarding && (
         <Pressable onPress={() => void logout()} style={styles.cancel} testID="callback-device-sign-out">
           <Text style={{ color: colors.mutedForeground }}>Sign out</Text>

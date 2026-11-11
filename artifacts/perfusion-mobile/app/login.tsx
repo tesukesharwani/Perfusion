@@ -18,6 +18,7 @@ import { useColors } from "@/hooks/useColors";
 import { BrandMark } from "@/components/BrandMark";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { loginDiagnostic, recordNavigationRequest } from "@/lib/ios-login-diagnostics";
+import { openSupportDialer } from "@/lib/support-call";
 
 export default function LoginScreen() {
   const colors = useColors();
@@ -329,15 +330,27 @@ export default function LoginScreen() {
           </Pressable>
         </View>
 
-        <Pressable
-          onPress={() => router.push("/privacy-policy")}
-          accessibilityRole="link"
-          accessibilityLabel="Privacy Policy"
-          testID="privacy-policy-link"
-          style={{ alignSelf: "center", paddingVertical: 12, paddingHorizontal: 16 }}
-        >
-          <Text style={[styles.secondaryLink, { color: colors.primary }]}>Privacy Policy</Text>
-        </Pressable>
+        <View>
+          <Pressable
+            onPress={() => router.push("/privacy-policy")}
+            accessibilityRole="link"
+            accessibilityLabel="Privacy Policy"
+            testID="privacy-policy-link"
+            style={{ alignSelf: "center", paddingVertical: 12, paddingHorizontal: 16 }}
+          >
+            <Text style={[styles.secondaryLink, { color: colors.primary }]}>Privacy Policy</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => void openSupportDialer()}
+            accessibilityRole="link"
+            accessibilityLabel="Contact Us"
+            accessibilityHint="Opens your phone app."
+            testID="login-contact-us-link"
+            style={{ alignSelf: "center", paddingVertical: 8, paddingHorizontal: 16 }}
+          >
+            <Text style={[styles.secondaryLink, { color: colors.primary }]}>Contact Us</Text>
+          </Pressable>
+        </View>
         <Text style={[styles.footer, { color: colors.mutedForeground }]}>
           Perfusion — Connecting Care
         </Text>
