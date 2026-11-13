@@ -11,6 +11,31 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /auth/mobile-access:
+    post:
+      operationId: acknowledgeMobileAccess
+      summary: Acknowledge an accepted native Seeker session without returning tracking data
+      description: No body or query parameters accepted. Requires native request headers and a non-Web session. Client declarations are not app attestation.
+      responses:
+        "204": { description: Access recorded or already recorded }
+        "400": { description: Body or query parameters are not accepted }
+        "401": { description: Active authenticated account required }
+        "403": { description: Native Seeker session required; provisional recovery excluded }
+        "503": { description: Tracking unavailable; retry on a later authenticated refresh }
+  /admin/users:
+    get:
+      operationId: listAdminUsers
+      summary: List users with private first observed mobile access for administrators only
+      responses:
+        "200":
+          description: Existing safe user fields plus admin-only tracking evidence
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AdminUserAccess" }
+        "401": { description: Authentication required }
+        "403": { description: Active Admin required }
   /admin/patient-invoices/{bookingId}/calculate:
     post:
       operationId: calculatePendingPatientBilling
@@ -1273,6 +1298,16 @@ components:
       required: true
       schema: { type: string }
   schemas:
+    AdminUserAccess:
+      type: object
+      additionalProperties: true
+      required: [id, firstMobileAccessAt]
+      properties:
+        id: { type: string }
+        firstMobileAccessAt:
+          type: [string, "null"]
+          format: date-time
+          description: Server observed first acknowledgment since tracking began; not historical first login. Null for other roles or no evidence.
     PortalNotification:
       type: object
       required: [id, kind, bookingId, title, body, createdAt, readAt, canMarkRead, requiresAction]

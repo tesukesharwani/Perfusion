@@ -2,6 +2,7 @@ import type { Express, Response } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "../storage";
 import patientsRouter from "./patients";
+import { withAdminMobileAccess } from "../services/mobile-access";
 import portalNotificationsRouter from "./portal-notifications";
 import { getBookingPatientRecord } from "../services/booking-patient-record";
 import { GetBookingPatientRecordParams, GetBookingPatientRecordQueryParams, GetBookingPatientRecordResponse } from "@workspace/api-zod";
@@ -4873,7 +4874,8 @@ export async function registerRoutes(
   app.get("/api/admin/users", isAdmin, async (req, res) => {
     try {
       const users = await storage.getUsers();
-      res.json(users.map(sanitizeUserForClient));
+      res.set("Cache-Control", "no-store");
+      res.json(await withAdminMobileAccess(getPool(), users.map(sanitizeUserForClient)));
     } catch (error) {
       console.error("Error fetching users:", error);
       res.status(500).json({ message: "Failed to fetch users" });

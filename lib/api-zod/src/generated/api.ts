@@ -9,6 +9,16 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary List users with private first observed mobile access for administrators only
+ */
+export const ListAdminUsersResponseItem = zod.object({
+  "id": zod.string(),
+  "firstMobileAccessAt": zod.coerce.date().nullable().describe('Server observed first acknowledgment since tracking began; not historical first login. Null for other roles or no evidence.')
+})
+export const ListAdminUsersResponse = zod.array(ListAdminUsersResponseItem)
+
+
+/**
  * @summary Resolve pending billing without creating a booking or recording payment
  */
 export const CalculatePendingPatientBillingParams = zod.object({

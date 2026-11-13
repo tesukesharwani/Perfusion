@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { users } from "@shared/schema";
+import { users as usersTable } from "@shared/schema";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -68,7 +68,7 @@ export default function AdminUsersPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const [editingUser, setEditingUser] = useState<typeof users.$inferSelect | null>(null);
+  const [editingUser, setEditingUser] = useState<(typeof usersTable.$inferSelect & { hospitalCity?: string | null }) | null>(null);
   const [photoCropOpen, setPhotoCropOpen] = useState(false);
   const [photoCropRaw, setPhotoCropRaw] = useState<File | null>(null);
   const [pendingPhotoUrl, setPendingPhotoUrl] = useState<string | null>(null);
@@ -294,6 +294,12 @@ export default function AdminUsersPage() {
             <CardTitle>All Users</CardTitle>
           </div>
           <CardDescription>Total: {users.length} users</CardDescription>
+          <p className="text-xs text-muted-foreground" data-testid="mobile-access-explanation">
+            Mobile access is the first acknowledged native app session observed since tracking began,
+            including verification, profile, or approval screens. It is not historical first login
+            or proof of Dashboard entry. No access recorded means no recorded evidence, not that
+            the account never used the app. Dates are in IST (UTC+05:30).
+          </p>
         </CardHeader>
         <CardContent>
           <div className="mb-4 flex flex-col gap-3 sm:flex-row">
@@ -327,6 +333,7 @@ export default function AdminUsersPage() {
                 <TableHead>Role</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Joined</TableHead>
+                <TableHead>Mobile access</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -353,6 +360,24 @@ export default function AdminUsersPage() {
                   </TableCell>
                   <TableCell className="text-muted-foreground">
                     {new Date(user.createdAt).toLocaleDateString()}
+                  </TableCell>
+                  <TableCell data-testid={`mobile-access-${user.id}`}>
+                    {user.role !== "care_seeker" ? (
+                      <span className="text-muted-foreground">Not applicable</span>
+                    ) : user.firstMobileAccessAt ? (
+                      <div className="space-y-1">
+                        <Badge variant="secondary">Recorded</Badge>
+                        <div className="whitespace-nowrap text-xs text-muted-foreground">
+                          {new Intl.DateTimeFormat("en-GB", {
+                            timeZone: "Asia/Kolkata", day: "2-digit", month: "short",
+                            year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit",
+                            hour12: false,
+                          }).format(new Date(user.firstMobileAccessAt))} IST (UTC+05:30)
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="text-muted-foreground">No access recorded</span>
+                    )}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">

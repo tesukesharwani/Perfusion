@@ -31,6 +31,7 @@ import {
 import { storage } from "../storage";
 import { getPool } from "../db";
 import { AGREEMENT_VERSION } from "../services/agreement-text";
+import { mobileAccessHandler, recordMobileAccess } from "../services/mobile-access";
 
 async function userRequiresAgreement(user: { id: string; role?: string | null; approvalStatus?: string | null }): Promise<boolean> {
   if (!user || user.role === "admin") return false;
@@ -170,6 +171,10 @@ async function consumeMobileGoogleExchangeTicket(
 }
 
 export function registerAuthRoutes(app: Express): void {
+  app.post("/api/auth/mobile-access", mobileAccessHandler({
+    getUser: getUserById,
+    record: id => recordMobileAccess(getPool(), id),
+  }));
   if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
     passport.use(
       new GoogleStrategy(

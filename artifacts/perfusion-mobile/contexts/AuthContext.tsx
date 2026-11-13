@@ -8,6 +8,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { fetchWithTimeout } from "@/lib/request-timeout";
 import { onSessionUnauthorized } from "@/lib/session-events";
 import { clearSessionQueries } from "@/lib/query-session";
+import { createMobileAccessAcknowledger } from "@/lib/mobile-access";
+import { acknowledgeMobileAccess } from "@workspace/api-client-react";
+import { mobileRequestHeaders } from "@/lib/request-headers";
 import { loginDiagnostic, skipLoginDiagnosticStep } from "@/lib/ios-login-diagnostics";
 import type {
   PasswordResetPassword,
@@ -23,6 +26,7 @@ import {
   apiFetch,
   clearCookie,
   getBaseUrl,
+  getStoredCookie,
   storeCookie,
 } from "@/hooks/useApi";
 import { deregisterNativeCallToken } from "@/lib/native-calls";
@@ -268,6 +272,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const agreementAcceptanceRevision = useRef(0);
   const emailVerificationRevision = useRef(0);
   const currentUser = useRef<User | null>(null);
+  const recoveryAccountId = useRef<string | null>(null);
+  const credentialRevision = useRef(0);
+  const credentialWrites = useRef(0);
+  const mobileAccess = useRef<ReturnType<typeof createMobileAccessAcknowledger> | null>(null);
+  if (!mobileAccess.current) {
+    mobileAccess.current = createMobileAccessAcknowledger(
+      Platform.OS,
+      () => ({
+        account: currentUser.current,
+        epoch: `${sessionEpoch.current}:${credentialRevision.current}`,
+        recovering: credentialWrites.current > 0 || recoveryAccountId.current === currentUser.current?.id,
+      }),
+      async (isCurrent) => {
+        const cookie = await getStoredCookie();
+        // Bind this request to the accepted account's credential. Never read a
+        // new account's cookie after an account switch while SecureStore waits.
+        if (!cookie || !isCurrent()) throw new Error("Session changed");
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 15_000);
+        try {
+          await acknowledgeMobileAccess({
+            headers: mobileRequestHeaders(undefined, cookie),
+            credentials: "include",
+            signal: controller.signal,
+          });
+        } finally {
+          clearTimeout(timer);
+        }
+      },
+    );
+  }
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [callbackDevices, setCallbackDevices] = useState<CallbackDevice[]>([]);
@@ -334,6 +369,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const applyAuthenticatedUser = async (
     data: Record<string, unknown>,
+    recovery?: boolean,
   ): Promise<User> => {
     loginDiagnostic("auth.apply.begin");
     try {
@@ -349,6 +385,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       currentUser.current = authenticatedUser;
       setUser(authenticatedUser);
       loginDiagnostic("auth.publish.return");
+      if (recovery === true) recoveryAccountId.current = authenticatedUser.id;
+      else if (recovery === false || recoveryAccountId.current !== authenticatedUser.id) recoveryAccountId.current = null;
+      mobileAccess.current?.();
       if (
         authenticatedUser.role !== "care_seeker" ||
         authenticatedUser.needsVerification ||
@@ -367,6 +406,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       loginDiagnostic("auth.apply.failed");
       throw error;
+    }
+  };
+
+  const applySessionResponse = async (
+    response: Response,
+    data: Record<string, unknown>,
+    recovery = false,
+  ): Promise<User> => {
+    // Tracking-only transition guard: SecureStore can expose a new account's
+    // cookie before its write promise returns and that account is published.
+    // Invalidate pending deliveries before any credential write begins.
+    credentialRevision.current += 1;
+    credentialWrites.current += 1;
+    let published = false;
+    try {
+      await storeSessionFromResponse(response);
+      const account = await applyAuthenticatedUser(data, recovery);
+      published = true;
+      return account;
+    } finally {
+      credentialWrites.current -= 1;
+      if (published) mobileAccess.current?.();
     }
   };
 
@@ -497,8 +558,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           typeof data.message === "string" ? data.message : "Login failed";
         throw new Error(msg);
       }
-      await storeSessionFromResponse(res);
-      const authenticatedUser = await applyAuthenticatedUser(data);
+      const authenticatedUser = await applySessionResponse(res, data);
       // Register Expo push token after successful login (non-blocking)
       registerMobilePushToken().catch(() => {});
       loginDiagnostic("login.return");
@@ -602,8 +662,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           : "Could not complete Google sign-in.",
       );
     }
-    await storeSessionFromResponse(response);
-    const authenticatedUser = await applyAuthenticatedUser(data);
+    const authenticatedUser = await applySessionResponse(response, data);
     registerMobilePushToken().catch(() => {});
     return authenticatedUser;
   };
@@ -623,8 +682,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!res.ok) {
       throw new Error(typeof data.message === "string" ? data.message : "Registration failed");
     }
-    await storeSessionFromResponse(res);
-    await applyAuthenticatedUser(data);
+    await applySessionResponse(res, data);
     setCallbackDevices([]);
     setCallbackDevicesLoading(false);
     setCallbackDevicesError(null);
@@ -714,11 +772,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           : "Could not verify the recovery code.",
       );
     }
-    await storeSessionFromResponse(response);
-    return applyAuthenticatedUser(data);
+    return applySessionResponse(response, data, true);
   };
 
   const changePasswordAfterRecovery = async (password: string) => {
+    const accountId = currentUser.current?.id;
+    const epoch = sessionEpoch.current;
     const payload: PasswordResetPassword = { password };
     const response = await apiFetch("/api/auth/password-reset/change", {
       method: "POST",
@@ -735,9 +794,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           : "Could not update the password.",
       );
     }
+    if (epoch === sessionEpoch.current && accountId === currentUser.current?.id) {
+      recoveryAccountId.current = null;
+      mobileAccess.current?.();
+    }
   };
 
   const finishPasswordReset = async () => {
+    const accountId = currentUser.current?.id;
+    const epoch = sessionEpoch.current;
     const response = await apiFetch("/api/auth/password-reset/continue", {
       method: "POST",
     });
@@ -751,6 +816,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           ? data.message
           : "Could not finish account recovery.",
       );
+    }
+    if (epoch === sessionEpoch.current && accountId === currentUser.current?.id) {
+      recoveryAccountId.current = null;
+      mobileAccess.current?.();
     }
   };
 

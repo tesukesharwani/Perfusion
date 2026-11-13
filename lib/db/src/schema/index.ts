@@ -23,3 +23,4 @@ export * from "./case-file";
 export * from "./seeker-appointment-reminders";
 export * from "./patients";
 export * from "./patient-pricing";
+export * from "./mobile-access";

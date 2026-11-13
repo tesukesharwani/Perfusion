@@ -5,6 +5,16 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface AdminUserAccess {
+  id: string;
+  /**
+     * Server observed first acknowledgment since tracking began; not historical first login. Null for other roles or no evidence.
+     * @nullable
+     */
+  firstMobileAccessAt: string | null;
+  [key: string]: unknown;
+ }
+
 export type PortalNotificationKind = typeof PortalNotificationKind[keyof typeof PortalNotificationKind];
 
 
