@@ -4,6 +4,7 @@ import { storage } from "../storage";
 import { providerEntitlement, summarizeEntitlements } from "@workspace/billing-presentation";
 import patientsRouter from "./patients";
 import { withAdminMobileAccess } from "../services/mobile-access";
+import { withAdminInstallationEvidence } from "../services/admin-installation-evidence";
 import portalNotificationsRouter from "./portal-notifications";
 import { getBookingPatientRecord } from "../services/booking-patient-record";
 import { GetBookingPatientRecordParams, GetBookingPatientRecordQueryParams, GetBookingPatientRecordResponse } from "@workspace/api-zod";
@@ -4877,7 +4878,10 @@ export async function registerRoutes(
     try {
       const users = await storage.getUsers();
       res.set("Cache-Control", "no-store");
-      res.json(await withAdminMobileAccess(getPool(), users.map(sanitizeUserForClient)));
+      const trackedUsers = await withAdminMobileAccess(getPool(), users.map(sanitizeUserForClient));
+      res.json(await withAdminInstallationEvidence(getPool(), trackedUsers, () => {
+        req.log?.warn("Admin installation evidence unavailable");
+      }));
     } catch (error) {
       console.error("Error fetching users:", error);
       res.status(500).json({ message: "Failed to fetch users" });

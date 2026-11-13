@@ -94,6 +94,30 @@ function MobileAccessEvidence({ user }: { user: Record<string, any> }) {
   ) : <span className="text-muted-foreground">Not recorded</span>;
 }
 
+function InstallationIdEvidence({ user }: { user: Record<string, any> }) {
+  const evidence = user.installationIdEvidence;
+  // An older server or failed lookup is not evidence of missing app use.
+  if (evidence?.status !== "available") {
+    return <span className="text-muted-foreground">Unavailable</span>;
+  }
+  const registrations = [
+    { platform: "Android", at: evidence.androidRegistrationUpdatedAt },
+    { platform: "iOS", at: evidence.iosRegistrationUpdatedAt },
+  ].filter(item => typeof item.at === "string" && Number.isFinite(Date.parse(item.at)));
+
+  return registrations.length ? (
+    <div className="space-y-2">
+      {registrations.map(item => (
+        <div key={item.platform} className="text-xs">
+          <div className="font-medium">{item.platform} registration recorded</div>
+          <div className="text-muted-foreground">Latest registration update</div>
+          <div className="whitespace-nowrap text-muted-foreground">{accessDate(item.at)}</div>
+        </div>
+      ))}
+    </div>
+  ) : <span className="text-muted-foreground">Not recorded</span>;
+}
+
 export default function AdminUsersPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -332,6 +356,11 @@ export default function AdminUsersPage() {
             Not recorded means no recorded evidence, not that the account never accessed it.
             Legacy mobile evidence has an unknown platform. Dates are in IST (UTC+05:30).
           </p>
+          <p className="text-xs text-muted-foreground" data-testid="installation-evidence-explanation">
+            Installation ID evidence is separate: it shows retained mobile notification registrations,
+            not an exact login, current installation, or call availability. Registrations may be removed
+            on logout. Not recorded does not mean not installed.
+          </p>
         </CardHeader>
         <CardContent>
           <div className="mb-4 flex flex-col gap-3 sm:flex-row">
@@ -367,6 +396,7 @@ export default function AdminUsersPage() {
                 <TableHead>Joined</TableHead>
                 <TableHead>First recorded mobile access</TableHead>
                 <TableHead>Latest recorded access</TableHead>
+                <TableHead>Installation ID evidence</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -406,6 +436,9 @@ export default function AdminUsersPage() {
                         <div className="whitespace-nowrap text-muted-foreground">{accessDate(user.latestAccessAt)}</div>
                       </div>
                     ) : <span className="text-muted-foreground">Not recorded</span>}
+                  </TableCell>
+                  <TableCell data-testid={`installation-evidence-${user.id}`}>
+                    <InstallationIdEvidence user={user} />
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
