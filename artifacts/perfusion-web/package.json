@@ -80,6 +80,7 @@
     "zod": "catalog:"
   },
   "dependencies": {
+    "@workspace/billing-presentation": "workspace:*",
     "@workspace/perfusion-tokens": "workspace:*",
     "jspdf": "^4.2.1",
     "react-image-crop": "^11.0.10",

@@ -1,0 +1,20 @@
+{
+  "name": "@workspace/billing-presentation",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.3",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

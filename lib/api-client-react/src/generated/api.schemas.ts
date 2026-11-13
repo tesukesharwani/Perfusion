@@ -1089,6 +1089,52 @@ export interface ConsultantAvailabilityUpdate {
   [key: string]: unknown;
  }
 
+export type GetAdminRevenueAnalyticsParams = {
+startDate?: string;
+endDate?: string;
+};
+
+export type GetAdminRevenueAnalytics200Summary = {
+  grossRevenue: number;
+  providerPayout: number;
+  netRevenue: number;
+  totalPaid: number;
+  totalOutstanding: number;
+  /** @minimum 0 */
+  unavailablePayoutCount: number;
+};
+
+export type GetAdminRevenueAnalytics200ByServiceType = {[key: string]: {
+  count: number;
+  revenue: number;
+  margin: number;
+}};
+
+export type GetAdminRevenueAnalytics200ByProviderItem = {
+  name: string;
+  count: number;
+  revenue: number;
+  payout: number;
+  /** @minimum 0 */
+  unavailablePayoutCount: number;
+};
+
+export type GetAdminRevenueAnalytics200BySeekerItem = {
+  count: number;
+  revenue: number;
+  paid: number;
+  outstanding: number;
+};
+
+export type GetAdminRevenueAnalytics200 = {
+  summary: GetAdminRevenueAnalytics200Summary;
+  byServiceType: GetAdminRevenueAnalytics200ByServiceType;
+  byProvider: GetAdminRevenueAnalytics200ByProviderItem[];
+  bySeeker: GetAdminRevenueAnalytics200BySeekerItem[];
+  overdueCount: number;
+  totalBookings: number;
+};
+
 export type CalculatePendingPatientBilling200BillingCalculationStatus = typeof CalculatePendingPatientBilling200BillingCalculationStatus[keyof typeof CalculatePendingPatientBilling200BillingCalculationStatus];
 
 

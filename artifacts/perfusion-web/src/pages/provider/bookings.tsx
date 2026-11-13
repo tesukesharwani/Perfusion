@@ -22,6 +22,7 @@ import { Link } from "wouter";
 import type { Booking, BookingStatus, BookingType, Provider, PrescriptionReview } from "@shared/schema";
 import { format } from "date-fns";
 import "../clinical-consultations.css";
+import { billingAmountText, consultationLabel } from "@workspace/billing-presentation";
 
 // Preserve legacy editor source and records without exposing old authoring actions.
 const SHOW_LEGACY_SUMMARY_AUTHORING = false;
@@ -551,9 +552,9 @@ export default function ProviderBookingsPage() {
               <Badge variant="outline" className="text-xs capitalize">
                 {booking.bookingType}
               </Badge>
-              {(booking as any).isFollowUp && (
+              {consultationLabel(booking) && (
                 <Badge variant="secondary" className="text-xs bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
-                  Follow Up
+                  {consultationLabel(booking)}
                 </Badge>
               )}
               {booking.bookingType === "consultation"
@@ -596,10 +597,10 @@ export default function ProviderBookingsPage() {
       </div>
       <div className="flex flex-col items-start gap-2 sm:items-end">
         <span className="font-medium">
-          ₹{(booking.bookingType === "lab" || booking.bookingType === "teleradiology") && (booking as any).providerPrice
-            ? (booking as any).providerPrice
-            : booking.amount}
+          {booking.bookingType === "consultation" ? billingAmountText(booking, true) :
+            `₹${(booking as any).providerPrice || booking.amount}`}
         </span>
+        {booking.bookingType === "consultation" && <span className="text-xs text-muted-foreground">Your entitlement</span>}
         {(booking.bookingType === "lab" || booking.bookingType === "teleradiology") && (booking as any).providerPrice && (
           <span className="text-xs text-muted-foreground">Your rate</span>
         )}

@@ -11,6 +11,67 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /admin/analytics/revenue:
+    get:
+      operationId: getAdminRevenueAnalytics
+      summary: Read saved charges and known provider entitlements
+      description: Admin only. Payout totals exclude pending or missing consultation payouts and are not disbursement evidence.
+      parameters:
+        - { name: startDate, in: query, schema: { type: string, format: date-time } }
+        - { name: endDate, in: query, schema: { type: string, format: date-time } }
+      responses:
+        "200":
+          description: Saved financial totals
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [summary, byServiceType, byProvider, bySeeker, overdueCount, totalBookings]
+                properties:
+                  summary:
+                    type: object
+                    required: [grossRevenue, providerPayout, netRevenue, totalPaid, totalOutstanding, unavailablePayoutCount]
+                    properties:
+                      grossRevenue: { type: number }
+                      providerPayout: { type: number }
+                      netRevenue: { type: number }
+                      totalPaid: { type: number }
+                      totalOutstanding: { type: number }
+                      unavailablePayoutCount: { type: integer, minimum: 0 }
+                  byServiceType:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      required: [count, revenue, margin]
+                      properties:
+                        count: { type: integer }
+                        revenue: { type: number }
+                        margin: { type: number }
+                  byProvider:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, count, revenue, payout, unavailablePayoutCount]
+                      properties:
+                        name: { type: string }
+                        count: { type: integer }
+                        revenue: { type: number }
+                        payout: { type: number }
+                        unavailablePayoutCount: { type: integer, minimum: 0 }
+                  bySeeker:
+                    type: array
+                    items:
+                      type: object
+                      required: [count, revenue, paid, outstanding]
+                      properties:
+                        count: { type: integer }
+                        revenue: { type: number }
+                        paid: { type: number }
+                        outstanding: { type: number }
+                  overdueCount: { type: integer }
+                  totalBookings: { type: integer }
+        "403": { description: Admin access required }
+        "500": { description: Unable to fetch analytics }
   /auth/mobile-access:
     post:
       operationId: acknowledgeMobileAccess

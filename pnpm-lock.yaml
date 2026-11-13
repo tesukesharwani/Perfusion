@@ -175,6 +175,9 @@ importers:
       '@workspace/api-zod':
         specifier: workspace:*
         version: link:../../lib/api-zod
+      '@workspace/billing-presentation':
+        specifier: workspace:*
+        version: link:../../lib/billing-presentation
       '@workspace/db':
         specifier: workspace:*
         version: link:../../lib/db
@@ -515,6 +518,9 @@ importers:
       '@stream-io/video-react-native-sdk':
         specifier: ^1.45.2
         version: 1.45.2(c2e467673d4058b182db15fd79034cfd)
+      '@workspace/billing-presentation':
+        specifier: workspace:*
+        version: link:../../lib/billing-presentation
       exifr:
         specifier: ^7.1.3
         version: 7.1.3
@@ -699,6 +705,9 @@ importers:
 
   artifacts/perfusion-web:
     dependencies:
+      '@workspace/billing-presentation':
+        specifier: workspace:*
+        version: link:../../lib/billing-presentation
       '@workspace/perfusion-tokens':
         specifier: workspace:*
         version: link:../../lib/perfusion-tokens
@@ -934,6 +943,18 @@ importers:
       zod:
         specifier: 'catalog:'
         version: 3.25.76
+
+  lib/billing-presentation:
+    devDependencies:
+      esbuild:
+        specifier: 0.27.3
+        version: 0.27.3
+      react:
+        specifier: 'catalog:'
+        version: 19.1.0
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.1.0(react@19.1.0)
 
   lib/db:
     dependencies:

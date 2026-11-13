@@ -19,8 +19,10 @@ import { AppAlert } from "@/components/AppAlert";
 import { apiFetch } from "@/hooks/useApi";
 import { useColors } from "@/hooks/useColors";
 import type { BookingCallInfo } from "@workspace/api-client-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { billingAmountText, consultationLabel, type BillingRecord } from "@workspace/billing-presentation";
 
-interface BookingDetail {
+interface BookingDetail extends BillingRecord {
   id: string;
   bookingNumber?: string;
   serviceName: string;
@@ -35,7 +37,7 @@ interface BookingDetail {
   patientAge?: number;
   patientGender?: string;
   patientPhone?: string;
-  amount?: string;
+  amount?: string | null;
   videoRoomId?: string;
   providerName?: string;
   notes?: string;
@@ -86,6 +88,7 @@ function DetailRow({
 
 export default function BookingDetailScreen() {
   const colors = useColors();
+  const { user } = useAuth();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const qc = useQueryClient();
@@ -258,10 +261,8 @@ export default function BookingDetailScreen() {
         <View style={{ borderBottomWidth: 0 }}>
           <DetailRow
             icon="cash-outline"
-            label="Amount"
-            value={booking.amount != null
-              ? `₹${booking.amount}${booking.patientPricingSnapshot ? ` · ${booking.patientPricingSnapshot.category === "first" ? "First" : "Follow-up"}` : ""}`
-              : undefined}
+            label={user?.role === "provider" && booking.bookingType === "consultation" ? "Your entitlement" : "Amount"}
+            value={billingAmountText(booking, user?.role === "provider" && booking.bookingType === "consultation")}
             colors={colors}
           />
         </View>
@@ -285,9 +286,9 @@ export default function BookingDetailScreen() {
         {booking.perfusionPatientId ? (
           <DetailRow icon="finger-print-outline" label="Patient ID" value={booking.perfusionPatientId} colors={colors} />
         ) : null}
-        {booking.consultationCategory ? (
+        {consultationLabel(booking) ? (
           <DetailRow icon="document-text-outline" label="Consultation type"
-            value={booking.consultationCategory === "follow_up" ? "Follow-up consultation" : "First consultation"} colors={colors} />
+            value={`${consultationLabel(booking)} consultation`} colors={colors} />
         ) : null}
         <DetailRow
           icon="body-outline"

@@ -428,7 +428,12 @@ export type InsertTransportService = z.infer<typeof insertTransportServiceSchema
 export type TransportService = typeof transportServices.$inferSelect;
 
 export type InsertBooking = z.infer<typeof insertBookingSchema>;
-export type Booking = typeof bookings.$inferSelect;
+// Read-only fields already returned by the shared API; not a client-side DB migration.
+export type Booking = typeof bookings.$inferSelect & {
+  consultationCategory?: "first" | "follow_up" | null;
+  patientPricingSnapshot?: { category: "first" | "follow_up" } | null;
+  perfusionPatientId?: string | null;
+};
 
 export type PlatformSetting = typeof platformSettings.$inferSelect;
 export type InsertPlatformSetting = z.infer<typeof insertPlatformSettingSchema>;

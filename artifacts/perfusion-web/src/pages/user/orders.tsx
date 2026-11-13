@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { consultationLabel } from "@workspace/billing-presentation";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -351,9 +352,9 @@ export default function OrdersPage() {
             <div className="min-w-0 flex-1 pr-2">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="font-medium leading-tight">{booking.serviceName}</h3>
-                {(booking as any).isFollowUp && (
+                {consultationLabel(booking) && (
                   <Badge className="text-xs bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 border-0">
-                    Follow Up
+                    {consultationLabel(booking)}
                   </Badge>
                 )}
               </div>
@@ -363,7 +364,7 @@ export default function OrdersPage() {
                   <Calendar className="h-3 w-3" />
                   {format(new Date(booking.createdAt!), "MMM d, yyyy")}
                 </span>
-                {booking.amount == null ? <span>Billing pending</span> : parseFloat(booking.amount) > 0 && (
+                {booking.amount == null ? <span>Billing pending</span> : parseFloat(booking.amount) >= 0 && (
                   <span className="flex items-center gap-1">
                     <IndianRupee className="h-3 w-3" />
                     {booking.amount}
@@ -519,9 +520,9 @@ export default function OrdersPage() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 flex-wrap">
           {typeLabels[booking.bookingType as BookingType]} Details
-          {(booking as any).isFollowUp && (
+          {consultationLabel(booking) && (
             <Badge className="text-xs bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 border-0">
-              Follow Up
+              {consultationLabel(booking)}
             </Badge>
           )}
           <StatusBadge status={booking.status} />
@@ -566,7 +567,7 @@ export default function OrdersPage() {
               <dd>{booking.appointmentSlot}</dd>
             </div>
           )}
-          {booking.amount == null ? <div className="flex justify-between border-b pb-2"><dt>Charge</dt><dd>Billing pending</dd></div> : parseFloat(booking.amount) > 0 && (
+          {booking.amount == null ? <div className="flex justify-between border-b pb-2"><dt>Charge</dt><dd>Billing pending</dd></div> : parseFloat(booking.amount) >= 0 && (
             <div className="flex justify-between border-b pb-2">
               <dt className="text-muted-foreground">Amount</dt>
               <dd className="font-semibold">₹{booking.amount}</dd>

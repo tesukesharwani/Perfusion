@@ -1,6 +1,7 @@
 import type { Express, Response } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "../storage";
+import { providerEntitlement, summarizeEntitlements } from "@workspace/billing-presentation";
 import patientsRouter from "./patients";
 import { withAdminMobileAccess } from "../services/mobile-access";
 import portalNotificationsRouter from "./portal-notifications";
@@ -4210,7 +4211,8 @@ export async function registerRoutes(
 
       const makeSum = (bookings: typeof allBookings) =>
         (filter: (b: (typeof allBookings)[0]) => boolean) =>
-          bookings.filter(filter).reduce((acc, b) => acc + parseFloat(b.basePrice || "0"), 0);
+          bookings.filter(filter).reduce((acc, b) => acc + (b.bookingType === "consultation"
+            ? providerEntitlement(b) ?? 0 : parseFloat(b.basePrice || "0")), 0);
 
       const enrichConsultations = async (bookings: typeof allBookings) => {
         const active = bookings.filter((b) => !["cancelled", "completed"].includes(b.status));
@@ -7415,7 +7417,8 @@ export async function registerRoutes(
       const allBookings = await storage.getBookingsByDateRange(start, end, {});
       
       const grossRevenue = allBookings.reduce((sum, b) => sum + parseFloat(b.amount || "0"), 0);
-      const providerPayout = allBookings.reduce((sum, b) => sum + parseFloat(b.basePrice || b.amount || "0"), 0);
+      const providerPayout = allBookings.reduce((sum, b) => sum + (providerEntitlement(b) ?? 0), 0);
+      const unavailablePayoutCount = summarizeEntitlements(allBookings).unavailable;
       const netRevenue = allBookings.reduce((sum, b) => sum + parseFloat(b.marginAmount || "0"), 0);
       const totalPaid = allBookings.reduce((sum, b) => sum + parseFloat(b.amountPaid || "0"), 0);
       const totalOutstanding = grossRevenue - totalPaid;
@@ -7434,11 +7437,12 @@ export async function registerRoutes(
       for (const b of allBookings) {
         const key = b.providerId || "unassigned";
         if (!byProvider[key]) {
-          byProvider[key] = { name: b.providerName || "Unassigned", count: 0, revenue: 0, payout: 0 };
+          byProvider[key] = { name: b.providerName || "Unassigned", count: 0, revenue: 0, payout: 0, unavailablePayoutCount: 0 };
         }
         byProvider[key].count++;
         byProvider[key].revenue += parseFloat(b.amount || "0");
-        byProvider[key].payout += parseFloat(b.basePrice || b.amount || "0");
+        byProvider[key].payout += providerEntitlement(b) ?? 0;
+        if (providerEntitlement(b) == null) byProvider[key].unavailablePayoutCount++;
       }
       
       const bySeeker: any = {};
@@ -7455,7 +7459,7 @@ export async function registerRoutes(
       const overdue = allBookings.filter(b => b.dueDate && new Date(b.dueDate) < new Date() && (b.paymentStatus === "pending" || b.paymentStatus === "partial"));
       
       res.json({
-        summary: { grossRevenue, providerPayout, netRevenue, totalPaid, totalOutstanding },
+        summary: { grossRevenue, providerPayout, netRevenue, totalPaid, totalOutstanding, unavailablePayoutCount },
         byServiceType,
         byProvider: Object.values(byProvider),
         bySeeker: Object.values(bySeeker),

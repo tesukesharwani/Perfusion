@@ -131,6 +131,12 @@ Original pricing snapshots are immutable history, not the current invoice total 
 
 **How to apply:** Keep revisions and payment/reversal events append-only against the existing consultation invoice, update its authoritative current totals atomically, and never create a second independent billing authority.
 
+Seeker payment status and Provider entitlement are separate from evidence of actual Provider bank settlement. Do not infer disbursement from customer payment or consultation completion.
+
+**Why:** The user explicitly limited charge/payout corrections to accurate displays and required separate approval before changing settlement processing, payout eligibility or transaction states.
+
+**How to apply:** Describe saved entitlements and customer payment status accurately. If actual disbursement evidence is absent, do not label an entitlement as bank-settled; correct wording without inventing a payout state or infrastructure.
+
 Consultant-specific category payouts are independent overrides of the applicable global/hospital default payout; newer charge/discount policies do not silently remove a consultant override.
 
 **Why:** Global/hospital latest-action precedence governs the pricing policy, while the approved consultant-specific payout exceptions are a separate configuration.

@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { IndianRupee, TrendingUp, Clock, CheckCircle, FileText, Calendar } from "lucide-react";
 import type { Booking } from "@shared/schema";
 import "../clinical-profile-billing.css";
+import { billingAmountText, consultationLabel, providerEntitlement, summarizeEntitlements } from "@workspace/billing-presentation";
 
 export default function ProviderBillingPage() {
   const [startDate, setStartDate] = useState("");
@@ -25,23 +26,25 @@ export default function ProviderBillingPage() {
     },
   });
 
-  const totalEarnings = bookings?.reduce((sum, b) => sum + parseFloat(b.basePrice || b.amount || "0"), 0) || 0;
-  const paidEarnings = bookings?.filter(b => b.paymentStatus === "paid").reduce((sum, b) => sum + parseFloat(b.basePrice || b.amount || "0"), 0) || 0;
-  const pendingEarnings = totalEarnings - paidEarnings;
+  const earnings = summarizeEntitlements(bookings ?? []);
+  const totalEarnings = earnings.total;
+  const paidEarnings = earnings.customerPaid;
+  const pendingEarnings = earnings.customerUnpaid;
   const totalBookings = bookings?.length || 0;
 
   const byType: Record<string, { count: number; earnings: number }> = {};
   bookings?.forEach(b => {
     if (!byType[b.bookingType]) byType[b.bookingType] = { count: 0, earnings: 0 };
     byType[b.bookingType].count++;
-    byType[b.bookingType].earnings += parseFloat(b.basePrice || b.amount || "0");
+    byType[b.bookingType].earnings += providerEntitlement(b) ?? 0;
   });
 
   return (
     <div className="clinical-provider-billing-page space-y-6">
       <div>
         <h1 className="text-2xl font-bold" data-testid="text-provider-billing-title">Billing</h1>
-        <p className="text-muted-foreground">Your earnings and payment status</p>
+        <p className="text-muted-foreground">Your earnings entitlements and customer payment status</p>
+        <p className="text-sm text-muted-foreground">Entitlements do not confirm bank settlement. {earnings.unavailable} pending or unavailable payouts excluded from totals.</p>
       </div>
 
       <div className="clinical-billing-summary grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -61,7 +64,7 @@ export default function ProviderBillingPage() {
             <div className="flex items-center gap-3">
               <div className="rounded-lg bg-green-500/10 p-2"><CheckCircle className="h-5 w-5 text-green-500" /></div>
               <div>
-                <p className="text-sm text-muted-foreground">Paid</p>
+                <p className="text-sm text-muted-foreground">Customer paid</p>
                 <p className="text-xl font-bold">₹{paidEarnings.toFixed(2)}</p>
               </div>
             </div>
@@ -72,7 +75,7 @@ export default function ProviderBillingPage() {
             <div className="flex items-center gap-3">
               <div className="rounded-lg bg-orange-500/10 p-2"><Clock className="h-5 w-5 text-orange-500" /></div>
               <div>
-                <p className="text-sm text-muted-foreground">Pending</p>
+                <p className="text-sm text-muted-foreground">Customer unpaid</p>
                 <p className="text-xl font-bold">₹{pendingEarnings.toFixed(2)}</p>
               </div>
             </div>
@@ -141,10 +144,11 @@ export default function ProviderBillingPage() {
                     <div className="flex items-center gap-2">
                       <span className="font-medium">{booking.serviceName}</span>
                       <Badge variant="outline" className="text-xs capitalize">{booking.bookingType}</Badge>
+                       {consultationLabel(booking) && <Badge variant="secondary">{consultationLabel(booking)}</Badge>}
                       {booking.paymentStatus === "paid" ? (
-                        <Badge className="bg-green-600">Settled</Badge>
+                         <Badge className="bg-green-600">Customer paid</Badge>
                       ) : (
-                        <Badge variant="outline">Pending Settlement</Badge>
+                         <Badge variant="outline">Customer {booking.paymentStatus || "unknown"}</Badge>
                       )}
                     </div>
                     <div className="text-sm text-muted-foreground">
@@ -156,7 +160,7 @@ export default function ProviderBillingPage() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-lg font-bold text-green-600">{booking.billingCalculationStatus === "pending" || booking.amount == null ? "Billing pending" : `₹${parseFloat(booking.basePrice || booking.amount).toFixed(2)}`}</div>
+                    <div className="text-lg font-bold text-green-600">{billingAmountText(booking, true)}</div>
                     <div className="text-xs text-muted-foreground">Your earnings</div>
                   </div>
                 </div>

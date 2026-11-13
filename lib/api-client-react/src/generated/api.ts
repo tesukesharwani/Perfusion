@@ -50,6 +50,8 @@ import type {
   ConsultationDeviceInput,
   ConsultationDeviceUpdate,
   DownloadCaseFileAttachmentParams,
+  GetAdminRevenueAnalytics200,
+  GetAdminRevenueAnalyticsParams,
   GetBookingPatientRecordParams,
   GetCaseFileAttachmentSignedUrl200,
   GetCaseFileAttachmentSignedUrlParams,
@@ -108,6 +110,91 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+export const getGetAdminRevenueAnalyticsUrl = (params?: GetAdminRevenueAnalyticsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/analytics/revenue?${stringifiedParams}` : `/api/admin/analytics/revenue`
+}
+
+/**
+ * Admin only. Payout totals exclude pending or missing consultation payouts and are not disbursement evidence.
+ * @summary Read saved charges and known provider entitlements
+ */
+export const getAdminRevenueAnalytics = async (params?: GetAdminRevenueAnalyticsParams, options?: RequestInit): Promise<GetAdminRevenueAnalytics200> => {
+
+  return customFetch<GetAdminRevenueAnalytics200>(getGetAdminRevenueAnalyticsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminRevenueAnalyticsQueryKey = (params?: GetAdminRevenueAnalyticsParams,) => {
+    return [
+    `/api/admin/analytics/revenue`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAdminRevenueAnalyticsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminRevenueAnalytics>>, TError = ErrorType<void>>(params?: GetAdminRevenueAnalyticsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminRevenueAnalytics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminRevenueAnalyticsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminRevenueAnalytics>>> = ({ signal }) => getAdminRevenueAnalytics(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminRevenueAnalytics>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminRevenueAnalyticsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminRevenueAnalytics>>>
+export type GetAdminRevenueAnalyticsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Read saved charges and known provider entitlements
+ */
+
+export function useGetAdminRevenueAnalytics<TData = Awaited<ReturnType<typeof getAdminRevenueAnalytics>>, TError = ErrorType<void>>(
+ params?: GetAdminRevenueAnalyticsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminRevenueAnalytics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminRevenueAnalyticsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
 
 
 

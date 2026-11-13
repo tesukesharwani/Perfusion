@@ -18,6 +18,7 @@ import { designTokens } from "@/constants/designTokens";
 import { cardShadow } from "@/constants/nativeShadows";
 import { AppAlert } from "@/components/AppAlert";
 import { formatConsultationSchedule } from "@/lib/consultation-schedule-display";
+import { consultationLabel } from "@workspace/billing-presentation";
 
 export type { Booking };
 
@@ -192,9 +193,9 @@ export function BookingCard({ booking, dashboard = false, showScheduleDate = fal
             )}
           </Pressable>
           <View style={styles.scheduleLine}>
-            {booking.consultationCategory ? (
+            {consultationLabel(booking) ? (
               <Text style={[styles.time, { color: palette.mutedForeground }]}>
-                {booking.consultationCategory === "follow_up" ? "Follow-up" : "First"} ·
+                {consultationLabel(booking)} ·
               </Text>
             ) : null}
             <Feather name="calendar" size={13} color={palette.mutedForeground} />

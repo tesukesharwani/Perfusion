@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { consultationLabel } from "@workspace/billing-presentation";
 import { Link, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -480,10 +481,10 @@ export default function UserDashboard() {
                                 </span>
                               )}
                             </p>
-                            {(booking as any).isFollowUp && (
+                            {consultationLabel(booking) && (
                               <Badge className="text-xs bg-blue-100 text-blue-700 border-0 shrink-0">
                                 <RefreshCw className="mr-1 h-2.5 w-2.5" />
-                                Follow Up
+                                {consultationLabel(booking)}
                               </Badge>
                             )}
                             {isSigned && (

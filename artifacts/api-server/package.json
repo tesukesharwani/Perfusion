@@ -13,6 +13,7 @@
     "@stream-io/node-sdk": "^0.8.8",
     "@supabase/supabase-js": "^2.106.0",
     "@workspace/api-zod": "workspace:*",
+    "@workspace/billing-presentation": "workspace:*",
     "@workspace/db": "workspace:*",
     "bcryptjs": "^3.0.3",
     "connect-pg-simple": "^10.0.0",

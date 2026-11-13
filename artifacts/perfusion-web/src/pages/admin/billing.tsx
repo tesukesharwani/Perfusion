@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { billingAmountText, providerEntitlement } from "@workspace/billing-presentation";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -74,7 +75,7 @@ export default function AdminBillingPage() {
   const totalRevenue = invoices?.reduce((sum, b) => sum + parseFloat(b.amount || "0"), 0) || 0;
   const totalPaid = invoices?.reduce((sum, b) => sum + parseFloat(b.amountPaid || "0"), 0) || 0;
   const totalOutstanding = totalRevenue - totalPaid;
-  const totalProviderCost = invoices?.reduce((sum, b) => sum + parseFloat(b.basePrice || b.amount || "0"), 0) || 0;
+  const totalProviderCost = invoices?.reduce((sum, b) => sum + (providerEntitlement(b) ?? 0), 0) || 0;
   const totalProfit = invoices?.reduce((sum, b) => sum + parseFloat(b.marginAmount || "0"), 0) || 0;
   const pendingBillingCount = invoices?.filter(b => b.billingCalculationStatus === "pending").length || 0;
   const overdueCount = invoices?.filter(b => b.dueDate && new Date(b.dueDate) < new Date() && b.paymentStatus !== "paid").length || 0;
@@ -132,6 +133,7 @@ export default function AdminBillingPage() {
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold" data-testid="text-admin-billing-title">Billing Management</h1>
+          <p className="text-sm text-muted-foreground">Provider cost totals exclude pending or unavailable consultation payouts.</p>
           <p className="text-muted-foreground">Manage invoices, payments, and margins</p>
         </div>
         <Button variant="outline" onClick={() => { setNewMargin(marginSetting?.marginPercent || "15"); setMarginDialog(true); }} data-testid="button-edit-margin">
@@ -287,7 +289,9 @@ export default function AdminBillingPage() {
                       <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
                         <span><Calendar className="mr-1 inline h-3 w-3" />{inv.createdAt ? new Date(inv.createdAt).toLocaleDateString() : "N/A"}</span>
                         {inv.dueDate && <span className={isOverdue ? "text-red-500 font-medium" : ""}>Due: {new Date(inv.dueDate).toLocaleDateString()}</span>}
-                        {inv.basePrice && <span>Provider Cost: ₹{parseFloat(inv.basePrice).toFixed(2)}</span>}
+                        {inv.bookingType === "consultation"
+                          ? <span>Provider entitlement: {billingAmountText(inv, true)}</span>
+                          : inv.basePrice && <span>Provider Cost: ₹{parseFloat(inv.basePrice).toFixed(2)}</span>}
                         {inv.marginAmount && <span className="text-emerald-600">Profit: ₹{parseFloat(inv.marginAmount).toFixed(2)} ({inv.marginPercent}%)</span>}
                       </div>
                     </div>

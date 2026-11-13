@@ -9,6 +9,53 @@ import * as zod from 'zod';
 
 
 /**
+ * Admin only. Payout totals exclude pending or missing consultation payouts and are not disbursement evidence.
+ * @summary Read saved charges and known provider entitlements
+ */
+export const GetAdminRevenueAnalyticsQueryParams = zod.object({
+  "startDate": zod.date().optional(),
+  "endDate": zod.date().optional()
+})
+
+export const getAdminRevenueAnalyticsResponseSummaryUnavailablePayoutCountMin = 0;
+
+export const getAdminRevenueAnalyticsResponseByProviderItemUnavailablePayoutCountMin = 0;
+
+
+
+export const GetAdminRevenueAnalyticsResponse = zod.object({
+  "summary": zod.object({
+  "grossRevenue": zod.number(),
+  "providerPayout": zod.number(),
+  "netRevenue": zod.number(),
+  "totalPaid": zod.number(),
+  "totalOutstanding": zod.number(),
+  "unavailablePayoutCount": zod.number().min(getAdminRevenueAnalyticsResponseSummaryUnavailablePayoutCountMin)
+}),
+  "byServiceType": zod.record(zod.string(), zod.object({
+  "count": zod.number(),
+  "revenue": zod.number(),
+  "margin": zod.number()
+})),
+  "byProvider": zod.array(zod.object({
+  "name": zod.string(),
+  "count": zod.number(),
+  "revenue": zod.number(),
+  "payout": zod.number(),
+  "unavailablePayoutCount": zod.number().min(getAdminRevenueAnalyticsResponseByProviderItemUnavailablePayoutCountMin)
+})),
+  "bySeeker": zod.array(zod.object({
+  "count": zod.number(),
+  "revenue": zod.number(),
+  "paid": zod.number(),
+  "outstanding": zod.number()
+})),
+  "overdueCount": zod.number(),
+  "totalBookings": zod.number()
+})
+
+
+/**
  * @summary List users with private first observed mobile access for administrators only
  */
 export const ListAdminUsersResponseItem = zod.object({

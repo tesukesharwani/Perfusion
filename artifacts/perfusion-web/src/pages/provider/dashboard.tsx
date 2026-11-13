@@ -289,19 +289,19 @@ function RevenueSection({ revenue, isLoading, label = "All earnings" }: { revenu
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div className="rounded-2xl border bg-card p-6 space-y-1" data-testid="tile-revenue-total">
-        <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Total Revenue</p>
+        <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Total Entitlement</p>
         <p className="text-3xl font-bold tracking-tight">{formatRupees(revenue.total)}</p>
-        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="text-xs text-muted-foreground">{label}. Pending or unavailable consultation payouts excluded.</p>
       </div>
       <div className="rounded-2xl border bg-card p-6 space-y-1 border-green-500/20" data-testid="tile-revenue-paid">
-        <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Paid</p>
+        <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Customer paid</p>
         <p className="text-3xl font-bold tracking-tight text-green-600">
           {formatRupees(revenue.paid)}
         </p>
-        <p className="text-xs text-muted-foreground">Cleared payments</p>
+        <p className="text-xs text-muted-foreground">Entitlement on customer-paid bookings; not bank settlement</p>
       </div>
       <div className="rounded-2xl border bg-card p-6 space-y-1 border-amber-500/20" data-testid="tile-revenue-pending">
-        <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Pending</p>
+        <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Customer unpaid</p>
         <p className="text-3xl font-bold tracking-tight text-amber-600">
           {formatRupees(revenue.pending)}
         </p>

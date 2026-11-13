@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { GetAdminRevenueAnalytics200 } from "@workspace/api-client-react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -6,20 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { IndianRupee, TrendingUp, Users, Building, Download, BarChart3, PieChart, AlertTriangle } from "lucide-react";
 
-interface AnalyticsData {
-  summary: {
-    grossRevenue: number;
-    providerPayout: number;
-    netRevenue: number;
-    totalPaid: number;
-    totalOutstanding: number;
-  };
-  byServiceType: Record<string, { count: number; revenue: number; margin: number }>;
-  byProvider: Array<{ name: string; count: number; revenue: number; payout: number }>;
-  bySeeker: Array<{ count: number; revenue: number; paid: number; outstanding: number }>;
-  overdueCount: number;
-  totalBookings: number;
-}
+type AnalyticsData = GetAdminRevenueAnalytics200;
 
 export default function AdminAnalyticsPage() {
   const [startDate, setStartDate] = useState("");
@@ -44,6 +32,7 @@ export default function AdminAnalyticsPage() {
       ["Metric", "Value"],
       ["Gross Revenue", data.summary.grossRevenue.toFixed(2)],
       ["Provider Payout", data.summary.providerPayout.toFixed(2)],
+      ["Unavailable payouts excluded", String(data.summary.unavailablePayoutCount)],
       ["Net Revenue (Profit)", data.summary.netRevenue.toFixed(2)],
       ["Total Paid", data.summary.totalPaid.toFixed(2)],
       ["Total Outstanding", data.summary.totalOutstanding.toFixed(2)],
@@ -53,8 +42,8 @@ export default function AdminAnalyticsPage() {
       ["Service Type", "Count", "Revenue", "Margin"],
       ...Object.entries(data.byServiceType).map(([type, d]) => [type, d.count.toString(), d.revenue.toFixed(2), d.margin.toFixed(2)]),
       [""],
-      ["Provider", "Bookings", "Revenue", "Payout"],
-      ...data.byProvider.map(p => [p.name, p.count.toString(), p.revenue.toFixed(2), p.payout.toFixed(2)]),
+      ["Provider", "Bookings", "Revenue", "Known entitlement", "Unavailable payouts excluded"],
+      ...data.byProvider.map(p => [p.name, p.count.toString(), p.revenue.toFixed(2), p.payout.toFixed(2), String(p.unavailablePayoutCount)]),
     ];
     const csv = rows.map(r => r.join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
@@ -72,6 +61,7 @@ export default function AdminAnalyticsPage() {
         <div>
           <h1 className="text-2xl font-bold" data-testid="text-analytics-title">Analytics</h1>
           <p className="text-muted-foreground">Revenue analysis and financial insights</p>
+          <p className="text-sm text-muted-foreground">Known entitlements only; {data?.summary.unavailablePayoutCount ?? "—"} pending or unavailable payouts excluded. Not bank settlement.</p>
         </div>
         <Button variant="outline" onClick={exportCSV} disabled={!data} data-testid="button-export-csv">
           <Download className="mr-2 h-4 w-4" />
@@ -226,8 +216,8 @@ export default function AdminAnalyticsPage() {
                           <td className="py-2 font-medium">{p.name}</td>
                           <td className="py-2 text-right">{p.count}</td>
                           <td className="py-2 text-right">₹{p.revenue.toFixed(2)}</td>
-                          <td className="py-2 text-right">₹{p.payout.toFixed(2)}</td>
-                          <td className="py-2 text-right text-green-600">₹{(p.revenue - p.payout).toFixed(2)}</td>
+                          <td className="py-2 text-right">₹{p.payout.toFixed(2)}{p.unavailablePayoutCount > 0 && <span className="block text-xs text-muted-foreground">{p.unavailablePayoutCount} unavailable; excluded</span>}</td>
+                          <td className="py-2 text-right text-green-600">{p.unavailablePayoutCount > 0 ? "Unavailable" : `₹${(p.revenue - p.payout).toFixed(2)}`}</td>
                         </tr>
                       ))}
                     </tbody>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { consultationLabel } from "@workspace/billing-presentation";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -235,7 +236,6 @@ export default function UserBillingPage() {
         <div className="space-y-3">
           {invoices.map((invoice) => {
             const dueAmount = getDueAmount(invoice);
-            const patientSnapshot = (invoice as Booking & { patientPricingSnapshot?: { category: "first" | "follow_up" } | null }).patientPricingSnapshot;
             const billingPending = invoice.billingCalculationStatus === "pending" || invoice.amount == null;
             const isUnpaid = invoice.paymentStatus !== "paid" && !invoice.patientId && !billingPending;
             return (
@@ -256,7 +256,7 @@ export default function UserBillingPage() {
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-medium" data-testid={`text-service-${invoice.id}`}>{invoice.serviceName}</span>
                           <Badge variant="outline" className="text-xs">{invoice.bookingType}</Badge>
-                          {patientSnapshot && <Badge variant="secondary">{patientSnapshot.category === "first" ? "First" : "Follow-up"}</Badge>}
+                          {consultationLabel(invoice) && <Badge variant="secondary">{consultationLabel(invoice)}</Badge>}
                           {getPaymentBadge(invoice.paymentStatus)}
                         </div>
                         <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap">
@@ -270,7 +270,7 @@ export default function UserBillingPage() {
                       </div>
                       <div className="text-right space-y-1">
                         <div className="text-lg font-bold" data-testid={`text-amount-${invoice.id}`}>{billingPending ? "Billing pending" : `₹${parseFloat(invoice.amount!).toFixed(2)}`}</div>
-                        {patientSnapshot && <div className="text-xs text-muted-foreground">Charge set at booking · read-only</div>}
+                        {invoice.patientId && <div className="text-xs text-muted-foreground">Current charge · read-only</div>}
                         {invoice.amountPaid && parseFloat(invoice.amountPaid) > 0 && (
                           <div className="text-sm text-green-600">Paid: ₹{parseFloat(invoice.amountPaid).toFixed(2)}</div>
                         )}

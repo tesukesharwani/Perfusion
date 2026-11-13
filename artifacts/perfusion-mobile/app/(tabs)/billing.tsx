@@ -10,8 +10,9 @@ import { ScreenHeading } from "@/components/ScreenHeading";
 import { apiFetch } from "@/hooks/useApi";
 import { useColors } from "@/hooks/useColors";
 import { isSeekerRole } from "@/lib/mobile-models";
+import { billingAmountText, consultationLabel, summarizeEntitlements, type BillingRecord } from "@workspace/billing-presentation";
 
-type Invoice = {
+type Invoice = BillingRecord & {
   id: string;
   invoiceNumber?: string;
   status?: string;
@@ -43,7 +44,7 @@ export default function BillingScreen() {
   });
   const items = Array.isArray(query.data) ? query.data : [];
   const completed = items.filter((item) => ["paid", "completed"].includes((item.status || "").toLowerCase())).length;
-  const earned = items.reduce((sum, item) => sum + Number(item.totalAmount || item.amount || 0), 0);
+  const earnings = summarizeEntitlements(items);
 
   return (
     <ScrollView
@@ -51,18 +52,21 @@ export default function BillingScreen() {
       contentContainerStyle={[styles.container, { paddingTop: Platform.OS === "web" ? 78 : insets.top + 20, paddingBottom: Platform.OS === "web" ? 125 : insets.bottom + 100 }]}
     >
       <View style={styles.brandRow}><BrandMark compact /></View>
-      <ScreenHeading title="Billing" subtitle={seeker ? "Invoices and payment history" : "Consultation earnings and payouts"} />
+      <ScreenHeading title="Billing" subtitle={seeker ? "Invoices and payment history" : "Provider earnings entitlements"} />
       {!seeker && (
         <View style={styles.stats}>
           <Stat label="Completed" value={String(completed)} icon="check-circle" />
-          <Stat label="Earned" value={`₹${earned.toLocaleString("en-IN")}`} icon="trending-up" />
-          <Stat label="Paid" value={`₹${earned.toLocaleString("en-IN")}`} icon="credit-card" />
+          <Stat label="Entitlement" value={`₹${earnings.total.toLocaleString("en-IN")}`} icon="trending-up" />
+          <Stat label="Unavailable" value={String(earnings.unavailable)} icon="clock" />
         </View>
       )}
       <Text style={[styles.sectionTitle, { color: palette.foreground }]}>{seeker ? "Your invoices" : "Transactions"}</Text>
       {items.some(item => item.billingCalculationStatus === "pending") && <Text style={[styles.rowMeta, { color: palette.mutedForeground }]}>Pending billing is excluded from totals.</Text>}
+      {!seeker && <Text style={[styles.rowMeta, { color: palette.mutedForeground }]}>Pending or unavailable payouts are excluded. Entitlements do not confirm bank settlement.</Text>}
       <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
-        {query.isLoading ? <ActivityIndicator color={palette.primary} style={{ padding: 40 }} /> : items.length === 0 ? (
+        {query.isLoading ? <ActivityIndicator color={palette.primary} style={{ padding: 40 }} /> : query.isError ? (
+          <Text style={[styles.emptyText, { color: palette.destructive, padding: 24 }]}>Unable to load billing. Please try again.</Text>
+        ) : items.length === 0 ? (
           <View style={styles.empty}>
             <Feather name="file-text" size={30} color={palette.mutedForeground} />
             <Text style={[styles.emptyTitle, { color: palette.foreground }]}>No billing records yet</Text>
@@ -73,11 +77,11 @@ export default function BillingScreen() {
             <View style={[styles.icon, { backgroundColor: palette.accent }]}><Feather name="file-text" size={17} color={palette.foreground} /></View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.rowTitle, { color: palette.foreground }]}>{item.patientName || item.invoiceNumber || "Consultation invoice"}</Text>
-              <Text style={[styles.rowMeta, { color: palette.mutedForeground }]}>{item.createdAt ? new Date(item.createdAt).toLocaleDateString("en-IN") : "—"}{item.patientPricingSnapshot ? ` · ${item.patientPricingSnapshot.category === "first" ? "First" : "Follow-up"}` : ""}</Text>
+              <Text style={[styles.rowMeta, { color: palette.mutedForeground }]}>{item.createdAt ? new Date(item.createdAt).toLocaleDateString("en-IN") : "—"}{consultationLabel(item) ? ` · ${consultationLabel(item)}` : ""}</Text>
             </View>
             <View style={{ alignItems: "flex-end", gap: 4 }}>
-              <Text style={[styles.amount, { color: palette.foreground }]}>{item.billingCalculationStatus === "pending" || (item.patientId && item.amount == null) ? "Billing pending" : `₹${Number(item.totalAmount ?? item.amount ?? 0).toLocaleString("en-IN")}`}</Text>
-              <Text style={[styles.status, { color: ((item.patientPricingSnapshot ? item.paymentStatus || item.status : item.status) || "").toLowerCase() === "paid" ? palette.success : palette.warning }]}>{((item.patientPricingSnapshot ? item.paymentStatus || item.status : item.status) || "PENDING").toUpperCase()}</Text>
+              <Text style={[styles.amount, { color: palette.foreground }]}>{billingAmountText(item, !seeker)}</Text>
+              <Text style={[styles.status, { color: item.paymentStatus === "paid" ? palette.success : palette.warning }]}>{seeker ? (item.paymentStatus || "PENDING").toUpperCase() : `CUSTOMER ${(item.paymentStatus || "UNKNOWN").toUpperCase()}`}</Text>
               {seeker && item.patientPricingSnapshot ? <Text style={[styles.rowMeta, { color: palette.mutedForeground }]}>Read-only invoice</Text> : null}
             </View>
           </View>

@@ -29,6 +29,9 @@ export type Booking = {
   videoRoomId?: string | null;
   consultationLifecycleAvailable?: boolean;
   amount?: string | null;
+  basePrice?: string | null;
+  billingCalculationStatus?: "pending" | "calculated" | null;
+  patientId?: string | null;
   isFollowUp?: boolean;
   prescriptionApprovedAt?: string | null;
   postRxCallsEnabled?: boolean;
