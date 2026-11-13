@@ -64,6 +64,36 @@ const editProfileSchema = z.object({
 
 type EditProfileFormData = z.infer<typeof editProfileSchema>;
 
+function accessDate(value: string | Date | null | undefined) {
+  if (!value) return "Not recorded";
+  return `${new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+  }).format(new Date(value))} IST (UTC+05:30)`;
+}
+
+function MobileAccessEvidence({ user }: { user: Record<string, any> }) {
+  const observations = [
+    { label: "Platform unknown (legacy)", at: user.legacyMobileAccessAt },
+    { label: "Android", at: user.firstAndroidAccessAt },
+    { label: "iOS", at: user.firstIosAccessAt },
+  ].filter(item => item.at).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  // Compatibility with a backend still returning only the original field.
+  if (!observations.length && user.firstMobileAccessAt) {
+    observations.push({ label: "Platform unknown", at: user.firstMobileAccessAt });
+  }
+  return observations.length ? (
+    <div className="space-y-2">
+      {observations.map(item => (
+        <div key={item.label} className="text-xs">
+          <div className="font-medium">{item.label}</div>
+          <div className="whitespace-nowrap text-muted-foreground">{accessDate(item.at)}</div>
+        </div>
+      ))}
+    </div>
+  ) : <span className="text-muted-foreground">Not recorded</span>;
+}
+
 export default function AdminUsersPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -297,8 +327,10 @@ export default function AdminUsersPage() {
           <p className="text-xs text-muted-foreground" data-testid="mobile-access-explanation">
             Mobile access is the first acknowledged native app session observed since tracking began,
             including verification, profile, or approval screens. It is not historical first login
-            or proof of Dashboard entry. No access recorded means no recorded evidence, not that
-            the account never used the app. Dates are in IST (UTC+05:30).
+            or proof of Dashboard entry. Platform first observations are listed separately, earliest first.
+            Latest access includes confirmed Web authentication or session restoration, not an exact login time.
+            Not recorded means no recorded evidence, not that the account never accessed it.
+            Legacy mobile evidence has an unknown platform. Dates are in IST (UTC+05:30).
           </p>
         </CardHeader>
         <CardContent>
@@ -333,7 +365,8 @@ export default function AdminUsersPage() {
                 <TableHead>Role</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Joined</TableHead>
-                <TableHead>Mobile access</TableHead>
+                <TableHead>First recorded mobile access</TableHead>
+                <TableHead>Latest recorded access</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -359,25 +392,20 @@ export default function AdminUsersPage() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-muted-foreground">
-                    {new Date(user.createdAt).toLocaleDateString()}
+                    {accessDate(user.createdAt)}
                   </TableCell>
                   <TableCell data-testid={`mobile-access-${user.id}`}>
-                    {user.role !== "care_seeker" ? (
-                      <span className="text-muted-foreground">Not applicable</span>
-                    ) : user.firstMobileAccessAt ? (
-                      <div className="space-y-1">
-                        <Badge variant="secondary">Recorded</Badge>
-                        <div className="whitespace-nowrap text-xs text-muted-foreground">
-                          {new Intl.DateTimeFormat("en-GB", {
-                            timeZone: "Asia/Kolkata", day: "2-digit", month: "short",
-                            year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit",
-                            hour12: false,
-                          }).format(new Date(user.firstMobileAccessAt))} IST (UTC+05:30)
+                    <MobileAccessEvidence user={user} />
+                  </TableCell>
+                  <TableCell data-testid={`latest-access-${user.id}`}>
+                    {user.latestAccessAt && user.latestAccessSource ? (
+                      <div className="text-xs">
+                        <div className="font-medium">
+                          {({ android: "Android", ios: "iOS", web: "Web" } as Record<string, string>)[user.latestAccessSource]}
                         </div>
+                        <div className="whitespace-nowrap text-muted-foreground">{accessDate(user.latestAccessAt)}</div>
                       </div>
-                    ) : (
-                      <span className="text-muted-foreground">No access recorded</span>
-                    )}
+                    ) : <span className="text-muted-foreground">Not recorded</span>}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">

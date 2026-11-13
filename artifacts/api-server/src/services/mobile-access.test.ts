@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { SafeUser } from "@workspace/db";
-import { mobileAccessHandler, recordMobileAccess, ensureMobileAccessSchema, withAdminMobileAccess } from "./mobile-access";
+import { mobileAccessHandler, recordMobileAccess, ensureMobileAccessSchema, withAdminMobileAccess, recordConfirmedWebAccess } from "./mobile-access";
 import { captureClientIdentity } from "./client-policy";
 import { readFileSync } from "node:fs";
 import { isAdmin, getUserById } from "../auth";
@@ -15,7 +15,7 @@ async function request(options: {
   session?: Record<string, unknown>; headers?: Record<string, string | undefined>;
   user?: SafeUser | null; body?: unknown; query?: Record<string, unknown>; failure?: boolean;
 } = {}) {
-  const writes: string[] = [];
+  const writes: { id: string; platform: string }[] = [];
   const headers = options.headers ?? { "X-Mobile-Client": "1", "X-Client-Type": "android" };
   const req = {
     session: options.session ?? { userId: "seeker", clientType: "android" },
@@ -35,9 +35,9 @@ async function request(options: {
       assert.equal(id, req.session.userId);
       return options.user === undefined ? seeker : options.user;
     },
-    record: async id => {
+    record: async (id, platform) => {
       if (options.failure) throw new Error("synthetic write failure");
-      writes.push(id);
+      writes.push({ id, platform });
     },
   })(req as any, res as any, () => {});
   return { status, payload, writes, responseHeaders };
@@ -45,6 +45,7 @@ async function request(options: {
 
 test("Android and iOS accepted sessions record pending verification/profile/approval accounts", async () => {
   for (const platform of ["android", "ios"]) {
+    for (const role of ["care_seeker", "provider", "admin"]) {
     for (const state of [
       { emailVerified: false, approvalStatus: "pending", hospitalName: null },
       { emailVerified: true, approvalStatus: "pending", hospitalName: null },
@@ -54,23 +55,24 @@ test("Android and iOS accepted sessions record pending verification/profile/appr
       const result = await request({
         headers: { "X-Mobile-Client": "1", "X-Client-Type": platform },
         session: { userId: seeker.id, clientType: platform },
-        user: { ...seeker, ...state } as SafeUser,
+        user: { ...seeker, role, ...state } as SafeUser,
       });
       assert.equal(result.status, 204);
       assert.equal(result.payload, undefined);
-      assert.deepEqual(result.writes, [seeker.id]);
+      assert.deepEqual(result.writes, [{ id: seeker.id, platform }]);
       assert.equal(result.responseHeaders["Cache-Control"], "no-store");
+    }
     }
   }
 });
 
-test("unauthenticated, missing, inactive and non-Seeker accounts cannot acknowledge", async () => {
+test("unauthenticated, missing, inactive and unsupported accounts cannot acknowledge", async () => {
   assert.equal((await request({ session: {} })).status, 401);
   for (const user of [null, { ...seeker, isActive: false }]) {
     const result = await request({ user });
     assert.equal(result.status, 401); assert.deepEqual(result.writes, []);
   }
-  for (const role of ["provider", "admin"]) {
+  for (const role of ["unknown", ""]) {
     const result = await request({ user: { ...seeker, role } as SafeUser });
     assert.equal(result.status, 403); assert.deepEqual(result.writes, []);
   }
@@ -101,7 +103,7 @@ test("provisional recovery including expired recovery permission cannot count", 
 });
 
 test("forged target accounts and timestamps are rejected rather than read or written", async () => {
-  for (const body of [{ userId: "victim" }, { firstObservedAt: "2001-01-01" }, { accountId: "victim", timestamp: "fake" }, [], "fake", null]) {
+  for (const body of [{ userId: "victim" }, { firstObservedAt: "2001-01-01" }, { accountId: "victim", timestamp: "fake" }, { source: "web" }, { latestAccessAt: "2001-01-01", latestAccessSource: "ios" }, [], "fake", null]) {
     const result = await request({ body });
     assert.equal(result.status, 400); assert.deepEqual(result.writes, []);
     assert.doesNotMatch(JSON.stringify(result.payload), /victim|firstObservedAt/);
@@ -117,27 +119,70 @@ test("write failures return retryable errors without changing authentication", a
   assert.equal((await request({ session })).status, 204);
 });
 
-test("persistence is additive and insert-only with DB default time and no backfill", async () => {
+test("private persistence is additive, server-timed, atomic and never rewrites legacy evidence", async () => {
   const calls: { sql: string; values?: unknown[] }[] = [];
   const database = { query: async (sql: string, values?: unknown[]) => { calls.push({ sql, values }); return { rows: [] }; } } as any;
   await ensureMobileAccessSchema(database);
-  await recordMobileAccess(database, seeker.id);
+  await recordMobileAccess(database, seeker.id, "android");
   assert.match(calls[0].sql, /first_observed_at timestamptz NOT NULL DEFAULT now\(\)/);
   assert.match(calls[0].sql, /user_id varchar PRIMARY KEY REFERENCES users\(id\)/);
-  assert.match(calls[1].sql, /ON CONFLICT \(user_id\) DO NOTHING/);
-  assert.doesNotMatch(calls[1].sql, /UPDATE|first_observed_at/);
-  assert.deepEqual(calls[1].values, [seeker.id]);
+  assert.match(calls[1].sql, /CREATE TABLE IF NOT EXISTS account_access/);
+  assert.match(calls[2].sql, /statement_timestamp\(\)/);
+  assert.match(calls[2].sql, /latest_source = CASE WHEN EXCLUDED.latest_at > stored.latest_at/);
+  assert.doesNotMatch(calls[2].sql, /seeker_mobile_access|first_observed_at/);
+  assert.deepEqual(calls[2].values, [seeker.id, "android"]);
+  await assert.rejects(recordMobileAccess(database, seeker.id, "forged" as any));
 });
 
-test("admin enrichment selects only Seeker account IDs and serializes UTC timestamps", async () => {
+test("admin enrichment includes all roles, preserves legacy unknown and serializes UTC without invented latest", async () => {
   const database = { query: async (_sql: string, values: unknown[]) => {
-    assert.deepEqual(values, [[seeker.id, "unrecorded"]]);
-    return { rows: [{ user_id: seeker.id, first_observed_at: new Date("2026-11-12T06:00:00Z") }] };
+    assert.deepEqual(values, [[seeker.id, "unrecorded", "provider", "admin"]]);
+    return { rows: [
+      { user_id: seeker.id, first_observed_at: new Date("2026-11-12T06:00:00Z"), first_android_at: "2026-11-13T06:00:00Z" },
+      { user_id: "provider", first_ios_at: "2026-11-13T07:00:00Z", latest_at: "2026-11-14T07:00:00Z", latest_source: "web" },
+      { user_id: "admin", latest_at: "2026-11-14T08:00:00Z", latest_source: "web" },
+    ] };
   } } as any;
-  const users = [seeker, { ...seeker, id: "unrecorded" }, { ...seeker, id: "provider", role: "provider" }];
+  const users = [seeker, { ...seeker, id: "unrecorded" }, { ...seeker, id: "provider", role: "provider" }, { ...seeker, id: "admin", role: "admin" }];
   const result = await withAdminMobileAccess(database, users);
-  assert.deepEqual(result.map(user => user.firstMobileAccessAt), ["2026-11-12T06:00:00.000Z", null, null]);
+  assert.deepEqual(result.map(user => user.firstMobileAccessAt), ["2026-11-12T06:00:00.000Z", null, "2026-11-13T07:00:00.000Z", null]);
+  assert.equal(result[0].legacyMobileAccessAt, "2026-11-12T06:00:00.000Z");
+  assert.equal(result[0].firstAndroidAccessAt, "2026-11-13T06:00:00.000Z");
+  assert.equal(result[0].latestAccessAt, null);
+  assert.equal(result[2].firstAndroidAccessAt, null);
+  assert.equal(result[2].latestAccessSource, "web");
   assert.equal("firstMobileAccessAt" in seeker, false);
+});
+
+test("only established successful active Web accounts count, including every role and restoration", async () => {
+  for (const role of ["care_seeker", "provider", "admin"]) {
+    const writes: unknown[][] = [];
+    const database = { query: async (_sql: string, values: unknown[]) => { writes.push(values); } } as any;
+    const req = { session: { userId: seeker.id, clientType: "web" }, get: () => undefined } as any;
+    await recordConfirmedWebAccess(database, req, { ...seeker, role } as SafeUser);
+    await recordConfirmedWebAccess(database, req, async () => ({ ...seeker, role } as SafeUser));
+    assert.deepEqual(writes, [[seeker.id, "web"], [seeker.id, "web"]]);
+    for (const session of [
+      {}, { userId: seeker.id }, { userId: seeker.id, clientType: "android" },
+      { userId: seeker.id, clientType: "ios" },
+      { ...req.session, passwordRecoveryVerifiedAt: 0 },
+      { ...req.session, mobileGoogleOAuthState: "mobile.fixture" },
+    ]) {
+      await recordConfirmedWebAccess(database, { ...req, session }, seeker);
+    }
+    for (const user of [null, { ...seeker, id: "victim" }, { ...seeker, isActive: false }, { ...seeker, role: "unknown" }]) {
+      await recordConfirmedWebAccess(database, req, async () => user as SafeUser | null);
+    }
+    for (const headers of [{ "X-Mobile-Client": "1" }, { "X-Client-Type": "ios" }, { "X-Client-Type": "unknown" }]) {
+      await recordConfirmedWebAccess(database, { ...req, get: (key: string) => (headers as any)[key] }, seeker);
+    }
+    assert.equal(writes.length, 2);
+    const before = { ...req.session };
+    await assert.doesNotReject(recordConfirmedWebAccess({ query: async () => { throw new Error("outage"); } } as any, req, seeker));
+    assert.deepEqual(req.session, before);
+    await recordConfirmedWebAccess(database, req, seeker);
+    assert.equal(writes.length, 3);
+  }
 });
 
 test("tracking read is confined to Admin list; broad user model and update allowlists do not include it", () => {
@@ -146,11 +191,12 @@ test("tracking read is confined to Admin list; broad user model and update allow
   const model = readFileSync(new URL("../../../../lib/db/src/schema/models/auth.ts", import.meta.url), "utf8");
   assert.match(routes, /app\.get\("\/api\/admin\/users", isAdmin,/);
   assert.equal(routes.match(/withAdminMobileAccess\(getPool\(\)/g)?.length, 1);
-  assert.doesNotMatch(model, /firstMobileAccess|firstObservedAt|seeker_mobile_access/);
-  assert.doesNotMatch(auth, /firstMobileAccess|firstObservedAt/);
+  const privateFields = /firstMobileAccess|firstObservedAt|firstAndroidAccess|firstIosAccess|latestAccess|legacyMobileAccess|seeker_mobile_access|account_access/;
+  assert.doesNotMatch(model, privateFields);
+  assert.doesNotMatch(auth, privateFields);
   for (const path of ["/api/admin/users/:id/profile", "/api/profile"]) {
     const update = routes.slice(routes.indexOf(`app.patch("${path}"`)).split("const updated")[0];
-    assert.doesNotMatch(update, /firstMobileAccess|firstObservedAt|seeker_mobile_access/);
+    assert.doesNotMatch(update, privateFields);
   }
 });
 
@@ -176,6 +222,9 @@ test("actual Admin guard denies all non-admin readers and generic account serial
         assert.equal("password" in safeUser, false);
         assert.equal("firstMobileAccessAt" in safeUser, false);
         assert.equal("firstObservedAt" in safeUser, false);
+        for (const field of ["firstAndroidAccessAt", "firstIosAccessAt", "latestAccessAt", "latestAccessSource", "legacyMobileAccessAt"]) {
+          assert.equal(field in safeUser, false);
+        }
       }
     }
     let status = 200; let passed = false;

@@ -5,13 +5,30 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AdminUserAccessLatestAccessSource } from './adminUserAccessLatestAccessSource';
 
 export interface AdminUserAccess {
   id: string;
   /**
-     * Server observed first acknowledgment since tracking began; not historical first login. Null for other roles or no evidence.
+     * Earliest mobile evidence across independent platform firsts and unchanged legacy evidence. Null means not recorded.
      * @nullable
      */
   firstMobileAccessAt: Date | null;
+  /**
+     * Historical Seeker observation with unknown platform; never relabeled.
+     * @nullable
+     */
+  legacyMobileAccessAt: Date | null;
+  /** @nullable */
+  firstAndroidAccessAt: Date | null;
+  /** @nullable */
+  firstIosAccessAt: Date | null;
+  /**
+     * Latest new confirmed access observation; never inferred from legacy evidence.
+     * @nullable
+     */
+  latestAccessAt: Date | null;
+  /** @nullable */
+  latestAccessSource: AdminUserAccessLatestAccessSource;
   [key: string]: unknown;
  }

@@ -31,7 +31,7 @@ import {
 import { storage } from "../storage";
 import { getPool } from "../db";
 import { AGREEMENT_VERSION } from "../services/agreement-text";
-import { mobileAccessHandler, recordMobileAccess } from "../services/mobile-access";
+import { mobileAccessHandler, recordMobileAccess, recordConfirmedWebAccess } from "../services/mobile-access";
 
 async function userRequiresAgreement(user: { id: string; role?: string | null; approvalStatus?: string | null }): Promise<boolean> {
   if (!user || user.role === "admin") return false;
@@ -173,7 +173,7 @@ async function consumeMobileGoogleExchangeTicket(
 export function registerAuthRoutes(app: Express): void {
   app.post("/api/auth/mobile-access", mobileAccessHandler({
     getUser: getUserById,
-    record: id => recordMobileAccess(getPool(), id),
+    record: (id, platform) => recordMobileAccess(getPool(), id, platform),
   }));
   if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
     passport.use(
@@ -366,6 +366,8 @@ export function registerAuthRoutes(app: Express): void {
               return res.redirect("/login?error=session_failed");
             }
 
+            // Native Google handoff returned above and never reaches this branch.
+            void recordConfirmedWebAccess(getPool(), req, () => getUserById(googleUser.id));
             try {
               if (googleUser.isNew) {
                 const roleParam = role ? `?role=${role}` : "";
@@ -598,7 +600,8 @@ export function registerAuthRoutes(app: Express): void {
           console.error("Session save error:", err);
           return res.status(500).json({ message: "Failed to create session" });
         }
-        
+
+        void recordConfirmedWebAccess(getPool(), req, safeUser);
         if (!user.emailVerified && !user.googleId) {
           return res.json({ ...mobileUser, needsVerification: true });
         }
@@ -867,6 +870,7 @@ export function registerAuthRoutes(app: Express): void {
           (user as any).approvalStatus === "approved";
       }
       res.json({ ...(await getMobileAuthUser(req, user)), requiresAgreement });
+      void recordConfirmedWebAccess(getPool(), req, user);
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });

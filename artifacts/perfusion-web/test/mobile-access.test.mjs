@@ -12,10 +12,13 @@ const user = (id, role, firstMobileAccessAt) => ({
   firstName: id, lastName: "Fixture", isActive: true, createdAt: "2026-11-01T00:00:00Z",
 });
 const fixtures = [
-  user("recorded", "care_seeker", "2026-11-12T06:00:00Z"),
+  { ...user("recorded", "care_seeker", "2026-11-12T06:00:00Z"),
+    legacyMobileAccessAt: "2026-11-12T06:00:00Z", firstAndroidAccessAt: "2026-11-13T06:00:00Z",
+    firstIosAccessAt: "2026-11-14T06:00:00Z", latestAccessAt: "2026-11-15T06:00:00Z", latestAccessSource: "web" },
   user("unknown", "care_seeker", null),
-  user("provider", "provider", null),
-  user("admin", "admin", null),
+  { ...user("provider", "provider", "2026-11-12T07:00:00Z"), firstIosAccessAt: "2026-11-12T07:00:00Z",
+    latestAccessAt: "2026-11-12T08:00:00Z", latestAccessSource: "ios" },
+  { ...user("admin", "admin", null), latestAccessAt: "2026-11-12T09:00:00Z", latestAccessSource: "web" },
 ];
 const primitives = `
   import React from "react";
@@ -70,12 +73,21 @@ new Function("require", "module", "exports", output.outputFiles[0].text)(require
 
 test("Admin User Management renders all evidence states, IST time, explanation and existing controls", () => {
   const html = renderToStaticMarkup(React.createElement(module.exports.default));
-  assert.match(html, /Mobile access/);
-  assert.match(html, /Recorded/);
+  assert.match(html, /Joined/);
+  assert.match(html, /First recorded mobile access/);
+  assert.match(html, /Latest recorded access/);
   assert.match(html, /12 Nov 2026, 11:30:00/);
   assert.match(html, /IST \(UTC\+05:30\)/);
-  assert.match(html, /No access recorded/);
-  assert.equal(html.match(/Not applicable/g)?.length, 2);
+  assert.match(html, /Not recorded/);
+  assert.doesNotMatch(html, /Not applicable/);
+  assert.match(html, /Platform unknown \(legacy\)/);
+  assert.match(html, /Android/);
+  assert.match(html, /iOS/);
+  assert.match(html, />Web</);
+  assert.match(html, /01 Nov 2026, 05:30:00/);
+  const provider = html.slice(html.indexOf('data-testid="mobile-access-provider"'), html.indexOf('data-testid="latest-access-provider"'));
+  assert.match(provider, /iOS/);
+  assert.doesNotMatch(provider, /Android|unknown/);
   assert.match(html, /not historical first login/);
   assert.match(html, /proof of Dashboard entry/);
   assert.match(html, /input-admin-user-search/);

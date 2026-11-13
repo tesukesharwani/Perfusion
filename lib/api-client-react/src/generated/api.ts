@@ -208,7 +208,7 @@ export const getAcknowledgeMobileAccessUrl = () => {
 
 /**
  * No body or query parameters accepted. Requires native request headers and a non-Web session. Client declarations are not app attestation.
- * @summary Acknowledge an accepted native Seeker session without returning tracking data
+ * @summary Acknowledge an accepted native account session without returning tracking data
  */
 export const acknowledgeMobileAccess = async ( options?: RequestInit): Promise<void> => {
 
@@ -256,7 +256,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AcknowledgeMobileAccessMutationError = ErrorType<void>
 
     /**
- * @summary Acknowledge an accepted native Seeker session without returning tracking data
+ * @summary Acknowledge an accepted native account session without returning tracking data
  */
 export const useAcknowledgeMobileAccess = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acknowledgeMobileAccess>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -278,7 +278,7 @@ export const getListAdminUsersUrl = () => {
 }
 
 /**
- * @summary List users with private first observed mobile access for administrators only
+ * @summary List users with private account access evidence for administrators only
  */
 export const listAdminUsers = async ( options?: RequestInit): Promise<AdminUserAccess[]> => {
 
@@ -325,7 +325,7 @@ export type ListAdminUsersQueryError = ErrorType<void>
 
 
 /**
- * @summary List users with private first observed mobile access for administrators only
+ * @summary List users with private account access evidence for administrators only
  */
 
 export function useListAdminUsers<TData = Awaited<ReturnType<typeof listAdminUsers>>, TError = ErrorType<void>>(

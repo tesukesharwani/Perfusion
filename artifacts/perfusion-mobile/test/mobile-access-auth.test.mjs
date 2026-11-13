@@ -88,6 +88,22 @@ for (const method of ["password", "google", "registration", "restoration"]) {
   });
 }
 
+for (const role of ["provider", "admin"]) {
+  for (const platform of ["android", "ios"]) {
+    for (const method of ["login", "refreshUser"]) {
+    test(`${platform} ${role} ${method} acknowledges without push/callback dependencies`, async () => {
+      const { f, auth } = fixture(platform);
+      f.account = { ...account, role };
+      if (method === "login") await auth.login("fixture@example.invalid", "synthetic");
+      else await auth.refreshUser();
+      await settle();
+      assert.deepEqual(f.acknowledgments, [{ account: account.id, platform }]);
+      assert.equal(f.requests.includes("/api/profile/callback-devices"), false);
+    });
+    }
+  }
+}
+
 for (const method of ["changePasswordAfterRecovery", "finishPasswordReset"]) {
   test(`recovery verification alone does not count; ${method} acknowledges the established account`, async () => {
     const {f, auth} = fixture("ios");

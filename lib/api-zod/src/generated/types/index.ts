@@ -9,6 +9,7 @@
 export * from './adminBookingCallbackDevice';
 export * from './adminConsultationCallbackDevice';
 export * from './adminUserAccess';
+export * from './adminUserAccessLatestAccessSource';
 export * from './bookableSlot';
 export * from './bookingCallInfo';
 export * from './bookingCallInfoBillingCalculationStatus';

@@ -7,11 +7,12 @@ const deferred = () => { let resolve; const promise = new Promise(r => { resolve
 function fixture(platform = "android", deliver = async () => {}) {
   let state = { account: { id: "seeker", role: "care_seeker" }, epoch: 1, recovering: false };
   let calls = 0;
-  const acknowledge = createMobileAccessAcknowledger(platform, () => state, async guard => { calls++; await deliver(guard); });
-  return { acknowledge, get calls() { return calls; }, get state() { return state; }, set state(next) { state = next; } };
+  let time = 0;
+  const acknowledge = createMobileAccessAcknowledger(platform, () => state, async guard => { calls++; await deliver(guard); }, () => time);
+  return { acknowledge, advance: ms => { time += ms; }, get calls() { return calls; }, get state() { return state; }, set state(next) { state = next; } };
 }
 
-test("accepted native Seeker sessions count regardless of setup screens; Web and other roles do not", async () => {
+test("accepted native accounts of all supported roles count; Web and unknown roles do not", async () => {
   for (const platform of ["android", "ios", "web"]) {
     const f = fixture(platform);
     f.acknowledge(); await settle();
@@ -19,8 +20,10 @@ test("accepted native Seeker sessions count regardless of setup screens; Web and
   }
   for (const role of ["provider", "admin"]) {
     const f = fixture(); f.state.account.role = role;
-    f.acknowledge(); await settle(); assert.equal(f.calls, 0);
+    f.acknowledge(); await settle(); assert.equal(f.calls, 1);
   }
+  const unknown = fixture(); unknown.state.account.role = "unknown";
+  unknown.acknowledge(); await settle(); assert.equal(unknown.calls, 0);
   const f = fixture(); f.state.account = null;
   f.acknowledge(); await settle(); assert.equal(f.calls, 0);
 });
@@ -32,9 +35,11 @@ test("deduplicates in-flight and successful work per account without delaying ca
   f.acknowledge(); await settle(); assert.equal(f.calls, 1);
   pending.resolve(); await settle();
   f.acknowledge(); await settle(); assert.equal(f.calls, 1);
-  // Logout/login does not rewrite evidence, even if a new request is unnecessary.
+  f.advance(29_999); f.acknowledge(); await settle(); assert.equal(f.calls, 1);
+  f.advance(1); f.acknowledge(); await settle(); assert.equal(f.calls, 2);
+  // A new authenticated session can be observed immediately.
   f.state.epoch++;
-  f.acknowledge(); await settle(); assert.equal(f.calls, 1);
+  f.acknowledge(); await settle(); assert.equal(f.calls, 3);
 });
 
 test("network/write failure is invisible to login and retries on a later refresh", async () => {

@@ -75,18 +75,18 @@ paths:
   /auth/mobile-access:
     post:
       operationId: acknowledgeMobileAccess
-      summary: Acknowledge an accepted native Seeker session without returning tracking data
+      summary: Acknowledge an accepted native account session without returning tracking data
       description: No body or query parameters accepted. Requires native request headers and a non-Web session. Client declarations are not app attestation.
       responses:
         "204": { description: Access recorded or already recorded }
         "400": { description: Body or query parameters are not accepted }
         "401": { description: Active authenticated account required }
-        "403": { description: Native Seeker session required; provisional recovery excluded }
+        "403": { description: Native account session required; provisional recovery excluded }
         "503": { description: Tracking unavailable; retry on a later authenticated refresh }
   /admin/users:
     get:
       operationId: listAdminUsers
-      summary: List users with private first observed mobile access for administrators only
+      summary: List users with private account access evidence for administrators only
       responses:
         "200":
           description: Existing safe user fields plus admin-only tracking evidence
@@ -1362,13 +1362,30 @@ components:
     AdminUserAccess:
       type: object
       additionalProperties: true
-      required: [id, firstMobileAccessAt]
+      required: [id, firstMobileAccessAt, legacyMobileAccessAt, firstAndroidAccessAt, firstIosAccessAt, latestAccessAt, latestAccessSource]
       properties:
         id: { type: string }
         firstMobileAccessAt:
           type: [string, "null"]
           format: date-time
-          description: Server observed first acknowledgment since tracking began; not historical first login. Null for other roles or no evidence.
+          description: Earliest mobile evidence across independent platform firsts and unchanged legacy evidence. Null means not recorded.
+        legacyMobileAccessAt:
+          type: [string, "null"]
+          format: date-time
+          description: Historical Seeker observation with unknown platform; never relabeled.
+        firstAndroidAccessAt:
+          type: [string, "null"]
+          format: date-time
+        firstIosAccessAt:
+          type: [string, "null"]
+          format: date-time
+        latestAccessAt:
+          type: [string, "null"]
+          format: date-time
+          description: Latest new confirmed access observation; never inferred from legacy evidence.
+        latestAccessSource:
+          type: [string, "null"]
+          enum: [android, ios, web, null]
     PortalNotification:
       type: object
       required: [id, kind, bookingId, title, body, createdAt, readAt, canMarkRead, requiresAction]

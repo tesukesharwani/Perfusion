@@ -56,11 +56,16 @@ export const GetAdminRevenueAnalyticsResponse = zod.object({
 
 
 /**
- * @summary List users with private first observed mobile access for administrators only
+ * @summary List users with private account access evidence for administrators only
  */
 export const ListAdminUsersResponseItem = zod.object({
   "id": zod.string(),
-  "firstMobileAccessAt": zod.coerce.date().nullable().describe('Server observed first acknowledgment since tracking began; not historical first login. Null for other roles or no evidence.')
+  "firstMobileAccessAt": zod.coerce.date().nullable().describe('Earliest mobile evidence across independent platform firsts and unchanged legacy evidence. Null means not recorded.'),
+  "legacyMobileAccessAt": zod.coerce.date().nullable().describe('Historical Seeker observation with unknown platform; never relabeled.'),
+  "firstAndroidAccessAt": zod.coerce.date().nullable(),
+  "firstIosAccessAt": zod.coerce.date().nullable(),
+  "latestAccessAt": zod.coerce.date().nullable().describe('Latest new confirmed access observation; never inferred from legacy evidence.'),
+  "latestAccessSource": zod.union([zod.literal('android'),zod.literal('ios'),zod.literal('web'),zod.literal(null)]).nullable()
 })
 export const ListAdminUsersResponse = zod.array(ListAdminUsersResponseItem)
 
