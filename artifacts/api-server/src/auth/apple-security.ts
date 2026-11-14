@@ -18,25 +18,39 @@ export interface AppleConfig {
 
 // Fail closed without affecting the pre-existing authentication methods.
 export function appleConfig(env = process.env): AppleConfig | null {
+  // TEMPORARY: static status labels only; never log values or caught errors.
+  const reject = (reason: string): null => {
+    console.warn(`[apple-config-diagnostic] ${reason}`);
+    return null;
+  };
   const { APPLE_TEAM_ID: teamId, APPLE_KEY_ID: keyId, APPLE_PRIVATE_KEY: rawKey,
     APPLE_IOS_CLIENT_ID: iosClientId, APPLE_SERVICE_ID: serviceId,
     APPLE_REDIRECT_URI: redirectUri } = env;
-  if (!teamId || !/^[A-Z0-9]{10}$/.test(teamId) || !keyId ||
-      !/^[A-Z0-9]{10}$/.test(keyId) || !rawKey || iosClientId !== "com.perfusion.workspace") return null;
+  if (!teamId) return reject("APPLE_TEAM_ID: missing");
+  if (!/^[A-Z0-9]{10}$/.test(teamId)) return reject("APPLE_TEAM_ID: invalid format");
+  if (!keyId) return reject("APPLE_KEY_ID: missing");
+  if (!/^[A-Z0-9]{10}$/.test(keyId)) return reject("APPLE_KEY_ID: invalid format");
+  if (!rawKey) return reject("APPLE_PRIVATE_KEY: missing");
+  if (!iosClientId) return reject("APPLE_IOS_CLIENT_ID: missing");
+  if (iosClientId !== "com.perfusion.workspace") return reject("APPLE_IOS_CLIENT_ID: client ID mismatch");
   const privateKey = rawKey.replace(/\\n/g, "\n");
-  if (!privateKey.includes("-----BEGIN PRIVATE KEY-----")) return null;
+  if (!privateKey.includes("-----BEGIN PRIVATE KEY-----")) return reject("APPLE_PRIVATE_KEY: invalid PEM format");
+  let failureCategory = "APPLE_PRIVATE_KEY: parsing failed";
   try {
     const key = createPrivateKey(privateKey);
-    if (key.asymmetricKeyType !== "ec" || key.asymmetricKeyDetails?.namedCurve !== "prime256v1") return null;
+    if (key.asymmetricKeyType !== "ec" || key.asymmetricKeyDetails?.namedCurve !== "prime256v1") return reject("APPLE_PRIVATE_KEY: incorrect key type or curve");
     if (redirectUri) {
+      failureCategory = "APPLE_REDIRECT_URI: invalid URL";
       const url = new URL(redirectUri);
       if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash ||
           url.pathname !== "/api/auth/apple/callback" ||
-          url.hostname === "localhost" || url.hostname.endsWith(".replit.dev")) return null;
+          url.hostname === "localhost" || url.hostname.endsWith(".replit.dev")) return reject("APPLE_REDIRECT_URI: invalid callback configuration");
     }
-    if (serviceId && (!/^[A-Za-z0-9.-]{3,255}$/.test(serviceId) || serviceId === iosClientId)) return null;
+    if (serviceId && (!/^[A-Za-z0-9.-]{3,255}$/.test(serviceId) || serviceId === iosClientId)) return reject("APPLE_SERVICE_ID: invalid or matches iOS client ID");
+    if (!serviceId) console.warn("[apple-config-diagnostic] APPLE_SERVICE_ID: missing; web sign-in disabled");
+    if (!redirectUri) console.warn("[apple-config-diagnostic] APPLE_REDIRECT_URI: missing; web sign-in disabled");
     return { teamId, keyId, privateKey, iosClientId, serviceId, redirectUri };
-  } catch { return null; }
+  } catch { return reject(failureCategory); }
 }
 
 export async function verifyAppleIdentity(token: string, audience: string, nonce: string,
