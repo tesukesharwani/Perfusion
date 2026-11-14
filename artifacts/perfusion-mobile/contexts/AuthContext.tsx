@@ -112,6 +112,7 @@ export interface User {
   city?: string;
   location?: string;
   googleId?: string;
+  appleSubject?: string;
   needsProfile: boolean;
 }
 
@@ -187,6 +188,7 @@ function normalizeUser(data: Record<string, unknown>): User {
         : undefined;
   const googleAccount =
     typeof data.googleId === "string" && data.googleId.length > 0;
+  const appleAccount = typeof data.appleSubject === "string" && data.appleSubject.length > 0;
 
   return {
     id: String(data.id ?? ""),
@@ -211,9 +213,10 @@ function normalizeUser(data: Record<string, unknown>): User {
     city,
     location,
     googleId: typeof data.googleId === "string" ? data.googleId : undefined,
+    appleSubject: appleAccount ? data.appleSubject as string : undefined,
     needsProfile:
       data.needsProfile === true ||
-      (googleAccount && role !== "admin" && !hospitalName),
+      ((googleAccount || appleAccount) && role !== "admin" && !hospitalName),
   };
 }
 
@@ -251,6 +254,7 @@ interface AuthContextType {
   deleteCallbackDevice: (id: string) => Promise<void>;
   login: (email: string, password: string) => Promise<User>;
   loginWithGoogle: () => Promise<User | null>;
+  loginWithApple: (role?: "care_seeker" | "provider") => Promise<User | null>;
   register: (input: RegistrationInput) => Promise<void>;
   completeProfile: (input: ProfileCompletionInput) => Promise<User>;
   verifyEmail: (code: string) => Promise<void>;
@@ -667,6 +671,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return authenticatedUser;
   };
 
+  const appleInProgress = useRef(false);
+  const loginWithApple = async (role?: "care_seeker" | "provider"): Promise<User | null> => {
+    if (Platform.OS !== "ios") throw new Error("Apple sign-in is available in the iOS app only.");
+    if (appleInProgress.current) return null;
+    appleInProgress.current = true;
+    try {
+      const codeVerifier = `${Crypto.randomUUID()}${Crypto.randomUUID()}`.replace(/-/g, "");
+      const codeChallenge = (await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256,
+        codeVerifier, { encoding: Crypto.CryptoEncoding.BASE64 }))
+        .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+      const headers = { "Content-Type": "application/json", "X-Mobile-Client": "1", "X-Client-Type": "ios" };
+      const challengeResponse = await fetchWithTimeout(`${getBaseUrl()}/api/auth/apple/native-challenge`, {
+        method: "POST", credentials: "include", headers, body: JSON.stringify({ codeChallenge, role }),
+      });
+      const challenge = await challengeResponse.json().catch(() => ({}));
+      if (!challengeResponse.ok || typeof challenge.transactionId !== "string" ||
+          !/^[a-f0-9]{64}$/.test(challenge.transactionId) || typeof challenge.nonce !== "string" ||
+          !/^[a-f0-9]{64}$/.test(challenge.nonce)) throw new Error("Apple sign-in is unavailable. Please try again later.");
+      const { requestAppleCredential } = await import("@/lib/apple-authentication");
+      const credential = await requestAppleCredential(challenge.nonce, challenge.transactionId);
+      if (!credential) return null;
+      const response = await fetchWithTimeout(`${getBaseUrl()}/api/auth/apple/native`, {
+        method: "POST", credentials: "include", headers,
+        body: JSON.stringify({ transactionId: challenge.transactionId, codeVerifier, ...credential }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof data.message === "string" ? data.message : "Could not complete Apple sign-in.");
+      const authenticatedUser = await applySessionResponse(response, data);
+      registerMobilePushToken().catch(() => {});
+      return authenticatedUser;
+    } finally { appleInProgress.current = false; }
+  };
+
   const register = async (input: RegistrationInput) => {
     const res = await fetchWithTimeout(`${getBaseUrl()}/api/auth/register`, {
       method: "POST",
@@ -865,7 +902,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider value={{
-      user, loading, login, loginWithGoogle, register, completeProfile,
+      user, loading, login, loginWithGoogle, loginWithApple, register, completeProfile,
       verifyEmail, resendVerification, verifyPasswordReset,
       changePasswordAfterRecovery, finishPasswordReset, logout, refreshUser, acceptAgreement, checkAgreement,
       callbackDevices, callbackDevicesLoading, callbackDevicesError,

@@ -5,6 +5,60 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type AppleNativeChallengeRole = typeof AppleNativeChallengeRole[keyof typeof AppleNativeChallengeRole];
+
+
+export const AppleNativeChallengeRole = {
+  care_seeker: 'care_seeker',
+  provider: 'provider',
+} as const;
+
+export interface AppleNativeChallenge {
+  /** @pattern ^[A-Za-z0-9_-]{43}$ */
+  codeChallenge: string;
+  role?: AppleNativeChallengeRole;
+}
+
+export interface AppleNativeCredential {
+  /** @pattern ^[a-f0-9]{64}$ */
+  transactionId: string;
+  /**
+     * @minLength 43
+     * @maxLength 128
+     */
+  codeVerifier: string;
+  /**
+     * @minLength 1
+     * @maxLength 16384
+     */
+  identityToken: string;
+  /**
+     * @minLength 1
+     * @maxLength 4096
+     */
+  authorizationCode: string;
+  /** @maxLength 100 */
+  firstName?: string;
+  /** @maxLength 100 */
+  lastName?: string;
+}
+
+export interface AppleWebCallback {
+  /** @pattern ^[a-f0-9]{64}$ */
+  state: string;
+  /**
+     * @minLength 1
+     * @maxLength 4096
+     */
+  code?: string;
+  /** @maxLength 100 */
+  error?: string;
+  /** @maxLength 4096 */
+  user?: string;
+  /** @maxLength 16384 */
+  id_token?: string;
+}
+
 /**
  * @nullable
  */
@@ -1116,6 +1170,33 @@ export interface ConsultantAvailabilityUpdate {
   status?: ConsultantAvailabilityUpdateStatus;
   [key: string]: unknown;
  }
+
+export type GetAppleAvailability200 = {
+  web: boolean;
+  ios: boolean;
+  android: boolean;
+  /** @nullable */
+  webStartUrl: string | null;
+};
+
+export type StartAppleWebParams = {
+role?: StartAppleWebRole;
+};
+
+export type StartAppleWebRole = typeof StartAppleWebRole[keyof typeof StartAppleWebRole];
+
+
+export const StartAppleWebRole = {
+  care_seeker: 'care_seeker',
+  provider: 'provider',
+} as const;
+
+export type CreateAppleNativeChallenge200 = {
+  transactionId: string;
+  nonce: string;
+};
+
+export type FinishAppleNative200 = { [key: string]: unknown };
 
 export type GetAdminRevenueAnalyticsParams = {
 startDate?: string;

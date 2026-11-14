@@ -32,6 +32,7 @@ import { storage } from "../storage";
 import { getPool } from "../db";
 import { AGREEMENT_VERSION } from "../services/agreement-text";
 import { mobileAccessHandler, recordMobileAccess, recordConfirmedWebAccess } from "../services/mobile-access";
+import { registerAppleRoutes } from "./apple-routes";
 
 async function userRequiresAgreement(user: { id: string; role?: string | null; approvalStatus?: string | null }): Promise<boolean> {
   if (!user || user.role === "admin") return false;
@@ -171,6 +172,7 @@ async function consumeMobileGoogleExchangeTicket(
 }
 
 export function registerAuthRoutes(app: Express): void {
+  registerAppleRoutes(app, { requiresAgreement: userRequiresAgreement, mobileUser: getMobileAuthUser });
   app.post("/api/auth/mobile-access", mobileAccessHandler({
     getUser: getUserById,
     record: (id, platform) => recordMobileAccess(getPool(), id, platform),
@@ -206,6 +208,11 @@ export function registerAuthRoutes(app: Express): void {
 
             const existingEmailUser = await getUserByEmail(email);
             if (existingEmailUser) {
+              // Apple accounts require an explicit authenticated linking flow.
+              // Existing Google/password accounts keep their current behavior.
+              if (existingEmailUser.appleSubject) {
+                return done(new Error("Use the existing sign-in method for this account"));
+              }
               await linkGoogleId(existingEmailUser.id, googleId, profileImageUrl);
               return done(null, { id: existingEmailUser.id, isNew: false });
             }
@@ -564,6 +571,11 @@ export function registerAuthRoutes(app: Express): void {
       }
 
       if (!user.password) {
+        if (user.appleSubject && !user.googleId) {
+          return res.status(401).json({
+            message: "Use Sign in with Apple, or Forgot Password to set a password using your verified account email.",
+          });
+        }
         return res.status(401).json({
           message: "This account was created with Google. Set a password below to sign in with email and password.",
           googleAccount: true,

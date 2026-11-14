@@ -11,6 +11,87 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /auth/apple/availability:
+    get:
+      operationId: getAppleAvailability
+      summary: Public Apple configuration availability; no credentials returned
+      responses:
+        "200":
+          description: Android Apple sign-in remains disabled
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [web, ios, android, webStartUrl]
+                properties:
+                  web: { type: boolean }
+                  ios: { type: boolean }
+                  android: { type: boolean }
+                  webStartUrl: { type: [string, "null"] }
+  /auth/apple:
+    get:
+      operationId: startAppleWeb
+      summary: Start Apple web OAuth using a fixed configured HTTPS callback
+      parameters:
+        - { name: role, in: query, schema: { type: string, enum: [care_seeker, provider] } }
+      responses:
+        "302": { description: Apple authorization or local unavailable/error page }
+        "429": { description: Too many requests }
+  /auth/apple/callback:
+    post:
+      operationId: finishAppleWeb
+      summary: Single-use Apple form_post callback bound to a separate secure browser cookie
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/AppleWebCallback" }
+      responses:
+        "303": { description: "Existing profile, approval, agreement or role destination; otherwise safe login error" }
+        "429": { description: Too many requests }
+  /auth/apple/native-challenge:
+    post:
+      operationId: createAppleNativeChallenge
+      summary: Create a five-minute iOS nonce and PKCE-bound transaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AppleNativeChallenge" }
+      responses:
+        "200":
+          description: Challenge to send in the native Apple request
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [transactionId, nonce]
+                properties:
+                  transactionId: { type: string }
+                  nonce: { type: string }
+        "400": { description: Invalid request or native headers }
+        "429": { description: Too many requests }
+        "503": { description: Unconfigured or unavailable }
+  /auth/apple/native:
+    post:
+      operationId: finishAppleNative
+      summary: Verify native credentials and establish the existing cookie session
+      description: Uses the existing native raw-Response transport to securely save Set-Cookie, like Google and email login. Native headers required. No bearer token returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AppleNativeCredential" }
+      responses:
+        "200":
+          description: Existing safe account fields plus requiresAgreement and needsProfile
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "400": { description: Invalid input }
+        "401": { description: "Invalid, expired or replayed identity; unavailable or colliding account" }
+        "429": { description: Too many requests }
+        "503": { description: Unconfigured }
   /admin/analytics/revenue:
     get:
       operationId: getAdminRevenueAnalytics
@@ -1359,6 +1440,34 @@ components:
       required: true
       schema: { type: string }
   schemas:
+    AppleNativeChallenge:
+      type: object
+      additionalProperties: false
+      required: [codeChallenge]
+      properties:
+        codeChallenge: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+        role: { type: string, enum: [care_seeker, provider] }
+    AppleNativeCredential:
+      type: object
+      additionalProperties: false
+      required: [transactionId, codeVerifier, identityToken, authorizationCode]
+      properties:
+        transactionId: { type: string, pattern: "^[a-f0-9]{64}$" }
+        codeVerifier: { type: string, minLength: 43, maxLength: 128 }
+        identityToken: { type: string, minLength: 1, maxLength: 16384 }
+        authorizationCode: { type: string, minLength: 1, maxLength: 4096 }
+        firstName: { type: string, maxLength: 100 }
+        lastName: { type: string, maxLength: 100 }
+    AppleWebCallback:
+      type: object
+      additionalProperties: false
+      required: [state]
+      properties:
+        state: { type: string, pattern: "^[a-f0-9]{64}$" }
+        code: { type: string, minLength: 1, maxLength: 4096 }
+        error: { type: string, maxLength: 100 }
+        user: { type: string, maxLength: 4096 }
+        id_token: { type: string, maxLength: 16384 }
     AdminUserAccess:
       type: object
       additionalProperties: true

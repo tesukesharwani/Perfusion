@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import { File as ExpoFile } from "expo-file-system";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -19,6 +19,7 @@ import { type RegistrationInput, useAuth } from "@/contexts/AuthContext";
 import { apiFetch } from "@/hooks/useApi";
 import { useColors } from "@/hooks/useColors";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { AppleSignInButton } from "@/components/AppleSignInButton";
 
 type RegistrationRole = RegistrationInput["role"];
 type ProviderType = NonNullable<RegistrationInput["providerType"]>;
@@ -87,7 +88,9 @@ async function uploadRegistrationDocument(
 export default function RegisterScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { register } = useAuth();
+  const { register, loginWithApple } = useAuth();
+  const authBusy = useRef(false);
+  const [appleLoading, setAppleLoading] = useState(false);
   const [role, setRole] = useState<RegistrationRole>("care_seeker");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -135,6 +138,7 @@ export default function RegisterScreen() {
   };
 
   const handleRegister = async () => {
+    if (authBusy.current) return;
     const normalizedEmail = email.trim().toLowerCase();
     if (!firstName.trim()) {
       setError("First name is required.");
@@ -196,6 +200,7 @@ export default function RegisterScreen() {
       }
     }
 
+    authBusy.current = true;
     setLoading(true);
     setError(null);
     try {
@@ -226,8 +231,28 @@ export default function RegisterScreen() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Registration failed.");
     } finally {
+      authBusy.current = false;
       setLoading(false);
       setUploadingDocument(false);
+    }
+  };
+
+  const handleAppleLogin = async () => {
+    if (authBusy.current) return;
+    authBusy.current = true;
+    setAppleLoading(true);
+    setError(null);
+    try {
+      const account = await loginWithApple(role);
+      if (!account) return;
+      router.replace(account.needsProfile ? "/complete-profile"
+        : account.approvalStatus === "pending" || account.approvalStatus === "rejected"
+          ? "/account-status" : "/(tabs)");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Apple sign-in could not be completed.");
+    } finally {
+      authBusy.current = false;
+      setAppleLoading(false);
     }
   };
 
@@ -276,6 +301,7 @@ export default function RegisterScreen() {
           </View>
         </View>
 
+        <AppleSignInButton disabled={loading || appleLoading} onPress={handleAppleLogin} />
         {error && (
           <View style={[styles.errorBox, { backgroundColor: `${colors.destructive}12`, borderColor: `${colors.destructive}30` }]}>
             <Ionicons name="alert-circle-outline" size={16} color={colors.destructive} />
@@ -456,7 +482,7 @@ export default function RegisterScreen() {
           </View>
         </View>
 
-        <Pressable onPress={handleRegister} disabled={loading} style={[styles.primaryButton, { backgroundColor: loading ? `${colors.primary}80` : colors.primary }]}>
+        <Pressable onPress={handleRegister} disabled={loading || appleLoading} style={[styles.primaryButton, { backgroundColor: loading ? `${colors.primary}80` : colors.primary }]}>
           {loading ? (
             <>
               <ActivityIndicator color="#fff" />

@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -19,11 +19,14 @@ import { BrandMark } from "@/components/BrandMark";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { loginDiagnostic, recordNavigationRequest } from "@/lib/ios-login-diagnostics";
 import { openSupportDialer } from "@/lib/support-call";
+import { AppleSignInButton } from "@/components/AppleSignInButton";
 
 export default function LoginScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { login, loginWithGoogle } = useAuth();
+  const { login, loginWithGoogle, loginWithApple } = useAuth();
+  const authBusy = useRef(false);
+  const [appleLoading, setAppleLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -63,10 +66,12 @@ export default function LoginScreen() {
   };
 
   const handleLogin = async () => {
+    if (authBusy.current) return;
     if (!email.trim() || !password.trim()) {
       setError("Please enter your email and password.");
       return;
     }
+    authBusy.current = true;
     setLoading(true);
     setError(null);
     setGoogleAccount(false);
@@ -86,11 +91,14 @@ export default function LoginScreen() {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       }
     } finally {
+      authBusy.current = false;
       setLoading(false);
     }
   };
 
   const handleGoogleLogin = async () => {
+    if (authBusy.current) return;
+    authBusy.current = true;
     setGoogleLoading(true);
     setError(null);
     setGoogleAccount(false);
@@ -111,7 +119,25 @@ export default function LoginScreen() {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       }
     } finally {
+      authBusy.current = false;
       setGoogleLoading(false);
+    }
+  };
+
+  const handleAppleLogin = async () => {
+    if (authBusy.current) return;
+    authBusy.current = true;
+    setAppleLoading(true);
+    setError(null);
+    setGoogleAccount(false);
+    try {
+      const authenticatedUser = await loginWithApple();
+      if (authenticatedUser) routeAfterLogin(authenticatedUser);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Apple sign-in could not be completed.");
+    } finally {
+      authBusy.current = false;
+      setAppleLoading(false);
     }
   };
 
@@ -145,9 +171,10 @@ export default function LoginScreen() {
             Access your healthcare dashboard
           </Text>
 
+          <AppleSignInButton disabled={loading || googleLoading || appleLoading} onPress={handleAppleLogin} />
           <Pressable
             onPress={handleGoogleLogin}
-            disabled={googleLoading || loading}
+            disabled={googleLoading || loading || appleLoading}
             accessibilityRole="button"
             accessibilityLabel="Sign in with Google"
             style={({ pressed }) => [
@@ -290,7 +317,7 @@ export default function LoginScreen() {
 
           <Pressable
             onPress={handleLogin}
-            disabled={loading || googleLoading}
+            disabled={loading || googleLoading || appleLoading}
             style={({ pressed }) => [
               styles.loginButton,
               {

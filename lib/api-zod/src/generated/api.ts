@@ -9,6 +9,72 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Public Apple configuration availability; no credentials returned
+ */
+export const GetAppleAvailabilityResponse = zod.object({
+  "web": zod.boolean(),
+  "ios": zod.boolean(),
+  "android": zod.boolean(),
+  "webStartUrl": zod.string().nullable()
+})
+
+
+/**
+ * @summary Start Apple web OAuth using a fixed configured HTTPS callback
+ */
+export const StartAppleWebQueryParams = zod.object({
+  "role": zod.enum(['care_seeker', 'provider']).optional()
+})
+
+
+/**
+ * @summary Create a five-minute iOS nonce and PKCE-bound transaction
+ */
+export const createAppleNativeChallengeBodyCodeChallengeRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
+
+
+export const CreateAppleNativeChallengeBody = zod.object({
+  "codeChallenge": zod.string().regex(createAppleNativeChallengeBodyCodeChallengeRegExp),
+  "role": zod.enum(['care_seeker', 'provider']).optional()
+})
+
+export const CreateAppleNativeChallengeResponse = zod.object({
+  "transactionId": zod.string(),
+  "nonce": zod.string()
+})
+
+
+/**
+ * Uses the existing native raw-Response transport to securely save Set-Cookie, like Google and email login. Native headers required. No bearer token returned.
+ * @summary Verify native credentials and establish the existing cookie session
+ */
+export const finishAppleNativeBodyTransactionIdRegExp = new RegExp('^[a-f0-9]{64}$');
+export const finishAppleNativeBodyCodeVerifierMin = 43;
+export const finishAppleNativeBodyCodeVerifierMax = 128;
+
+export const finishAppleNativeBodyIdentityTokenMax = 16384;
+
+export const finishAppleNativeBodyAuthorizationCodeMax = 4096;
+
+export const finishAppleNativeBodyFirstNameMax = 100;
+
+export const finishAppleNativeBodyLastNameMax = 100;
+
+
+
+export const FinishAppleNativeBody = zod.object({
+  "transactionId": zod.string().regex(finishAppleNativeBodyTransactionIdRegExp),
+  "codeVerifier": zod.string().min(finishAppleNativeBodyCodeVerifierMin).max(finishAppleNativeBodyCodeVerifierMax),
+  "identityToken": zod.string().min(1).max(finishAppleNativeBodyIdentityTokenMax),
+  "authorizationCode": zod.string().min(1).max(finishAppleNativeBodyAuthorizationCodeMax),
+  "firstName": zod.string().max(finishAppleNativeBodyFirstNameMax).optional(),
+  "lastName": zod.string().max(finishAppleNativeBodyLastNameMax).optional()
+})
+
+export const FinishAppleNativeResponse = zod.record(zod.string(), zod.unknown())
+
+
+/**
  * Admin only. Payout totals exclude pending or missing consultation payouts and are not disbursement evidence.
  * @summary Read saved charges and known provider entitlements
  */

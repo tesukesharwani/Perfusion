@@ -35,7 +35,7 @@ export default function CompleteProfileScreen() {
   const insets = useSafeAreaInsets();
   const { user, completeProfile, logout } = useAuth();
   const [role, setRole] =
-    useState<ProfileCompletionInput["role"]>("care_seeker");
+    useState<ProfileCompletionInput["role"]>(user?.appleSubject && user.role === "provider" ? "provider" : "care_seeker");
   const [hospitalName, setHospitalName] = useState("");
   const [hospitalAddress, setHospitalAddress] = useState("");
   const [hospitalCity, setHospitalCity] = useState("");

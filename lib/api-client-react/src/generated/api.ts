@@ -23,6 +23,9 @@ import type {
   AdminBookingCallbackDevice,
   AdminConsultationCallbackDevice,
   AdminUserAccess,
+  AppleNativeChallenge,
+  AppleNativeCredential,
+  AppleWebCallback,
   BookingCallInfo,
   BookingPatientRecord,
   CalculatePendingPatientBilling200,
@@ -49,9 +52,12 @@ import type {
   ConsultationDevice,
   ConsultationDeviceInput,
   ConsultationDeviceUpdate,
+  CreateAppleNativeChallenge200,
   DownloadCaseFileAttachmentParams,
+  FinishAppleNative200,
   GetAdminRevenueAnalytics200,
   GetAdminRevenueAnalyticsParams,
+  GetAppleAvailability200,
   GetBookingPatientRecordParams,
   GetCaseFileAttachmentSignedUrl200,
   GetCaseFileAttachmentSignedUrlParams,
@@ -95,6 +101,7 @@ import type {
   SelectProviderRingingDevice200,
   SelectProviderRingingDeviceBody,
   SetHospitalPatientCityBody,
+  StartAppleWebParams,
   StreamCallCredentials,
   UpdateBookingStatusBody,
   UploadProviderConsultantMediaBody,
@@ -112,6 +119,395 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+
+export const getGetAppleAvailabilityUrl = () => {
+
+
+
+
+  return `/api/auth/apple/availability`
+}
+
+/**
+ * @summary Public Apple configuration availability; no credentials returned
+ */
+export const getAppleAvailability = async ( options?: RequestInit): Promise<GetAppleAvailability200> => {
+
+  return customFetch<GetAppleAvailability200>(getGetAppleAvailabilityUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAppleAvailabilityQueryKey = () => {
+    return [
+    `/api/auth/apple/availability`
+    ] as const;
+    }
+
+
+export const getGetAppleAvailabilityQueryOptions = <TData = Awaited<ReturnType<typeof getAppleAvailability>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAppleAvailability>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAppleAvailabilityQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAppleAvailability>>> = ({ signal }) => getAppleAvailability({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAppleAvailability>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAppleAvailabilityQueryResult = NonNullable<Awaited<ReturnType<typeof getAppleAvailability>>>
+export type GetAppleAvailabilityQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Public Apple configuration availability; no credentials returned
+ */
+
+export function useGetAppleAvailability<TData = Awaited<ReturnType<typeof getAppleAvailability>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAppleAvailability>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAppleAvailabilityQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getStartAppleWebUrl = (params?: StartAppleWebParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auth/apple?${stringifiedParams}` : `/api/auth/apple`
+}
+
+/**
+ * @summary Start Apple web OAuth using a fixed configured HTTPS callback
+ */
+export const startAppleWeb = async (params?: StartAppleWebParams, options?: RequestInit): Promise<unknown> => {
+
+  return customFetch<unknown>(getStartAppleWebUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getStartAppleWebQueryKey = (params?: StartAppleWebParams,) => {
+    return [
+    `/api/auth/apple`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getStartAppleWebQueryOptions = <TData = Awaited<ReturnType<typeof startAppleWeb>>, TError = ErrorType<void>>(params?: StartAppleWebParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof startAppleWeb>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getStartAppleWebQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof startAppleWeb>>> = ({ signal }) => startAppleWeb(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof startAppleWeb>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type StartAppleWebQueryResult = NonNullable<Awaited<ReturnType<typeof startAppleWeb>>>
+export type StartAppleWebQueryError = ErrorType<void>
+
+
+/**
+ * @summary Start Apple web OAuth using a fixed configured HTTPS callback
+ */
+
+export function useStartAppleWeb<TData = Awaited<ReturnType<typeof startAppleWeb>>, TError = ErrorType<void>>(
+ params?: StartAppleWebParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof startAppleWeb>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getStartAppleWebQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getFinishAppleWebUrl = () => {
+
+
+
+
+  return `/api/auth/apple/callback`
+}
+
+/**
+ * @summary Single-use Apple form_post callback bound to a separate secure browser cookie
+ */
+export const finishAppleWeb = async (appleWebCallback: AppleWebCallback, options?: RequestInit): Promise<unknown> => {
+    const formUrlEncoded = new URLSearchParams();
+formUrlEncoded.append(`state`, appleWebCallback.state);
+if(appleWebCallback.code !== undefined) {
+ formUrlEncoded.append(`code`, appleWebCallback.code);
+ }
+if(appleWebCallback.error !== undefined) {
+ formUrlEncoded.append(`error`, appleWebCallback.error);
+ }
+if(appleWebCallback.user !== undefined) {
+ formUrlEncoded.append(`user`, appleWebCallback.user);
+ }
+if(appleWebCallback.id_token !== undefined) {
+ formUrlEncoded.append(`id_token`, appleWebCallback.id_token);
+ }
+
+  return customFetch<unknown>(getFinishAppleWebUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...options?.headers },
+    body:
+      formUrlEncoded,
+  }
+);}
+
+
+
+
+export const getFinishAppleWebMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finishAppleWeb>>, TError,{data: BodyType<AppleWebCallback>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof finishAppleWeb>>, TError,{data: BodyType<AppleWebCallback>}, TContext> => {
+
+const mutationKey = ['finishAppleWeb'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof finishAppleWeb>>, {data: BodyType<AppleWebCallback>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  finishAppleWeb(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FinishAppleWebMutationResult = NonNullable<Awaited<ReturnType<typeof finishAppleWeb>>>
+    export type FinishAppleWebMutationBody = BodyType<AppleWebCallback>
+    export type FinishAppleWebMutationError = ErrorType<void>
+
+    /**
+ * @summary Single-use Apple form_post callback bound to a separate secure browser cookie
+ */
+export const useFinishAppleWeb = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finishAppleWeb>>, TError,{data: BodyType<AppleWebCallback>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof finishAppleWeb>>,
+        TError,
+        {data: BodyType<AppleWebCallback>},
+        TContext
+      > => {
+      return useMutation(getFinishAppleWebMutationOptions(options));
+    }
+
+export const getCreateAppleNativeChallengeUrl = () => {
+
+
+
+
+  return `/api/auth/apple/native-challenge`
+}
+
+/**
+ * @summary Create a five-minute iOS nonce and PKCE-bound transaction
+ */
+export const createAppleNativeChallenge = async (appleNativeChallenge: AppleNativeChallenge, options?: RequestInit): Promise<CreateAppleNativeChallenge200> => {
+
+  return customFetch<CreateAppleNativeChallenge200>(getCreateAppleNativeChallengeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      appleNativeChallenge,)
+  }
+);}
+
+
+
+
+export const getCreateAppleNativeChallengeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAppleNativeChallenge>>, TError,{data: BodyType<AppleNativeChallenge>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAppleNativeChallenge>>, TError,{data: BodyType<AppleNativeChallenge>}, TContext> => {
+
+const mutationKey = ['createAppleNativeChallenge'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAppleNativeChallenge>>, {data: BodyType<AppleNativeChallenge>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAppleNativeChallenge(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAppleNativeChallengeMutationResult = NonNullable<Awaited<ReturnType<typeof createAppleNativeChallenge>>>
+    export type CreateAppleNativeChallengeMutationBody = BodyType<AppleNativeChallenge>
+    export type CreateAppleNativeChallengeMutationError = ErrorType<void>
+
+    /**
+ * @summary Create a five-minute iOS nonce and PKCE-bound transaction
+ */
+export const useCreateAppleNativeChallenge = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAppleNativeChallenge>>, TError,{data: BodyType<AppleNativeChallenge>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createAppleNativeChallenge>>,
+        TError,
+        {data: BodyType<AppleNativeChallenge>},
+        TContext
+      > => {
+      return useMutation(getCreateAppleNativeChallengeMutationOptions(options));
+    }
+
+export const getFinishAppleNativeUrl = () => {
+
+
+
+
+  return `/api/auth/apple/native`
+}
+
+/**
+ * Uses the existing native raw-Response transport to securely save Set-Cookie, like Google and email login. Native headers required. No bearer token returned.
+ * @summary Verify native credentials and establish the existing cookie session
+ */
+export const finishAppleNative = async (appleNativeCredential: AppleNativeCredential, options?: RequestInit): Promise<FinishAppleNative200> => {
+
+  return customFetch<FinishAppleNative200>(getFinishAppleNativeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      appleNativeCredential,)
+  }
+);}
+
+
+
+
+export const getFinishAppleNativeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finishAppleNative>>, TError,{data: BodyType<AppleNativeCredential>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof finishAppleNative>>, TError,{data: BodyType<AppleNativeCredential>}, TContext> => {
+
+const mutationKey = ['finishAppleNative'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof finishAppleNative>>, {data: BodyType<AppleNativeCredential>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  finishAppleNative(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FinishAppleNativeMutationResult = NonNullable<Awaited<ReturnType<typeof finishAppleNative>>>
+    export type FinishAppleNativeMutationBody = BodyType<AppleNativeCredential>
+    export type FinishAppleNativeMutationError = ErrorType<void>
+
+    /**
+ * @summary Verify native credentials and establish the existing cookie session
+ */
+export const useFinishAppleNative = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finishAppleNative>>, TError,{data: BodyType<AppleNativeCredential>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof finishAppleNative>>,
+        TError,
+        {data: BodyType<AppleNativeCredential>},
+        TContext
+      > => {
+      return useMutation(getFinishAppleNativeMutationOptions(options));
+    }
 
 export const getGetAdminRevenueAnalyticsUrl = (params?: GetAdminRevenueAnalyticsParams,) => {
   const normalizedParams = new URLSearchParams();

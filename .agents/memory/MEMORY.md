@@ -68,3 +68,4 @@
 - [Launch-audit sample data](launch-audit-data-context.md) — older public consultations were dummy data; assess future real-clinical upload privacy separately.
 - [iOS Release diagnostic evidence](ios-release-diagnostic-evidence.md) — establish readable Release-log capture before another build; a failing builtin does not prove its caller or cause.
 - [Account access evidence](seeker-mobile-access-evidence.md) — all-role native/Web observations; keep legacy platform unknown and never infer historical latest or exact login.
+- [Apple account linking](apple-account-linking.md) — protect established accounts from email-based identity merges; keep Android Apple gated until its own handoff is verified.

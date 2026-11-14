@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { SiGoogle } from "react-icons/si";
 import "./public-login.css";
+import { AppleSignIn } from "@/components/apple-sign-in";
 
 const loginSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -27,6 +28,18 @@ export default function LoginPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [showPassword, setShowPassword] = useState(false);
+  const authBusy = useRef(false);
+  const [socialLoading, setSocialLoading] = useState(false);
+  useEffect(() => {
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted && socialLoading) {
+        authBusy.current = false;
+        setSocialLoading(false);
+      }
+    };
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, [socialLoading]);
 
   useEffect(() => {
     const params = new URLSearchParams(searchString);
@@ -35,6 +48,15 @@ export default function LoginPage() {
       toast({ title: "Google sign-in failed", description: "Please try again or use email login.", variant: "destructive" });
     } else if (error === "session_failed") {
       toast({ title: "Session error", description: "Could not create session. Please try again.", variant: "destructive" });
+    } else if (error?.startsWith("apple_")) {
+      const description = error === "apple_existing_account"
+        ? "Use your existing sign-in method. Apple cannot automatically link an existing account."
+        : error === "apple_email_required"
+          ? "Apple did not provide a verified email. Use email or Google sign-in, or authorize email access with Apple."
+          : error === "apple_unavailable"
+            ? "Apple sign-in is unavailable. Please use email or Google."
+            : "Apple sign-in could not be completed. Please try again or use your existing sign-in method.";
+      toast({ title: "Apple sign-in", description, variant: "destructive" });
     }
   }, [searchString]);
 
@@ -106,7 +128,9 @@ export default function LoginPage() {
   });
 
   const onSubmit = (data: LoginFormData) => {
-    loginMutation.mutate(data);
+    if (authBusy.current) return;
+    authBusy.current = true;
+    loginMutation.mutate(data, { onSettled: () => { authBusy.current = false; } });
   };
 
   return (
@@ -131,12 +155,24 @@ export default function LoginPage() {
           <Button
             variant="outline"
             className="w-full"
-            onClick={() => { window.location.href = "/api/auth/google"; }}
+            disabled={socialLoading || loginMutation.isPending}
+            onClick={() => {
+              if (authBusy.current) return;
+              authBusy.current = true;
+              setSocialLoading(true);
+              window.location.href = "/api/auth/google";
+            }}
             data-testid="button-google-login"
           >
             <SiGoogle className="mr-2 h-4 w-4" />
             Sign in with Google
           </Button>
+          <AppleSignIn disabled={socialLoading || loginMutation.isPending} onStart={() => {
+            if (authBusy.current) return false;
+            authBusy.current = true;
+            setSocialLoading(true);
+            return true;
+          }} />
 
           <div className="relative">
             <div className="absolute inset-0 flex items-center">
@@ -207,7 +243,7 @@ export default function LoginPage() {
               <Button
                 type="submit" 
                 className="w-full" 
-                disabled={loginMutation.isPending}
+                disabled={loginMutation.isPending || socialLoading}
                 data-testid="button-login"
               >
                 {loginMutation.isPending ? (

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -17,6 +17,7 @@ import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { Eye, EyeOff, Heart, Loader2, User, Building, Upload, FileText, X } from "lucide-react";
 import { SiGoogle } from "react-icons/si";
+import { AppleSignIn } from "@/components/apple-sign-in";
 
 const registerSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -63,6 +64,18 @@ export default function RegisterPage() {
   const [isUploading, setIsUploading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const authBusy = useRef(false);
+  const [socialLoading, setSocialLoading] = useState(false);
+  useEffect(() => {
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted && socialLoading) {
+        authBusy.current = false;
+        setSocialLoading(false);
+      }
+    };
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, [socialLoading]);
 
   const form = useForm<RegisterFormData>({
     resolver: zodResolver(registerSchema),
@@ -133,7 +146,9 @@ export default function RegisterPage() {
   });
 
   const onSubmit = (data: RegisterFormData) => {
-    registerMutation.mutate(data);
+    if (authBusy.current) return;
+    authBusy.current = true;
+    registerMutation.mutate(data, { onSettled: () => { authBusy.current = false; } });
   };
 
   const selectedRole = form.watch("role");
@@ -167,7 +182,13 @@ export default function RegisterPage() {
             <Button
               variant="outline"
               className="w-full"
-              onClick={() => { window.location.href = "/api/auth/google?role=care_seeker"; }}
+              disabled={socialLoading || registerMutation.isPending}
+              onClick={() => {
+                if (authBusy.current) return;
+                authBusy.current = true;
+                setSocialLoading(true);
+                window.location.href = "/api/auth/google?role=care_seeker";
+              }}
               data-testid="button-google-seeker"
             >
               <SiGoogle className="mr-2 h-4 w-4" />
@@ -176,7 +197,13 @@ export default function RegisterPage() {
             <Button
               variant="outline"
               className="w-full"
-              onClick={() => { window.location.href = "/api/auth/google?role=provider"; }}
+              disabled={socialLoading || registerMutation.isPending}
+              onClick={() => {
+                if (authBusy.current) return;
+                authBusy.current = true;
+                setSocialLoading(true);
+                window.location.href = "/api/auth/google?role=provider";
+              }}
               data-testid="button-google-provider"
             >
               <SiGoogle className="mr-2 h-4 w-4" />
@@ -184,6 +211,13 @@ export default function RegisterPage() {
             </Button>
           </div>
           <p className="text-xs text-center text-muted-foreground">Sign up with Google as your role</p>
+          <AppleSignIn role={selectedRole} disabled={socialLoading || registerMutation.isPending || isUploading}
+            onStart={() => {
+              if (authBusy.current) return false;
+              authBusy.current = true;
+              setSocialLoading(true);
+              return true;
+            }} />
 
           <div className="relative">
             <div className="absolute inset-0 flex items-center">
@@ -536,7 +570,7 @@ export default function RegisterPage() {
               <Button
                 type="submit"
                 className="w-full"
-                disabled={registerMutation.isPending || isUploading}
+                disabled={registerMutation.isPending || isUploading || socialLoading}
                 data-testid="button-register"
               >
                 {registerMutation.isPending || isUploading ? (

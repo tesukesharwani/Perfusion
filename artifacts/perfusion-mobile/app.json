@@ -9,6 +9,7 @@
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
+      "usesAppleSignIn": true,
       "supportsTablet": false,
       "bundleIdentifier": "com.perfusion.mobile",
       "associatedDomains": [
@@ -77,6 +78,7 @@
       "favicon": "./assets/images/icon-rounded.png"
     },
     "plugins": [
+      "expo-apple-authentication",
       [
         "expo-router",
         {

@@ -14,11 +14,12 @@ const stubs = {
     export const verifyPassword = async () => !globalThis.__webAccess.badPassword;
     export const isAuthenticated = (_q,_s,n) => n();
     export const createUser = getUserById, updateUserRole = getUserById,
-      getUserByGoogleId = getUserById, createGoogleUser = getUserById,
-      linkGoogleId = getUserById, setVerificationCode = getUserById,
+      createGoogleUser = getUserById, setVerificationCode = getUserById,
       setGooglePasswordSetupCode = getUserById, setGoogleAccountPassword = getUserById,
       consumePasswordResetCode = getUserById, setPasswordAfterRecovery = getUserById,
       verifyEmailCode = getUserById, getRawUserById = getUserById, completeUserProfile = getUserById;
+    export const getUserByGoogleId = async () => null;
+    export const linkGoogleId = async () => { globalThis.__webAccess.linkedGoogle = true; return getUserById(); };
   `,
   "@workspace/db": `
     import {z} from "zod/v4";
@@ -32,7 +33,7 @@ const stubs = {
     export const sendVerificationEmail = async () => true;
   `,
   "../storage": `export const storage = {};`,
-  "passport-google-oauth20": `export class Strategy {}`,
+  "passport-google-oauth20": `export class Strategy { constructor(_options, verify) {globalThis.__googleVerify = verify;} }`,
   "passport": `export default {
     use() {}, serializeUser() {}, deserializeUser() {}, initialize: () => (_q,_s,n) => n(),
     authenticate: (_name, _options, callback) => (req, res, next) => {
@@ -200,4 +201,17 @@ test("a slow tracking database does not delay successful auth responses or redir
     release(); await settle();
     assert.deepEqual(f.writes, [["synthetic", "web"]]);
   }
+});
+
+test("Google email matching never silently links a new Apple account; old linking remains unchanged", async () => {
+  const {f} = fixture();
+  f.account.appleSubject = "synthetic-apple";
+  const profile = { id: "google-new", emails: [{value: f.account.email}], _json: {email_verified: true} };
+  let result;
+  await globalThis.__googleVerify({}, "", "", profile, (error, user) => { result = {error, user}; });
+  assert.ok(result.error); assert.equal(result.user, undefined); assert.equal(f.linkedGoogle, undefined);
+  delete f.account.appleSubject;
+  await globalThis.__googleVerify({}, "", "", profile, (error, user) => { result = {error, user}; });
+  assert.equal(result.error, null); assert.equal(result.user.id, f.account.id);
+  assert.equal(f.linkedGoogle, true);
 });

@@ -24,6 +24,7 @@
     "express": "^5.2.1",
     "express-session": "^1.19.0",
     "firebase-admin": "^14.4.0",
+    "jose": "^6.2.12",
     "memoizee": "^0.4.17",
     "multer": "^2.1.1",
     "node-cron": "^4.2.1",
