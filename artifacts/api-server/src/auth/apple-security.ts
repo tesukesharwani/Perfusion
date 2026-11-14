@@ -22,7 +22,7 @@ export function appleConfig(env = process.env): AppleConfig | null {
     APPLE_IOS_CLIENT_ID: iosClientId, APPLE_SERVICE_ID: serviceId,
     APPLE_REDIRECT_URI: redirectUri } = env;
   if (!teamId || !/^[A-Z0-9]{10}$/.test(teamId) || !keyId ||
-      !/^[A-Z0-9]{10}$/.test(keyId) || !rawKey || iosClientId !== "com.perfusion.mobile") return null;
+      !/^[A-Z0-9]{10}$/.test(keyId) || !rawKey || iosClientId !== "com.perfusion.workspace") return null;
   const privateKey = rawKey.replace(/\\n/g, "\n");
   if (!privateKey.includes("-----BEGIN PRIVATE KEY-----")) return null;
   try {
