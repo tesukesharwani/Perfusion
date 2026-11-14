@@ -33,10 +33,13 @@ Read `apple-sign-in-audit.md` for the pre-change audit and
 - Normal Expo JavaScript/Hermes export succeeded for **iOS, Android and Web**.
   Native Apple module marker is present only in iOS output, absent from Android
   and Web outputs. This is not an installed-native build test.
-- Expo configuration introspection confirms bundle ID `com.perfusion.mobile`,
+- Historical Expo configuration introspection reported bundle ID `com.perfusion.mobile`,
   `usesAppleSignIn: true`, `com.apple.developer.applesignin: ["Default"]` and
   mixed localizations. No native directories were regenerated. A clean native
-  build/provisioning check remains unverified.
+  build/provisioning check remains unverified. The current iOS Bundle ID was
+  subsequently corrected to the confirmed existing App Store identity,
+  `com.perfusion.workspace`; the checks above were not rerun as part of this
+  documentation correction.
 - API/Web/Mobile workflows start. Live development availability returns all false;
   unconfigured native submission returns 503. Diff whitespace check passes.
 

@@ -33,13 +33,13 @@ const resolver = createLocalJWKSet({ keys: [jwk] });
 async function token(claims = {}, options = {}) {
   return new SignJWT({ sub: "subject", nonce: "nonce", email: "relay@privaterelay.appleid.com", email_verified: true, ...claims })
     .setProtectedHeader({ alg: "RS256", kid: "test-key" })
-    .setIssuer(options.issuer ?? api.appleIssuer).setAudience(options.audience ?? "com.perfusion.mobile")
+    .setIssuer(options.issuer ?? api.appleIssuer).setAudience(options.audience ?? "com.perfusion.workspace")
     .setIssuedAt().setExpirationTime(options.exp ?? "5m").sign(options.key ?? keys.privateKey);
 }
 
 test("Apple verifier checks real signatures, issuer, platform audience, expiry and nonce", async () => {
   const jwt = await token();
-  assert.equal((await api.verifyAppleIdentity(jwt, "com.perfusion.mobile", "nonce", resolver)).sub, "subject");
+  assert.equal((await api.verifyAppleIdentity(jwt, "com.perfusion.workspace", "nonce", resolver)).sub, "subject");
   const wrongKeys = await generateKeyPair("RS256");
   for (const bad of [
     await token({}, { issuer: "https://attacker.invalid" }),
@@ -47,16 +47,16 @@ test("Apple verifier checks real signatures, issuer, platform audience, expiry a
     await token({}, { exp: "-1s" }),
     await token({}, { key: wrongKeys.privateKey }),
     await token({ nonce: "other" }), await token({ sub: "" }), "malformed",
-  ]) await assert.rejects(api.verifyAppleIdentity(bad, "com.perfusion.mobile", "nonce", resolver));
+  ]) await assert.rejects(api.verifyAppleIdentity(bad, "com.perfusion.workspace", "nonce", resolver));
   const unsigned = `${Buffer.from('{"alg":"none"}').toString("base64url")}.${Buffer.from('{"sub":"subject"}').toString("base64url")}.`;
-  await assert.rejects(api.verifyAppleIdentity(unsigned, "com.perfusion.mobile", "nonce", resolver));
+  await assert.rejects(api.verifyAppleIdentity(unsigned, "com.perfusion.workspace", "nonce", resolver));
 });
 
 const privateKey = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).privateKey
   .export({ type: "pkcs8", format: "pem" });
 const configEnv = {
   APPLE_TEAM_ID: "ABCDEFGHIJ", APPLE_KEY_ID: "KLMNOPQRST", APPLE_PRIVATE_KEY: privateKey,
-  APPLE_IOS_CLIENT_ID: "com.perfusion.mobile", APPLE_SERVICE_ID: "test.fixture.service",
+  APPLE_IOS_CLIENT_ID: "com.perfusion.workspace", APPLE_SERVICE_ID: "test.fixture.service",
   APPLE_REDIRECT_URI: "https://fixture.invalid/api/auth/apple/callback",
 };
 test("configuration is fail-closed and never derives redirects from a request host", () => {
@@ -238,7 +238,7 @@ test("native success validates both Apple tokens, rotates session, retains saved
   globalThis.fetch = async (url, options) => {
     if (String(url) === `${api.appleIssuer}/auth/keys`) return new Response(JSON.stringify({ keys: [jwk] }), { status: 200 });
     assert.equal(String(url), `${api.appleIssuer}/auth/token`);
-    assert.equal(options.body.get("client_id"), "com.perfusion.mobile");
+    assert.equal(options.body.get("client_id"), "com.perfusion.workspace");
     assert.equal(options.body.has("redirect_uri"), false);
     return new Response(JSON.stringify({ id_token: jwt }), { status: 200 });
   };

@@ -31,7 +31,7 @@ primary `https://perfusionhealth.com`, also `https://www.perfusionhealth.com` an
 Do not register a Replit preview domain.
 
 1. In Certificates, Identifiers & Profiles, open the existing explicit App ID
-   **com.perfusion.mobile**. Enable **Sign in with Apple** and configure it as the
+   **com.perfusion.workspace**. Enable **Sign in with Apple** and configure it as the
    primary App ID for this sign-in group. Do not create a new bundle identifier.
 2. Create/select a **Services ID** for the separate website. Its actual identifier
    must be chosen/confirmed in the Portal; none is invented by this implementation.
@@ -61,7 +61,7 @@ source, app.json, EXPO_PUBLIC_* or a browser bundle:
 | APPLE_TEAM_ID | Actual 10-character Apple Developer Team ID |
 | APPLE_KEY_ID | Actual 10-character Sign in with Apple Key ID |
 | APPLE_PRIVATE_KEY | Matching PKCS#8 `.p8` contents (real newlines or escaped `\n`) |
-| APPLE_IOS_CLIENT_ID | `com.perfusion.mobile` |
+| APPLE_IOS_CLIENT_ID | `com.perfusion.workspace` |
 | APPLE_SERVICE_ID | Actual registered Services ID from step 2 |
 | APPLE_REDIRECT_URI | `https://perfusionhealth.com/api/auth/apple/callback` |
 

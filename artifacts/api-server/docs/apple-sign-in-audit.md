@@ -32,7 +32,9 @@ an untested second browser handoff is not needed to preserve existing Android.
 ## Configuration evidence
 
 - Expo SDK ~54.0.37, React Native 0.81.5; installed compatibility manifest selects
-  expo-apple-authentication ~8.0.8. Existing iOS ID: `com.perfusion.mobile`.
+  expo-apple-authentication ~8.0.8. The original audit observed the checked-in iOS
+  ID `com.perfusion.mobile`; the subsequently confirmed existing App Store Connect
+  Bundle ID and Apple Developer App ID are `com.perfusion.workspace`.
 - Six proposed APPLE_* keys were absent in the workspace when audited. No secret
   values were read. Portal configuration remains unverified.
 - Deployment metadata returned public primary `https://perfusionhealth.com`;
