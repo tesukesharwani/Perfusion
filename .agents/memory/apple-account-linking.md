@@ -18,3 +18,14 @@ or a separately approved authenticated linking feature. Do not enable Android
 Apple sign-in until its separate browser handoff has been implemented and
 verified. Platform configuration and live-device success must be reported
 separately from synthetic tests.
+
+The user confirmed that the existing App Store Connect iOS app and Apple
+Developer App ID use `com.perfusion.workspace`, not `com.perfusion.mobile`.
+
+**Why:** The established Apple app identity must be preserved; an Android package
+name or a checked-in Expo value does not establish the existing iOS store identity.
+
+**How to apply:** Treat `com.perfusion.workspace` as the user-confirmed iOS
+identity when planning Apple configuration. Inspect current build configuration
+and server audience restrictions for mismatches before claiming setup is ready.
+Do not change the Android package to match iOS.
