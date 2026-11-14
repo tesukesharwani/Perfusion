@@ -285,3 +285,17 @@ mtime_ms = 1792830487466
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/e33b9855-c850-4f26-bf31-1766381062e4/708011e2-650c-472b-8c36-db3f2138f7a4"
 storage_version_token = "1792830499969036"
 content_type = "image/png"
+
+[[outputs]]
+id = "61JE8at9bYeqkMtzw0h4j"
+uri = "file://.local/apple-consultation-visibility-audit.md"
+type = "text"
+title = "Apple consultation visibility audit"
+description = "Read-only report: 15 sections, 14 possible causes, evidence limits and a safeguarded correction plan."
+logical_id = "dd984fed-1330-4c69-ac29-1e3dd2d9600c"
+content_hash = "sha256:2058e1c35af934bf4d8f654d7e4fa6569a1a1def2ebee069a190ae705d9aa2f7"
+size = 30805
+mtime_ms = 1794674075308
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/dd984fed-1330-4c69-ac29-1e3dd2d9600c/29c71948-4365-49b2-92fe-b682c552d74e"
+storage_version_token = "1794674086735579"
+content_type = "text/markdown"
