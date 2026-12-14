@@ -3,6 +3,7 @@ import { getListMissedCallsQueryKey, useListMissedCalls, useMarkMissedCallRead }
 import { PhoneMissed } from "lucide-react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
+import { useAdaptivePollInterval } from "@/hooks/use-adaptive-poll-interval";
 import { useToast } from "@/hooks/use-toast";
 import { getCallbackInstallationId } from "@/lib/callback-device";
 import { Button } from "@/components/ui/button";
@@ -27,12 +28,13 @@ export function MissedCallsMenu() {
   const [, navigate] = useLocation();
   const installationId = user?.role === "care_seeker" ? getCallbackInstallationId() : undefined;
   const params = installationId ? { installationId } : undefined;
+  const pollInterval = useAdaptivePollInterval(15_000, isAuthenticated && !!user?.id);
   const missedCallsQueryKey = [...getListMissedCallsQueryKey(params), user?.id];
   const { data, isError } = useListMissedCalls(params, {
     query: {
       queryKey: missedCallsQueryKey,
       enabled: isAuthenticated && !!user?.id,
-      refetchInterval: 15000,
+      refetchInterval: pollInterval,
       refetchOnWindowFocus: true,
       staleTime: 0,
     },

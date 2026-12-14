@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useAdaptivePollInterval } from "@/hooks/use-adaptive-poll-interval";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   getBookingPatientRecord,
@@ -289,11 +290,12 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
     return () => URL.revokeObjectURL(objectUrl);
   }, [attachFile]);
 
+  const pollInterval = useAdaptivePollInterval(15_000, !!bookingId);
   const caseFileQuery = useGetCaseFile(bookingId, {
     query: {
       enabled: !!bookingId,
       queryKey: getGetCaseFileQueryKey(bookingId),
-      refetchInterval: 15000,
+      refetchInterval: pollInterval,
       refetchOnWindowFocus: true,
     },
   });
@@ -316,14 +318,14 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor || undefined,
     enabled: !!bookingId,
-    refetchInterval: 15000,
+    refetchInterval: pollInterval,
     refetchOnWindowFocus: true,
   });
   const vitalsQuery = useGetCaseFileVitals(bookingId, {
     query: {
       enabled: !!bookingId,
       queryKey: getGetCaseFileVitalsQueryKey(bookingId),
-      refetchInterval: 15000,
+      refetchInterval: pollInterval,
       refetchOnWindowFocus: true,
     },
   });
@@ -331,7 +333,7 @@ export default function ClinicalCaseFile({ bookingId, isConsultantProvider }: { 
     query: {
       enabled: !!bookingId,
       queryKey: getGetCaseFileAdvisoriesQueryKey(bookingId),
-      refetchInterval: 15000,
+      refetchInterval: pollInterval,
       refetchOnWindowFocus: true,
     },
   });

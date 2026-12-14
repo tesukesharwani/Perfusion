@@ -28,6 +28,7 @@ import { getGetCaseFileQueryKey, useGetCaseFile } from "@workspace/api-client-re
 import { AppAlert } from "@/components/AppAlert";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBookingAttachmentUploads, type ChatAttachmentUploadItem } from "@/contexts/BookingAttachmentUploadContext";
+import { useAdaptivePollInterval } from "@/hooks/useAdaptivePollInterval";
 import { useScreenActive } from "@/hooks/useScreenActive";
 import { draftAfterSend } from "@/lib/chat-draft";
 import { ringConsultation } from "@/lib/consultation-call";
@@ -248,11 +249,13 @@ export default function CaseFileScreen() {
     }
   };
 
+  const caseFilePollInterval = useAdaptivePollInterval(15_000, !!bookingId && screenActive);
+
   const aggregate = useGetCaseFile<CaseFileAggregate>(bookingId, {
     query: {
       queryKey: getGetCaseFileQueryKey(bookingId),
       enabled: !!bookingId && screenActive,
-      refetchInterval: screenActive ? 15_000 : false,
+      refetchInterval: caseFilePollInterval,
       select: (record) => historyMode ? {
         ...record,
         capabilities: {
@@ -274,19 +277,19 @@ export default function CaseFileScreen() {
     queryKey: ["case-file-messages", bookingId],
     queryFn: () => requestJson(`/api/bookings/${bookingId}/case-file/messages?limit=100`),
     enabled: !!bookingId && screenActive,
-    refetchInterval: screenActive ? 15_000 : false,
+    refetchInterval: caseFilePollInterval,
   });
   const vitals = useQuery<Vital[]>({
     queryKey: ["case-file-vitals", bookingId],
     queryFn: () => requestJson(`/api/bookings/${bookingId}/case-file/vitals`),
     enabled: !!bookingId && screenActive,
-    refetchInterval: screenActive ? 15_000 : false,
+    refetchInterval: caseFilePollInterval,
   });
   const advisories = useQuery<Advisory[]>({
     queryKey: ["case-file-advisories", bookingId],
     queryFn: () => requestJson(`/api/bookings/${bookingId}/case-file/advisories`),
     enabled: !!bookingId && screenActive,
-    refetchInterval: screenActive ? 15_000 : false,
+    refetchInterval: caseFilePollInterval,
   });
 
   const sendMessage = useMutation({

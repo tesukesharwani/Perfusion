@@ -10,6 +10,7 @@ import {
 import type { PortalNotification } from "@workspace/api-client-react";
 import { Bell, BellRing, PhoneMissed, RefreshCw } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { useAdaptivePollInterval } from "@/hooks/use-adaptive-poll-interval";
 import { useToast } from "@/hooks/use-toast";
 import {
   DropdownMenu,
@@ -44,11 +45,12 @@ export function PortalNotificationsMenu({ bookingId, compact = false }: PortalNo
     () => [...getGetPortalNotificationsQueryKey(params), user?.id],
     [params, user?.id],
   );
+  const pollInterval = useAdaptivePollInterval(30_000, isAuthenticated && !!user?.id);
   const notificationsQuery = useGetPortalNotifications(params, {
     query: {
       queryKey: notificationsKey,
       enabled: isAuthenticated && !!user?.id,
-      refetchInterval: 30_000,
+      refetchInterval: pollInterval,
       refetchOnWindowFocus: true,
       staleTime: 10_000,
     },

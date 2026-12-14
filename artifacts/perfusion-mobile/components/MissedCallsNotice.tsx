@@ -9,6 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useColors } from "@/hooks/useColors";
+import { useAdaptivePollInterval } from "@/hooks/useAdaptivePollInterval";
 import { getPushDeviceId } from "@/lib/push-device";
 import { loginDiagnostic } from "@/lib/ios-login-diagnostics";
 
@@ -26,13 +27,14 @@ export function useMissedCallInbox(userId: string | undefined, active: boolean) 
   loginDiagnostic("missed.installation.end");
   const params = installation.data ? { installationId: installation.data } : undefined;
   loginDiagnostic("missed.query.begin");
+  const pollInterval = useAdaptivePollInterval(15_000, !!userId && !!installation.data && active);
   const queryKey = [...getListMissedCallsQueryKey(params), userId];
   const query = useListMissedCalls(params, {
     request,
     query: {
       queryKey,
       enabled: !!userId && !!installation.data && active,
-      refetchInterval: active ? 15_000 : false,
+      refetchInterval: pollInterval,
       staleTime: 0,
     },
   });

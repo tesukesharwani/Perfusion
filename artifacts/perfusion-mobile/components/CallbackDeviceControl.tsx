@@ -10,6 +10,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View
 
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { useAdaptivePollInterval } from "@/hooks/useAdaptivePollInterval";
 import { useScreenActive } from "@/hooks/useScreenActive";
 import { getPushDeviceId } from "@/lib/push-device";
 import { designTokens } from "@/constants/designTokens";
@@ -27,12 +28,13 @@ export function CallbackDeviceControl({ iconStyle, missedCalls }: { iconStyle: S
     queryFn: getPushDeviceId,
     staleTime: Infinity,
   });
+  const pollInterval = useAdaptivePollInterval(15_000, open && active);
   const queryKey = [...getListProviderRingingDevicesQueryKey(), user?.id];
   const devices = useListProviderRingingDevices({
     query: {
       queryKey,
       enabled: user?.role === "provider" && active,
-      refetchInterval: open && active ? 15_000 : false,
+      refetchInterval: pollInterval,
       staleTime: 0,
     },
   });

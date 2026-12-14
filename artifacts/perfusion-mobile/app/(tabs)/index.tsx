@@ -28,9 +28,11 @@ import { useColors } from "@/hooks/useColors";
 import { BRAND_GRADIENT, designTokens } from "@/constants/designTokens";
 import { cardShadow } from "@/constants/nativeShadows";
 import { Booking, isSeekerRole } from "@/lib/mobile-models";
+import { useAdaptivePollInterval } from "@/hooks/useAdaptivePollInterval";
 import { loginDiagnostic, recordLoginLifecycle } from "@/lib/ios-login-diagnostics";
 
 function useConsultations(role?: string, userId?: string, active = true) {
+  const pollInterval = useAdaptivePollInterval(15_000, active);
   return useQuery<Booking[]>({
     queryKey: ["consultations", role, userId],
     queryFn: async ({ signal }) => {
@@ -45,7 +47,7 @@ function useConsultations(role?: string, userId?: string, active = true) {
       return response.json();
     },
     enabled: !!role && active,
-    refetchInterval: active ? 15_000 : false,
+    refetchInterval: pollInterval,
     refetchOnWindowFocus: true,
   });
 }
@@ -72,6 +74,7 @@ export default function DashboardScreen() {
   const queryClient = useQueryClient();
   const seeker = isSeekerRole(user?.role);
   const screenActive = useScreenActive();
+  const reminderPollInterval = useAdaptivePollInterval(15_000, seeker && screenActive);
   const missedCalls = useMissedCallInbox(user?.id, screenActive);
   const consultations = useConsultations(user?.role, user?.id, screenActive);
   if (consultations.isError) loginDiagnostic("dashboard.query.failed");
@@ -89,7 +92,7 @@ export default function DashboardScreen() {
       if (!response.ok) throw new Error(body.message || "Unable to load due callback confirmations.");
       return body as Array<{ bookingId: string; patientName: string; deviceName: string | null; dueAt: string | null }>;
     },
-    refetchInterval: screenActive ? 15_000 : false,
+    refetchInterval: reminderPollInterval,
   });
   loginDiagnostic("dashboard.process.begin");
   if (consultations.data !== undefined) loginDiagnostic("dashboard.data.begin");

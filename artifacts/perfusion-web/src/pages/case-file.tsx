@@ -18,6 +18,7 @@ import {
 } from "@workspace/api-client-react";
 import { useCallEvents, CallEvent } from "@/hooks/use-call-events";
 import { useAuth } from "@/hooks/use-auth";
+import { useAdaptivePollInterval } from "@/hooks/use-adaptive-poll-interval";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -85,11 +86,12 @@ export default function CaseFilePage() {
     && new URLSearchParams(window.location.search).get("history") === "1";
   const clinicalParticipant = user?.role === "care_seeker"
     || (user?.role === "provider" && providerQuery.data?.type === "consultant");
+  const clinicalPollInterval = useAdaptivePollInterval(15_000, !!bookingId && clinicalParticipant && !requestedHistory);
   const clinicalBooking = useGetCaseFile(bookingId || "", {
     query: {
       enabled: !!bookingId && clinicalParticipant && !requestedHistory,
       queryKey: getGetCaseFileQueryKey(bookingId || ""),
-      refetchInterval: 15000,
+      refetchInterval: clinicalPollInterval,
       refetchOnWindowFocus: true,
     },
   });
@@ -140,11 +142,12 @@ function LegacyCaseFilePage() {
     : `${historyBasePath}${historyPatientId ? `/${encodeURIComponent(historyPatientId)}` : ""}${historyHospitalId ? `?hospitalAccountId=${encodeURIComponent(historyHospitalId)}` : ""}`;
 
   // Queries
+  const pollInterval = useAdaptivePollInterval(15_000, !!bookingId);
   const { data: caseFile, isLoading: loadingCaseFile } = useGetCaseFile(bookingId, {
     query: {
       enabled: !!bookingId,
       queryKey: getGetCaseFileQueryKey(bookingId),
-      refetchInterval: 15000,
+      refetchInterval: pollInterval,
       refetchOnWindowFocus: true,
       select: (record) => historyMode ? {
         ...record,
@@ -176,7 +179,7 @@ function LegacyCaseFilePage() {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor || undefined,
     enabled: !!bookingId,
-    refetchInterval: 15000,
+    refetchInterval: pollInterval,
     refetchOnWindowFocus: true
   });
 
@@ -184,7 +187,7 @@ function LegacyCaseFilePage() {
     query: {
       enabled: !!bookingId,
       queryKey: getGetCaseFileVitalsQueryKey(bookingId),
-      refetchInterval: 15000,
+      refetchInterval: pollInterval,
       refetchOnWindowFocus: true
     }
   });
@@ -193,7 +196,7 @@ function LegacyCaseFilePage() {
     query: {
       enabled: !!bookingId,
       queryKey: getGetCaseFileAdvisoriesQueryKey(bookingId),
-      refetchInterval: 15000,
+      refetchInterval: pollInterval,
       refetchOnWindowFocus: true
     }
   });

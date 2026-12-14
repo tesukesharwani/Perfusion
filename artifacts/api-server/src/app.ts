@@ -5,6 +5,7 @@ import path from "path";
 import fs from "fs";
 import { setupAuth } from "./auth";
 import { createResponseCompressionMiddleware } from "./lib/compression";
+import { conditionalCatalogCacheMiddleware } from "./lib/conditional-etag";
 import { logger } from "./lib/logger";
 import healthRouter from "./routes/health";
 import { registerPlatformAccessRoutes } from "./services/platform-access";
@@ -39,6 +40,7 @@ app.use(cors({
 }));
 
 app.use(createResponseCompressionMiddleware());
+app.use(conditionalCatalogCacheMiddleware);
 
 // Parse JSON with rawBody capture for webhook verification
 declare module "http" {
