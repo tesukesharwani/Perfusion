@@ -35,6 +35,7 @@ import {
   pickCaseFileAttachment,
 } from "@/lib/case-file-attachments";
 import { prepareBookingAttachment } from "@/lib/booking-image-optimization";
+import { formatAttachmentSize, type ImageUploadQualityMode } from "@/lib/image-optimization-policy";
 import { isSeekerRole } from "@/lib/mobile-models";
 import { safeApiErrorMessage } from "@/lib/safe-api-error";
 import { PatientRegistrySelector } from "@/components/PatientRegistrySelector";
@@ -171,6 +172,7 @@ export default function NewConsultationScreen() {
   const [allergyNotSpecified, setAllergyNotSpecified] = useState(true);
   const [reportFiles, setReportFiles] = useState<AttachmentDraft[]>([]);
   const [chartFiles, setChartFiles] = useState<AttachmentDraft[]>([]);
+  const [imageUploadMode, setImageUploadMode] = useState<ImageUploadQualityMode>("original");
   const [preparingAttachments, setPreparingAttachments] = useState(false);
   const [selectedCallbackDeviceId, setSelectedCallbackDeviceId] = useState<string | null>(null);
   const [selectedRegistryPatient, setSelectedRegistryPatient] = useState<RegistryPatient | null>(null);
@@ -305,7 +307,7 @@ export default function NewConsultationScreen() {
         includeCaptureTime: true,
       });
       if (!pickedFile) return;
-      const file = await prepareBookingAttachment(pickedFile);
+      const file = await prepareBookingAttachment(pickedFile, { mode: imageUploadMode });
       const addFile = (current: AttachmentDraft[]) => current.some((existing) =>
         existing.uri === file.uri || (existing.name === file.name && existing.size === file.size)
       ) ? current : [...current, file];
@@ -640,6 +642,57 @@ export default function NewConsultationScreen() {
           <Input multiline label="Examination" value={form.examination} placeholder="Physical examination findings, vitals, systemic examination…" onChangeText={(value) => update("examination", value)} />
           <Input multiline label="Investigations" value={form.investigations} placeholder="Lab results, imaging findings, ECG…" onChangeText={(value) => update("investigations", value)} />
           <Input multiline label="Provisional Diagnosis" value={form.provisionalDiagnosis} onChangeText={(value) => update("provisionalDiagnosis", value)} />
+          <View style={{ gap: 6 }}>
+            <Text style={{ color: palette.mutedForeground, fontSize: 12, fontFamily: "Inter_500Medium" }}>
+              Image upload quality
+            </Text>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <Pressable
+                onPress={() => setImageUploadMode("original")}
+                accessibilityRole="button"
+                accessibilityState={{ selected: imageUploadMode === "original" }}
+                testID="upload-mode-original"
+                style={{
+                  flex: 1,
+                  paddingVertical: 8,
+                  paddingHorizontal: 10,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: imageUploadMode === "original" ? palette.primary : palette.border,
+                  backgroundColor: imageUploadMode === "original" ? `${palette.primary}14` : palette.card,
+                }}
+              >
+                <Text style={{ fontSize: 12, fontFamily: "Inter_600SemiBold", color: imageUploadMode === "original" ? palette.primary : palette.foreground }}>
+                  Original Quality
+                </Text>
+                <Text style={{ fontSize: 10, color: palette.mutedForeground, marginTop: 1 }}>
+                  Best for ECG & radiology
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setImageUploadMode("fast")}
+                accessibilityRole="button"
+                accessibilityState={{ selected: imageUploadMode === "fast" }}
+                testID="upload-mode-fast"
+                style={{
+                  flex: 1,
+                  paddingVertical: 8,
+                  paddingHorizontal: 10,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: imageUploadMode === "fast" ? palette.primary : palette.border,
+                  backgroundColor: imageUploadMode === "fast" ? `${palette.primary}14` : palette.card,
+                }}
+              >
+                <Text style={{ fontSize: 12, fontFamily: "Inter_600SemiBold", color: imageUploadMode === "fast" ? palette.primary : palette.foreground }}>
+                  Fast Upload
+                </Text>
+                <Text style={{ fontSize: 10, color: palette.mutedForeground, marginTop: 1 }}>
+                  Smaller files on slow internet
+                </Text>
+              </Pressable>
+            </View>
+          </View>
           <View style={styles.uploadRow}>
             <UploadPrompt
               label="Upload Reports"
@@ -657,12 +710,19 @@ export default function NewConsultationScreen() {
           {(reportFiles.length > 0 || chartFiles.length > 0) && (
             <View style={styles.fileList}>
               {[...reportFiles.map((file, index) => ({ file, kind: "report" as const, index })),
-                ...chartFiles.map((file, index) => ({ file, kind: "chart" as const, index }))].map(({ file, kind, index }) => (
+                ...chartFiles.map((file, index) => ({ file, kind: "chart" as const, index }))].map(({ file, kind, index }) => {
+                const sizeLabel = formatAttachmentSize(file.size);
+                const metaParts = [
+                  kind === "report" ? "Report" : "Treatment chart",
+                  ...(sizeLabel ? [sizeLabel] : []),
+                  ...(file.uploadQualityMode === "fast" ? ["Fast upload"] : []),
+                ];
+                return (
                 <View key={`${kind}-${file.uri}`} style={[styles.selectedFile, { backgroundColor: palette.card, borderColor: palette.border }]}>
                   <Feather name={kind === "report" ? "file-text" : "clipboard"} size={15} color={palette.primary} />
                   <View style={{ flex: 1 }}>
                     <Text numberOfLines={1} style={[styles.selectedFileName, { color: palette.foreground }]}>{file.name}</Text>
-                    <Text style={[styles.selectedFileMeta, { color: palette.mutedForeground }]}>{kind === "report" ? "Report" : "Treatment chart"}</Text>
+                    <Text style={[styles.selectedFileMeta, { color: palette.mutedForeground }]}>{metaParts.join(" · ")}</Text>
                   </View>
                   <Pressable
                     onPress={() => kind === "report"
@@ -674,7 +734,7 @@ export default function NewConsultationScreen() {
                     <Feather name="x" size={17} color={palette.mutedForeground} />
                   </Pressable>
                 </View>
-              ))}
+              );})}
             </View>
           )}
           <Text style={[styles.patientIdNote, { color: palette.mutedForeground }]}>Selected files are added to the private Case File after the booking is created.</Text>

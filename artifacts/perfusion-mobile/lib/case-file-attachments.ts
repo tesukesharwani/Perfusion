@@ -8,7 +8,9 @@ import { Platform } from "react-native";
 import type { CaseFileAdvisorySubmissionInput } from "@workspace/api-client-react";
 
 import { getBaseUrl, getStoredCookie } from "@/hooks/useApi";
+import type { ImageUploadQualityMode } from "./image-optimization-policy";
 import type { Advisory, CaseFileMessage } from "./mobile-models";
+import { fetchWithTimeout, FILE_TRANSFER_TIMEOUT_MS } from "./request-timeout";
 import { safeApiErrorMessage } from "./safe-api-error";
 
 export type AttachmentSource = "camera" | "photo_gallery" | "document" | "video_camera" | "video_gallery";
@@ -18,6 +20,9 @@ export type AttachmentDraft = {
   name: string;
   mimeType: string;
   size?: number;
+  width?: number;
+  height?: number;
+  uploadQualityMode?: ImageUploadQualityMode;
   source: AttachmentSource;
   webFile?: globalThis.File;
   durationSeconds?: number;
@@ -153,6 +158,8 @@ export async function pickCaseFileAttachment(source: AttachmentSource, options: 
       name: `clinical-photo-${Date.now()}.jpg`,
       mimeType: "image/jpeg",
       size: options.allowPreCompression ? new ExpoFile(converted.uri).size : undefined,
+      width: converted.width ?? asset.width,
+      height: converted.height ?? asset.height,
       source,
       capturedAt: options.includeCaptureTime ? captureTimeFromExif(asset.exif) : undefined,
     }, options.allowPreCompression);
@@ -162,6 +169,8 @@ export async function pickCaseFileAttachment(source: AttachmentSource, options: 
     name: asset.fileName || (video ? `clinical-video-${Date.now()}.mp4` : `clinical-photo-${Date.now()}.jpg`),
     mimeType: asset.mimeType || (video ? "video/mp4" : "image/jpeg"),
     size: asset.fileSize,
+    width: !video ? asset.width : undefined,
+    height: !video ? asset.height : undefined,
     webFile: asset.file,
     source,
     durationSeconds: video && asset.duration ? asset.duration / 1000 : undefined,
@@ -218,12 +227,17 @@ export async function uploadCaseFileAttachment(
   form.append("category", category);
   if (draft.capturedAt) form.append("capturedAt", draft.capturedAt);
   const cookie = await getStoredCookie();
-  const response = await expoFetch(`${getBaseUrl()}/api/bookings/${encodeURIComponent(bookingId)}/case-file/attachments`, {
-    method: "POST",
-    credentials: "include",
-    headers: { "X-Mobile-Client": "1", ...(cookie ? { Cookie: cookie } : {}) },
-    body: form,
-  });
+  const response = await fetchWithTimeout(
+    `${getBaseUrl()}/api/bookings/${encodeURIComponent(bookingId)}/case-file/attachments`,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: { "X-Mobile-Client": "1", ...(cookie ? { Cookie: cookie } : {}) },
+      body: form,
+    },
+    FILE_TRANSFER_TIMEOUT_MS,
+    expoFetch as unknown as typeof fetch,
+  );
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
     const message = body && typeof body === "object"
@@ -259,7 +273,7 @@ export async function submitCaseFileAdvisory(
   }
 
   const cookie = await getStoredCookie();
-  const response = await expoFetch(
+  const response = await fetchWithTimeout(
     `${getBaseUrl()}/api/bookings/${encodeURIComponent(bookingId)}/case-file/advisories/submit`,
     {
       method: "POST",
@@ -267,6 +281,8 @@ export async function submitCaseFileAdvisory(
       headers: { "X-Mobile-Client": "1", ...(cookie ? { Cookie: cookie } : {}) },
       body: form,
     },
+    FILE_TRANSFER_TIMEOUT_MS,
+    expoFetch as unknown as typeof fetch,
   );
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
