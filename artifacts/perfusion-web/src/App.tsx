@@ -58,6 +58,7 @@ import AdminDiagnosticsPage from "@/pages/admin/diagnostics";
 import AdminAgreementsPage from "@/pages/admin/agreements";
 import AdminAppointmentsPage from "@/pages/admin/appointments";
 import { AgreementGate } from "@/components/agreement-gate";
+import { NetworkStatusBanner } from "@/components/network-status-banner";
 import { PlatformAccessGate } from "@/components/platform-access-gate";
 import CaseFilePage from "@/pages/case-file";
 import PatientsPage from "@/pages/patients";
@@ -179,6 +180,7 @@ function App() {
                     <Router />
                   </PlatformAccessGate>
                 </AgreementGate>
+                <NetworkStatusBanner />
                 <Toaster />
               </CallProvider>
             </WouterRouter>

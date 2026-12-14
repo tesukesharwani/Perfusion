@@ -39,6 +39,8 @@ import { getBaseUrl, getStoredCookie } from "@/hooks/useApi";
 import { getPushDeviceId } from "@/lib/push-device";
 import { useIsInPiPMode } from "@/lib/stream-pip";
 import { AppAlert } from "@/components/AppAlert";
+import { NetworkStatusBanner } from "@/components/NetworkStatusBanner";
+import { NetworkProvider } from "@/contexts/NetworkContext";
 import { IOSLoginDiagnosticGate } from "@/components/IOSLoginDiagnosticGate";
 import { iosLoginDiagnosticsEnabled, loginDiagnostic, recordRootNavigation } from "@/lib/ios-login-diagnostics";
 import { navigationDiagnosticCategory, type NavigationDiagnosticReason } from "@/lib/ios-login-diagnostics.types";
@@ -539,18 +541,21 @@ function NormalRootLayout() {
         <ThemedSystemChrome />
         <ErrorBoundary>
           <QueryClientProvider client={queryClient}>
-            <GestureHandlerRootView style={{ flex: 1 }}>
-              <KeyboardProvider>
-                <AuthProvider>
-                  <BookingAttachmentUploadProvider>
-                    <CallProvider>
-                      <RootLayoutNav fontsReady={fontsReady} />
-                      <AppAlertHost />
-                    </CallProvider>
-                  </BookingAttachmentUploadProvider>
-                </AuthProvider>
-              </KeyboardProvider>
-            </GestureHandlerRootView>
+            <NetworkProvider>
+              <GestureHandlerRootView style={{ flex: 1 }}>
+                <KeyboardProvider>
+                  <AuthProvider>
+                    <BookingAttachmentUploadProvider>
+                      <CallProvider>
+                        <RootLayoutNav fontsReady={fontsReady} />
+                        <NetworkStatusBanner />
+                        <AppAlertHost />
+                      </CallProvider>
+                    </BookingAttachmentUploadProvider>
+                  </AuthProvider>
+                </KeyboardProvider>
+              </GestureHandlerRootView>
+            </NetworkProvider>
           </QueryClientProvider>
         </ErrorBoundary>
       </SafeAreaProvider>

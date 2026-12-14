@@ -9,7 +9,7 @@ import React, {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState, Platform } from "react-native";
 import { router } from "expo-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { onlineManager, useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { AppAlert } from "@/components/AppAlert";
@@ -176,7 +176,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   }, [user?.id]);
 
   const checkIncomingCall = useCallback(async () => {
-    if (!user?.id || AppState.currentState !== "active" || incomingCheckInFlightRef.current) return;
+    if (!user?.id || AppState.currentState !== "active" || !onlineManager.isOnline() || incomingCheckInFlightRef.current) return;
     const epoch = accountEpochRef.current;
     const controller = new AbortController();
     incomingCheckInFlightRef.current = controller;
@@ -259,9 +259,15 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       if (state === "active") resume();
       else stop();
     });
+    const unsubscribeOnline = onlineManager.subscribe((isOnline) => {
+      if (isOnline && AppState.currentState === "active") {
+        void checkIncomingCall();
+      }
+    });
     return () => {
       stop();
       appState.remove();
+      unsubscribeOnline();
     };
   }, [checkIncomingCall, user?.id]);
 
