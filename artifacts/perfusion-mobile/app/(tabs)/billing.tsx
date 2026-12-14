@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
-import { useQuery } from "@tanstack/react-query";
-import React from "react";
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import React, { useMemo } from "react";
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/contexts/AuthContext";
@@ -28,21 +28,51 @@ type Invoice = BillingRecord & {
   patientPricingSnapshot?: { category: "first" | "follow_up"; customerCharge: string } | null;
 };
 
+const BILLING_PAGE_SIZE = 25;
+
+type PaginatedInvoices = {
+  items: Invoice[];
+  nextCursor: string | null;
+  hasMore: boolean;
+};
+
 export default function BillingScreen() {
   const palette = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const seeker = isSeekerRole(user?.role);
-  const query = useQuery<Invoice[]>({
-    queryKey: ["mobile-billing", user?.role],
-    queryFn: async () => {
-      const response = await apiFetch(seeker ? "/api/billing/my-invoices" : "/api/billing/provider-earnings");
+  const query = useInfiniteQuery<PaginatedInvoices>({
+    queryKey: ["mobile-billing-paginated", user?.role],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) => {
+      const base = seeker ? "/api/billing/my-invoices" : "/api/billing/provider-earnings";
+      const params = new URLSearchParams({ limit: String(BILLING_PAGE_SIZE) });
+      if (typeof pageParam === "string" && pageParam) params.set("cursor", pageParam);
+      const response = await apiFetch(`${base}?${params.toString()}`);
       if (!response.ok) throw new Error("Unable to load billing");
-      return response.json();
+      const data = await response.json();
+      if (Array.isArray(data)) {
+        return { items: data as Invoice[], nextCursor: null, hasMore: false };
+      }
+      return data as PaginatedInvoices;
     },
+    getNextPageParam: (lastPage) => (lastPage.hasMore && lastPage.nextCursor ? lastPage.nextCursor : undefined),
     enabled: !!user?.role,
   });
-  const items = Array.isArray(query.data) ? query.data : [];
+  const items = useMemo(() => {
+    const pages = query.data?.pages ?? [];
+    const seen = new Set<string>();
+    const merged: Invoice[] = [];
+    for (const page of pages) {
+      for (const item of page.items) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          merged.push(item);
+        }
+      }
+    }
+    return merged;
+  }, [query.data]);
   const completed = items.filter((item) => ["paid", "completed"].includes((item.status || "").toLowerCase())).length;
   const earnings = summarizeEntitlements(items);
 
@@ -87,6 +117,21 @@ export default function BillingScreen() {
           </View>
         ))}
       </View>
+      {query.hasNextPage && (
+        <Pressable
+          onPress={() => void query.fetchNextPage()}
+          disabled={query.isFetchingNextPage}
+          accessibilityRole="button"
+          testID="load-more-billing"
+          style={[styles.loadMoreBtn, { backgroundColor: palette.card, borderColor: palette.border }]}
+        >
+          {query.isFetchingNextPage ? (
+            <ActivityIndicator size="small" color={palette.primary} />
+          ) : (
+            <Text style={[styles.loadMoreText, { color: palette.primary }]}>Load more records</Text>
+          )}
+        </Pressable>
+      )}
     </ScrollView>
   );
 }
@@ -120,4 +165,6 @@ const styles = StyleSheet.create({
   empty: { alignItems: "center", paddingVertical: 52, paddingHorizontal: 20, gap: 8 },
   emptyTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
   emptyText: { fontSize: 12, textAlign: "center", fontFamily: "Inter_400Regular" },
+  loadMoreBtn: { marginTop: 12, height: 42, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  loadMoreText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
 });

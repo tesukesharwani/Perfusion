@@ -53,6 +53,12 @@ import { normalizeComorbidities } from "../services/patient-comorbidities";
 import { logger } from "../lib/logger";
 import { createHash, randomUUID } from "crypto";
 import { inspectCaseFileVideo, isCaseFileVideo } from "../services/case-file-video";
+import {
+  paginateOrderedItems,
+  PaginationCursorError,
+  parsePaginationQuery,
+  timestampSortKey,
+} from "../lib/cursor-pagination";
 import { StreamClient } from "@stream-io/node-sdk";
 import { provisionStreamCall, StreamCallProvisioningError } from "../services/stream-call-provisioning";
 import {
@@ -1269,7 +1275,18 @@ export async function registerRoutes(
     // Keep HTTP caches from mixing Web and mobile representations of this URL.
     res.vary("X-Mobile-Client");
     try {
-      const allConsultants = await storage.getActiveConsultants();
+      const pagination = parsePaginationQuery(req.query as Record<string, unknown>);
+      const allConsultantsRaw = await storage.getActiveConsultants();
+      const pageMeta = pagination.enabled
+        ? paginateOrderedItems(allConsultantsRaw, {
+            limit: pagination.limit,
+            cursor: pagination.cursor,
+            direction: "asc",
+            getSortKey: (c) => (c.name || "").trim().toLowerCase(),
+            getId: (c) => c.id,
+          })
+        : null;
+      const allConsultants = pageMeta ? pageMeta.items : allConsultantsRaw;
       const defaultMarginSetting = await storage.getPlatformSetting("default_margin_percent");
       const defaultMargin = parseFloat(defaultMarginSetting?.settingValue || "15");
       const mobileClient = req.query.mobile === "1" || Boolean(req.get("X-Mobile-Client"));
@@ -1349,8 +1366,18 @@ export async function registerRoutes(
           } : {}),
         };
       }));
+      if (pageMeta) {
+        return res.json({
+          items: enriched,
+          nextCursor: pageMeta.nextCursor,
+          hasMore: pageMeta.hasMore,
+        });
+      }
       res.json(enriched);
     } catch (error) {
+      if (error instanceof PaginationCursorError) {
+        return res.status(error.status).json({ message: error.message });
+      }
       console.error("Error fetching consultants:", error);
       res.status(500).json({ message: "Failed to fetch consultants" });
     }
@@ -1528,7 +1555,18 @@ export async function registerRoutes(
       if (!userId) {
         return res.status(401).json({ message: "Unauthorized" });
       }
-      const bookings = await storage.getBookingsByUserId(userId);
+      const pagination = parsePaginationQuery(req.query as Record<string, unknown>);
+      const allBookings = await storage.getBookingsByUserId(userId);
+      const pageMeta = pagination.enabled
+        ? paginateOrderedItems(allBookings, {
+            limit: pagination.limit,
+            cursor: pagination.cursor,
+            direction: "desc",
+            getSortKey: (b) => timestampSortKey(b.createdAt),
+            getId: (b) => b.id,
+          })
+        : null;
+      const bookings = pageMeta ? pageMeta.items : allBookings;
       const enriched = await Promise.all(bookings.map(async (b) => {
         if (b.bookingType === "consultation" && b.serviceId) {
           const consultant = await storage.getConsultantById(b.serviceId);
@@ -1559,8 +1597,19 @@ export async function registerRoutes(
         }
         return b;
       }));
-      res.json(enriched.map(withConsultationLifecycle));
+      const payload = enriched.map(withConsultationLifecycle);
+      if (pageMeta) {
+        return res.json({
+          items: payload,
+          nextCursor: pageMeta.nextCursor,
+          hasMore: pageMeta.hasMore,
+        });
+      }
+      res.json(payload);
     } catch (error) {
+      if (error instanceof PaginationCursorError) {
+        return res.status(error.status).json({ message: error.message });
+      }
       console.error("Error fetching bookings:", error);
       res.status(500).json({ message: "Failed to fetch bookings" });
     }
@@ -4149,7 +4198,18 @@ export async function registerRoutes(
       }
       
       // Get only bookings assigned to this provider
-      const bookings = await storage.getBookingsByProviderId(provider.id);
+      const pagination = parsePaginationQuery(req.query as Record<string, unknown>);
+      const allBookings = await storage.getBookingsByProviderId(provider.id);
+      const pageMeta = pagination.enabled
+        ? paginateOrderedItems(allBookings, {
+            limit: pagination.limit,
+            cursor: pagination.cursor,
+            direction: "desc",
+            getSortKey: (b) => timestampSortKey(b.createdAt),
+            getId: (b) => b.id,
+          })
+        : null;
+      const bookings = pageMeta ? pageMeta.items : allBookings;
       
       // Get all provider assignments for lab tests and modalities
       const providerLabTests = await storage.getProviderLabTestsByProvider(provider.id);
@@ -4188,8 +4248,19 @@ export async function registerRoutes(
         };
       }));
       
-      res.json(enrichedBookings.map(withConsultationLifecycle));
+      const payload = enrichedBookings.map(withConsultationLifecycle);
+      if (pageMeta) {
+        return res.json({
+          items: payload,
+          nextCursor: pageMeta.nextCursor,
+          hasMore: pageMeta.hasMore,
+        });
+      }
+      res.json(payload);
     } catch (error) {
+      if (error instanceof PaginationCursorError) {
+        return res.status(error.status).json({ message: error.message });
+      }
       console.error("Error fetching provider bookings:", error);
       res.status(500).json({ message: "Failed to fetch bookings" });
     }
@@ -7342,14 +7413,29 @@ export async function registerRoutes(
   app.get("/api/billing/my-invoices", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.id;
+      const pagination = parsePaginationQuery(req.query as Record<string, unknown>);
       const { startDate, endDate, status } = req.query;
       const start = startDate ? new Date(startDate as string) : new Date(0);
       const end = endDate ? new Date(endDate as string) : new Date();
       const filters: any = { userId };
       if (status) filters.paymentStatus = status as string;
       const invoices = await storage.getBookingsByDateRange(start, end, filters);
+      if (pagination.enabled) {
+        return res.json(
+          paginateOrderedItems(invoices, {
+            limit: pagination.limit,
+            cursor: pagination.cursor,
+            direction: "desc",
+            getSortKey: (b) => timestampSortKey(b.createdAt),
+            getId: (b) => b.id,
+          }),
+        );
+      }
       res.json(invoices);
     } catch (error) {
+      if (error instanceof PaginationCursorError) {
+        return res.status(error.status).json({ message: error.message });
+      }
       res.status(500).json({ message: "Failed to fetch invoices" });
     }
   });
@@ -7361,12 +7447,27 @@ export async function registerRoutes(
       if (!provider) {
         return res.status(404).json({ message: "Provider not found" });
       }
+      const pagination = parsePaginationQuery(req.query as Record<string, unknown>);
       const { startDate, endDate } = req.query;
       const start = startDate ? new Date(startDate as string) : new Date(0);
       const end = endDate ? new Date(endDate as string) : new Date();
       const bookings = await storage.getBookingsByDateRange(start, end, { providerId: provider.id });
+      if (pagination.enabled) {
+        return res.json(
+          paginateOrderedItems(bookings, {
+            limit: pagination.limit,
+            cursor: pagination.cursor,
+            direction: "desc",
+            getSortKey: (b) => timestampSortKey(b.createdAt),
+            getId: (b) => b.id,
+          }),
+        );
+      }
       res.json(bookings);
     } catch (error) {
+      if (error instanceof PaginationCursorError) {
+        return res.status(error.status).json({ message: error.message });
+      }
       res.status(500).json({ message: "Failed to fetch provider earnings" });
     }
   });

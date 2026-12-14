@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -23,6 +23,13 @@ import { Booking } from "@/lib/mobile-models";
 import { designTokens } from "@/constants/designTokens";
 
 const STATUS_FILTERS = ["All", "Scheduled", "Ongoing", "Completed", "Missed", "Cancelled", "Rejected", "Expired"];
+const PAGE_SIZE = 25;
+
+type PaginatedBookings = {
+  items: Booking[];
+  nextCursor: string | null;
+  hasMore: boolean;
+};
 
 export default function ConsultationsScreen() {
   const palette = useColors();
@@ -30,23 +37,47 @@ export default function ConsultationsScreen() {
   const { user } = useAuth();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
-  const query = useQuery<Booking[]>({
-    queryKey: ["consultations", user?.role, user?.id],
-    queryFn: async ({ signal }) => {
-      const response = await apiFetch(user?.role === "provider" ? "/api/provider/bookings" : "/api/bookings", { signal });
+  const query = useInfiniteQuery<PaginatedBookings>({
+    queryKey: ["consultations-paginated", user?.role, user?.id],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const base = user?.role === "provider" ? "/api/provider/bookings" : "/api/bookings";
+      const params = new URLSearchParams({ limit: String(PAGE_SIZE) });
+      if (typeof pageParam === "string" && pageParam) params.set("cursor", pageParam);
+      const response = await apiFetch(`${base}?${params.toString()}`, { signal });
       if (!response.ok) throw new Error("Unable to load consultations");
-      return response.json();
+      const data = await response.json();
+      // Backward-compatible guard in case a server returns an unpaginated array.
+      if (Array.isArray(data)) {
+        return { items: data as Booking[], nextCursor: null, hasMore: false };
+      }
+      return data as PaginatedBookings;
     },
+    getNextPageParam: (lastPage) => (lastPage.hasMore && lastPage.nextCursor ? lastPage.nextCursor : undefined),
     enabled: !!user?.role,
   });
+  const allItems = useMemo(() => {
+    const pages = query.data?.pages ?? [];
+    const seen = new Set<string>();
+    const merged: Booking[] = [];
+    for (const page of pages) {
+      for (const item of page.items) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          merged.push(item);
+        }
+      }
+    }
+    return merged;
+  }, [query.data]);
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return (query.data || []).filter((item) => {
+    return allItems.filter((item) => {
       const searchable = `${item.patientName || ""} ${item.providerName || ""} ${item.bookingNumber || ""}`.toLowerCase();
       const statusMatch = filter === "All" || item.status.replace("_", " ").toLowerCase().includes(filter.toLowerCase());
       return statusMatch && (term.length < 3 || searchable.includes(term));
     });
-  }, [filter, query.data, search]);
+  }, [filter, allItems, search]);
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.background, paddingTop: Platform.OS === "web" ? 67 : insets.top }]}>
@@ -88,6 +119,21 @@ export default function ConsultationsScreen() {
         ) : (
           <View style={styles.cards}>
             {visible.map((item) => <BookingCard key={item.id} booking={item} dashboard />)}
+            {query.hasNextPage && (
+              <Pressable
+                onPress={() => void query.fetchNextPage()}
+                disabled={query.isFetchingNextPage}
+                accessibilityRole="button"
+                testID="load-more-consultations"
+                style={[styles.loadMoreBtn, { backgroundColor: palette.card, borderColor: palette.border }]}
+              >
+                {query.isFetchingNextPage ? (
+                  <ActivityIndicator size="small" color={palette.primary} />
+                ) : (
+                  <Text style={[styles.loadMoreText, { color: palette.primary }]}>Load more consultations</Text>
+                )}
+              </Pressable>
+            )}
           </View>
         )}
       </ScrollView>
@@ -108,4 +154,6 @@ const styles = StyleSheet.create({
   empty: { alignItems: "center", paddingTop: 70, gap: 9 },
   emptyTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
   emptyText: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  loadMoreBtn: { marginTop: 4, height: 42, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  loadMoreText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
 });
