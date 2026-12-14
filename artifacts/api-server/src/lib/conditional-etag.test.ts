@@ -12,9 +12,31 @@ function startServer(): Promise<{ server: http.Server; baseUrl: string }> {
     res.json([{ id: "c1", name: "Dr. Rao" }]);
   });
 
+  app.get("/api/lab-tests", (_req, res) => {
+    res.json([{ id: "l1", name: "CBC" }]);
+  });
+
+  // PHI routes that do NOT manually set Cache-Control must still get private, no-store by default
   app.get("/api/bookings", (_req, res) => {
-    res.setHeader("Cache-Control", "private, no-store");
     res.json([{ id: "b1", patientName: "Confidential Patient" }]);
+  });
+
+  app.get("/api/provider/bookings", (_req, res) => {
+    res.json([{ id: "b2", patientName: "Confidential Patient 2" }]);
+  });
+
+  app.get("/api/billing/my-invoices", (_req, res) => {
+    res.json([{ id: "inv1", totalAmount: "500.00" }]);
+  });
+
+  app.get("/api/bookings/b1/case-file", (_req, res) => {
+    res.json({ booking: { id: "b1" } });
+  });
+
+  // Route with explicit custom Cache-Control (e.g. SSE stream) keeps its own header
+  app.get("/api/call-events", (_req, res) => {
+    res.setHeader("Cache-Control", "no-cache");
+    res.send("ok");
   });
 
   return new Promise((resolve) => {
@@ -37,30 +59,50 @@ function get(url: string, headers: Record<string, string> = {}) {
   });
 }
 
-test("catalog endpoint sets private, no-cache and returns HTTP 304 on matching If-None-Match", async () => {
+test("public non-PHI catalog endpoints set private, no-cache and return HTTP 304 on matching If-None-Match", async () => {
   const { server, baseUrl } = await startServer();
   try {
-    const first = await get(`${baseUrl}/api/consultants`);
-    assert.equal(first.status, 200);
-    assert.equal(first.headers["cache-control"], "private, no-cache");
-    assert.ok(first.headers["etag"], "ETag header must be present");
+    for (const path of ["/api/consultants", "/api/lab-tests"]) {
+      const first = await get(`${baseUrl}${path}`);
+      assert.equal(first.status, 200);
+      assert.equal(first.headers["cache-control"], "private, no-cache");
+      assert.ok(first.headers["etag"], `ETag header must be present on ${path}`);
 
-    const second = await get(`${baseUrl}/api/consultants`, {
-      "If-None-Match": String(first.headers["etag"]),
-    });
-    assert.equal(second.status, 304);
-    assert.equal(second.body, "");
+      const second = await get(`${baseUrl}${path}`, {
+        "If-None-Match": String(first.headers["etag"]),
+      });
+      assert.equal(second.status, 304);
+      assert.equal(second.body, "");
+    }
   } finally {
     server.close();
   }
 });
 
-test("PHI endpoint strictly preserves Cache-Control: private, no-store", async () => {
+test("authenticated PHI endpoints automatically default to Cache-Control: private, no-store", async () => {
   const { server, baseUrl } = await startServer();
   try {
-    const res = await get(`${baseUrl}/api/bookings`);
+    for (const path of [
+      "/api/bookings",
+      "/api/provider/bookings",
+      "/api/billing/my-invoices",
+      "/api/bookings/b1/case-file",
+    ]) {
+      const res = await get(`${baseUrl}${path}`);
+      assert.equal(res.status, 200);
+      assert.equal(res.headers["cache-control"], "private, no-store", `Expected private, no-store on ${path}`);
+    }
+  } finally {
+    server.close();
+  }
+});
+
+test("route handlers that explicitly set Cache-Control preserve their own header", async () => {
+  const { server, baseUrl } = await startServer();
+  try {
+    const res = await get(`${baseUrl}/api/call-events`);
     assert.equal(res.status, 200);
-    assert.equal(res.headers["cache-control"], "private, no-store");
+    assert.equal(res.headers["cache-control"], "no-cache");
   } finally {
     server.close();
   }

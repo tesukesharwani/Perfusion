@@ -7453,15 +7453,25 @@ export async function registerRoutes(
       const end = endDate ? new Date(endDate as string) : new Date();
       const bookings = await storage.getBookingsByDateRange(start, end, { providerId: provider.id });
       if (pagination.enabled) {
-        return res.json(
-          paginateOrderedItems(bookings, {
+        const entitlementSummary = summarizeEntitlements(bookings as any);
+        const completed = bookings.filter((item) =>
+          ["paid", "completed"].includes((item.status || "").toLowerCase()),
+        ).length;
+        return res.json({
+          ...paginateOrderedItems(bookings, {
             limit: pagination.limit,
             cursor: pagination.cursor,
             direction: "desc",
             getSortKey: (b) => timestampSortKey(b.createdAt),
             getId: (b) => b.id,
           }),
-        );
+          summary: {
+            completed,
+            total: entitlementSummary.total,
+            unavailable: entitlementSummary.unavailable,
+            totalRecords: bookings.length,
+          },
+        });
       }
       res.json(bookings);
     } catch (error) {

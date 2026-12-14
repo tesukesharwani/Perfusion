@@ -10,7 +10,8 @@ import { ScreenHeading } from "@/components/ScreenHeading";
 import { apiFetch } from "@/hooks/useApi";
 import { useColors } from "@/hooks/useColors";
 import { isSeekerRole } from "@/lib/mobile-models";
-import { billingAmountText, consultationLabel, summarizeEntitlements, type BillingRecord } from "@workspace/billing-presentation";
+import { resolveProviderBillingSummary, type ProviderBillingSummary } from "@/lib/billing-summary";
+import { billingAmountText, consultationLabel, type BillingRecord } from "@workspace/billing-presentation";
 
 type Invoice = BillingRecord & {
   id: string;
@@ -34,6 +35,7 @@ type PaginatedInvoices = {
   items: Invoice[];
   nextCursor: string | null;
   hasMore: boolean;
+  summary?: ProviderBillingSummary;
 };
 
 export default function BillingScreen() {
@@ -73,8 +75,12 @@ export default function BillingScreen() {
     }
     return merged;
   }, [query.data]);
-  const completed = items.filter((item) => ["paid", "completed"].includes((item.status || "").toLowerCase())).length;
-  const earnings = summarizeEntitlements(items);
+  const summary = useMemo(
+    () => resolveProviderBillingSummary(items, query.data?.pages[0]?.summary),
+    [items, query.data?.pages],
+  );
+  const completed = summary.completed;
+  const earnings = summary;
 
   return (
     <ScrollView
