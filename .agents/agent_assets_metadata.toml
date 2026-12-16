@@ -299,3 +299,17 @@ mtime_ms = 1794674075308
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/dd984fed-1330-4c69-ac29-1e3dd2d9600c/29c71948-4365-49b2-92fe-b682c552d74e"
 storage_version_token = "1794674086735579"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "pWrXpqIC1t2yjj4f6mfLu"
+uri = "file://generated-artifacts/PERFUSION_BACKEND_HANDOVER.zip"
+type = "unspecified"
+title = "Perfusion Production Backend Source Code Handover Package"
+description = "Complete unmodified backend source code, shared workspace libraries, 48-table database & migration documentation, 268-endpoint API inventory + OpenAPI spec, third-party integration guide, deployment & ops guide, and sanitized env template (zero secrets or patient data)."
+logical_id = "a61188e0-a3cb-4f7a-a700-a740574bcce5"
+content_hash = "sha256:6c57b838a5bca3b6768273916e37d087dd50616e0f37751fb2db69f792eec341"
+size = 739902
+mtime_ms = 1797419957182
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:034c0c6d-c25b-491b-98e9-0bb19624165f/a61188e0-a3cb-4f7a-a700-a740574bcce5/d636640f-951b-445f-943f-492f471fce68"
+storage_version_token = "1797419968898517"
+content_type = "application/octet-stream"
