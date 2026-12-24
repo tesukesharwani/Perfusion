@@ -11,22 +11,18 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useColors } from "@/hooks/useColors";
 import { useAdaptivePollInterval } from "@/hooks/useAdaptivePollInterval";
 import { getPushDeviceId } from "@/lib/push-device";
-import { loginDiagnostic } from "@/lib/ios-login-diagnostics";
 
 // Use the same authenticated cross-origin settings as the mobile API client.
 const request = { credentials: "include" as const, headers: { "X-Mobile-Client": "1" } };
 
 export function useMissedCallInbox(userId: string | undefined, active: boolean) {
-  loginDiagnostic("missed.installation.begin");
   const installation = useQuery({
     queryKey: ["mobile-push-device-id"],
     queryFn: getPushDeviceId,
     enabled: !!userId,
     staleTime: Infinity,
   });
-  loginDiagnostic("missed.installation.end");
   const params = installation.data ? { installationId: installation.data } : undefined;
-  loginDiagnostic("missed.query.begin");
   const pollInterval = useAdaptivePollInterval(15_000, !!userId && !!installation.data && active);
   const queryKey = [...getListMissedCallsQueryKey(params), userId];
   const query = useListMissedCalls(params, {
@@ -38,8 +34,6 @@ export function useMissedCallInbox(userId: string | undefined, active: boolean) 
       staleTime: 0,
     },
   });
-  loginDiagnostic("missed.query.end");
-  if (query.isError) loginDiagnostic("missed.query.failed");
   return { query, queryKey, installation };
 }
 

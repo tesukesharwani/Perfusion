@@ -110,6 +110,22 @@ export default function ConsultationsScreen() {
       <ScrollView contentContainerStyle={[styles.list, { paddingBottom: Platform.OS === "web" ? 125 : insets.bottom + 100 }]}>
         {query.isLoading ? (
           <ActivityIndicator color={palette.primary} style={{ marginTop: 50 }} />
+        ) : query.isError ? (
+          <View style={styles.empty} testID="consultations-error-state">
+            <Feather name="alert-circle" size={32} color={palette.destructive} />
+            <Text style={[styles.emptyTitle, { color: palette.foreground }]}>Unable to load consultations</Text>
+            <Text style={[styles.emptyText, { color: palette.mutedForeground }]}>
+              {query.error instanceof Error ? query.error.message : "Check your connection and try again."}
+            </Text>
+            <Pressable
+              onPress={() => void query.refetch()}
+              accessibilityRole="button"
+              testID="retry-consultations"
+              style={[styles.loadMoreBtn, { backgroundColor: palette.card, borderColor: palette.border, paddingHorizontal: 20, marginTop: 8 }]}
+            >
+              <Text style={[styles.loadMoreText, { color: palette.primary }]}>Try Again</Text>
+            </Pressable>
+          </View>
         ) : visible.length === 0 ? (
           <View style={styles.empty}>
             <Feather name="search" size={32} color={palette.mutedForeground} />

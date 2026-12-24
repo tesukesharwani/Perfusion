@@ -6,8 +6,8 @@ import { recordConfirmedWebAccess } from "../services/mobile-access";
 import { AppleAccountError, resolveAppleAccount } from "./apple-identity";
 import {
   allowAppleAttempt, appleConfig, challengePattern, consumeAppleTransaction,
-  createAppleTransaction, digest, exchangeAppleCode, random, transactionPattern,
-  verifyAppleIdentity,
+  createAppleTransaction, digest, encryptAppleRefreshToken, exchangeAppleCode,
+  random, transactionPattern, verifyAppleIdentity,
 } from "./apple-security";
 
 const bindingCookie = "__Host-perfusion-apple";
@@ -126,8 +126,8 @@ export function registerAppleRoutes(app: Express, dependencies: {
           ? `${webOrigin}/login` : failUrl("failed")); return;
       }
       if (!parsed.data.code) { res.redirect(303, failUrl("failed")); return; }
-      const token = await exchangeAppleCode(config, parsed.data.code, "web");
-      const claims = await verifyAppleIdentity(token, config.serviceId!, transaction.nonce);
+      const exchanged = await exchangeAppleCode(config, parsed.data.code, "web");
+      const claims = await verifyAppleIdentity(exchanged.idToken, config.serviceId!, transaction.nonce);
       let name: { firstName?: string; lastName?: string } = {};
       if (parsed.data.user) {
         // Apple supplies the name only on initial authorization; never trust its email.
@@ -136,6 +136,10 @@ export function registerAppleRoutes(app: Express, dependencies: {
         if (profile.success) name = profile.data.name ?? {};
       }
       const id = await resolveAppleAccount(getPool(), claims, name, transaction.role);
+      const encryptedToken = encryptAppleRefreshToken(exchanged.refreshToken);
+      if (encryptedToken) {
+        await getPool().query(`UPDATE users SET apple_refresh_token = $1 WHERE id = $2`, [encryptedToken, id]);
+      }
       const user = await session(req, id, "web");
       void recordConfirmedWebAccess(getPool(), req, user);
       res.redirect(303, `${webOrigin}${appleDestination(user, user.requiresAgreement, transaction.role)}`);
@@ -174,11 +178,16 @@ export function registerAppleRoutes(app: Express, dependencies: {
       const transaction = await consumeAppleTransaction(getPool(), input.transactionId, "ios", digest(input.codeVerifier));
       if (!transaction) throw new Error("Expired transaction");
       const claims = await verifyAppleIdentity(input.identityToken, config.iosClientId, transaction.nonce);
+      const codeExchange = await exchangeAppleCode(config, input.authorizationCode, "ios");
       const exchanged = await verifyAppleIdentity(
-        await exchangeAppleCode(config, input.authorizationCode, "ios"), config.iosClientId, transaction.nonce,
+        codeExchange.idToken, config.iosClientId, transaction.nonce,
       );
       if (claims.sub !== exchanged.sub) throw new Error("Mismatched identity");
       const id = await resolveAppleAccount(getPool(), claims, input, transaction.role);
+      const encryptedToken = encryptAppleRefreshToken(codeExchange.refreshToken);
+      if (encryptedToken) {
+        await getPool().query(`UPDATE users SET apple_refresh_token = $1 WHERE id = $2`, [encryptedToken, id]);
+      }
       res.json(await session(req, id, "ios"));
     } catch (error) {
       req.log?.warn("Apple native sign-in rejected");

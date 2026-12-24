@@ -1,4 +1,4 @@
-import { createHash, createPrivateKey, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createPrivateKey, randomBytes } from "node:crypto";
 import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT, type JWTVerifyGetKey } from "jose";
 import type { Pool } from "pg";
 
@@ -16,41 +16,28 @@ export interface AppleConfig {
   iosClientId: string; serviceId?: string; redirectUri?: string;
 }
 
-// Fail closed without affecting the pre-existing authentication methods.
+// Fail closed without affecting pre-existing authentication methods.
 export function appleConfig(env = process.env): AppleConfig | null {
-  // TEMPORARY: static status labels only; never log values or caught errors.
-  const reject = (reason: string): null => {
-    console.warn(`[apple-config-diagnostic] ${reason}`);
-    return null;
-  };
   const { APPLE_TEAM_ID: teamId, APPLE_KEY_ID: keyId, APPLE_PRIVATE_KEY: rawKey,
     APPLE_IOS_CLIENT_ID: iosClientId, APPLE_SERVICE_ID: serviceId,
     APPLE_REDIRECT_URI: redirectUri } = env;
-  if (!teamId) return reject("APPLE_TEAM_ID: missing");
-  if (!/^[A-Z0-9]{10}$/.test(teamId)) return reject("APPLE_TEAM_ID: invalid format");
-  if (!keyId) return reject("APPLE_KEY_ID: missing");
-  if (!/^[A-Z0-9]{10}$/.test(keyId)) return reject("APPLE_KEY_ID: invalid format");
-  if (!rawKey) return reject("APPLE_PRIVATE_KEY: missing");
-  if (!iosClientId) return reject("APPLE_IOS_CLIENT_ID: missing");
-  if (iosClientId !== "com.perfusion.workspace") return reject("APPLE_IOS_CLIENT_ID: client ID mismatch");
+  if (!teamId || !/^[A-Z0-9]{10}$/.test(teamId)) return null;
+  if (!keyId || !/^[A-Z0-9]{10}$/.test(keyId)) return null;
+  if (!rawKey || !iosClientId || iosClientId !== "com.perfusion.workspace") return null;
   const privateKey = rawKey.replace(/\\n/g, "\n");
-  if (!privateKey.includes("-----BEGIN PRIVATE KEY-----")) return reject("APPLE_PRIVATE_KEY: invalid PEM format");
-  let failureCategory = "APPLE_PRIVATE_KEY: parsing failed";
+  if (!privateKey.includes("-----BEGIN PRIVATE KEY-----")) return null;
   try {
     const key = createPrivateKey(privateKey);
-    if (key.asymmetricKeyType !== "ec" || key.asymmetricKeyDetails?.namedCurve !== "prime256v1") return reject("APPLE_PRIVATE_KEY: incorrect key type or curve");
+    if (key.asymmetricKeyType !== "ec" || key.asymmetricKeyDetails?.namedCurve !== "prime256v1") return null;
     if (redirectUri) {
-      failureCategory = "APPLE_REDIRECT_URI: invalid URL";
       const url = new URL(redirectUri);
       if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash ||
           url.pathname !== "/api/auth/apple/callback" ||
-          url.hostname === "localhost" || url.hostname.endsWith(".replit.dev")) return reject("APPLE_REDIRECT_URI: invalid callback configuration");
+          url.hostname === "localhost" || url.hostname.endsWith(".replit.dev")) return null;
     }
-    if (serviceId && (!/^[A-Za-z0-9.-]{3,255}$/.test(serviceId) || serviceId === iosClientId)) return reject("APPLE_SERVICE_ID: invalid or matches iOS client ID");
-    if (!serviceId) console.warn("[apple-config-diagnostic] APPLE_SERVICE_ID: missing; web sign-in disabled");
-    if (!redirectUri) console.warn("[apple-config-diagnostic] APPLE_REDIRECT_URI: missing; web sign-in disabled");
+    if (serviceId && (!/^[A-Za-z0-9.-]{3,255}$/.test(serviceId) || serviceId === iosClientId)) return null;
     return { teamId, keyId, privateKey, iosClientId, serviceId, redirectUri };
-  } catch { return reject(failureCategory); }
+  } catch { return null; }
 }
 
 export async function verifyAppleIdentity(token: string, audience: string, nonce: string,
@@ -64,13 +51,21 @@ export async function verifyAppleIdentity(token: string, audience: string, nonce
   return payload;
 }
 
-export async function exchangeAppleCode(config: AppleConfig, code: string, platform: "web" | "ios") {
-  const clientId = platform === "ios" ? config.iosClientId : config.serviceId!;
-  const secret = await new SignJWT({})
+async function buildAppleClientSecret(config: AppleConfig, clientId: string): Promise<string> {
+  return new SignJWT({})
     .setProtectedHeader({ alg: "ES256", kid: config.keyId })
     .setIssuer(config.teamId).setAudience(appleIssuer).setSubject(clientId)
     .setIssuedAt().setExpirationTime("5m")
     .sign(await importPKCS8(config.privateKey, "ES256"));
+}
+
+export async function exchangeAppleCode(
+  config: AppleConfig,
+  code: string,
+  platform: "web" | "ios",
+): Promise<{ idToken: string; refreshToken?: string }> {
+  const clientId = platform === "ios" ? config.iosClientId : config.serviceId!;
+  const secret = await buildAppleClientSecret(config, clientId);
   const body = new URLSearchParams({
     client_id: clientId, client_secret: secret, code, grant_type: "authorization_code",
   });
@@ -79,10 +74,73 @@ export async function exchangeAppleCode(config: AppleConfig, code: string, platf
     method: "POST", body, signal: AbortSignal.timeout(8_000),
   });
   if (!response.ok) throw new Error("Apple code rejected");
-  const data = await response.json() as { id_token?: unknown };
+  const data = await response.json() as { id_token?: unknown; refresh_token?: unknown };
   if (typeof data.id_token !== "string" || data.id_token.length > 16_384) throw new Error("Invalid Apple response");
-  // Do not persist authorization codes, access tokens or refresh tokens.
-  return data.id_token;
+  const refreshToken = typeof data.refresh_token === "string" && data.refresh_token.length > 0 && data.refresh_token.length <= 2048
+    ? data.refresh_token
+    : undefined;
+  return { idToken: data.id_token, refreshToken };
+}
+
+function appleTokenCipherKey(secret = process.env.SESSION_SECRET || ""): Buffer | null {
+  if (!secret || secret.length < 16) return null;
+  return createHash("sha256").update(`apple-refresh-token:v1:${secret}`).digest();
+}
+
+export function encryptAppleRefreshToken(token: string | undefined): string | null {
+  if (!token) return null;
+  const key = appleTokenCipherKey();
+  if (!key) return null;
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const ciphertext = Buffer.concat([cipher.update(token, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString("base64url")}.${tag.toString("base64url")}.${ciphertext.toString("base64url")}`;
+}
+
+export function decryptAppleRefreshToken(stored: string | null | undefined): string | null {
+  if (!stored) return null;
+  const key = appleTokenCipherKey();
+  if (!key) return null;
+  const parts = stored.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const iv = Buffer.from(parts[0], "base64url");
+    const tag = Buffer.from(parts[1], "base64url");
+    const ciphertext = Buffer.from(parts[2], "base64url");
+    const decipher = createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
+export async function revokeAppleToken(storedEncryptedToken: string | null | undefined): Promise<boolean> {
+  const config = appleConfig();
+  const refreshToken = decryptAppleRefreshToken(storedEncryptedToken);
+  if (!config || !refreshToken) return false;
+  const clientIds = [config.iosClientId, ...(config.serviceId ? [config.serviceId] : [])];
+  for (const clientId of clientIds) {
+    try {
+      const secret = await buildAppleClientSecret(config, clientId);
+      const body = new URLSearchParams({
+        client_id: clientId,
+        client_secret: secret,
+        token: refreshToken,
+        token_type_hint: "refresh_token",
+      });
+      const res = await fetch(`${appleIssuer}/auth/revoke`, {
+        method: "POST",
+        body,
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (res.ok) return true;
+    } catch {
+      // Try fallback client ID if applicable.
+    }
+  }
+  return false;
 }
 
 export interface AppleTransaction {

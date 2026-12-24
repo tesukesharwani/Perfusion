@@ -38,14 +38,6 @@ async function userRequiresAgreement(user: { id: string; role?: string | null; a
   if (!user || user.role === "admin") return false;
   if (user.approvalStatus !== "approved") return false;
   const pool = getPool();
-  // If enforcement is paused by admin, no user needs to sign (signed records
-  // are kept — this only affects whether unsigned users are prompted).
-  const enforcementRow = await pool.query(
-    `SELECT setting_value FROM platform_settings WHERE setting_key = 'agreement_enforcement_enabled' LIMIT 1`
-  );
-  if (enforcementRow.rows.length > 0 && enforcementRow.rows[0].setting_value === "false") {
-    return false;
-  }
   const result = await pool.query(
     `SELECT 1 FROM user_agreements WHERE user_id = $1 AND agreement_version = $2 LIMIT 1`,
     [user.id, AGREEMENT_VERSION]
@@ -495,13 +487,14 @@ export function registerAuthRoutes(app: Express): void {
     });
   }
 
-  app.post("/api/auth/register", async (req, res) => {
+  app.post("/api/auth/register", async (req, res): Promise<void> => {
     try {
       const validatedData = registerSchema.parse(req.body);
       
       const existingUser = await getUserByEmail(validatedData.email);
       if (existingUser) {
-        return res.status(400).json({ message: "Email already registered" });
+        res.status(400).json({ message: "Email already registered" });
+        return;
       }
 
       const code = generateVerificationCode();
@@ -541,50 +534,57 @@ export function registerAuthRoutes(app: Express): void {
       req.session.save((err) => {
         if (err) {
           console.error("Session save error:", err);
-          return res.status(500).json({ message: "Failed to create session" });
+          res.status(500).json({ message: "Failed to create session" });
+          return;
         }
         res.status(201).json({ ...user, needsVerification: true, emailSent });
       });
     } catch (error) {
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ 
+        res.status(400).json({ 
           message: "Validation error", 
-          errors: error.errors 
+          errors: error.issues 
         });
+        return;
       }
       console.error("Registration error:", error);
       res.status(500).json({ message: "Registration failed" });
     }
   });
 
-  app.post("/api/auth/login", async (req, res) => {
+  app.post("/api/auth/login", async (req, res): Promise<void> => {
     try {
       const validatedData = loginSchema.parse(req.body);
       
       const user = await getUserByEmail(validatedData.email);
       if (!user) {
-        return res.status(401).json({ message: "Invalid email or password" });
+        res.status(401).json({ message: "Invalid email or password" });
+        return;
       }
       
       if (!user.isActive) {
-        return res.status(401).json({ message: "Account is deactivated" });
+        res.status(401).json({ message: "Account is deactivated" });
+        return;
       }
 
       if (!user.password) {
         if (user.appleSubject && !user.googleId) {
-          return res.status(401).json({
+          res.status(401).json({
             message: "Use Sign in with Apple, or Forgot Password to set a password using your verified account email.",
           });
+          return;
         }
-        return res.status(401).json({
+        res.status(401).json({
           message: "This account was created with Google. Set a password below to sign in with email and password.",
           googleAccount: true,
         });
+        return;
       }
       
       const isValid = await verifyPassword(validatedData.password, user.password);
       if (!isValid) {
-        return res.status(401).json({ message: "Invalid email or password" });
+        res.status(401).json({ message: "Invalid email or password" });
+        return;
       }
       
       req.session.userId = user.id;
@@ -610,21 +610,24 @@ export function registerAuthRoutes(app: Express): void {
       req.session.save((err) => {
         if (err) {
           console.error("Session save error:", err);
-          return res.status(500).json({ message: "Failed to create session" });
+          res.status(500).json({ message: "Failed to create session" });
+          return;
         }
 
         void recordConfirmedWebAccess(getPool(), req, safeUser);
         if (!user.emailVerified && !user.googleId) {
-          return res.json({ ...mobileUser, needsVerification: true });
+          res.json({ ...mobileUser, needsVerification: true });
+          return;
         }
         res.json({ ...mobileUser, requiresAgreement });
       });
     } catch (error) {
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ 
+        res.status(400).json({ 
           message: "Validation error", 
-          errors: error.errors 
+          errors: error.issues 
         });
+        return;
       }
       console.error("Login error:", error);
       res.status(500).json({ message: "Login failed" });
@@ -851,25 +854,28 @@ export function registerAuthRoutes(app: Express): void {
         console.error("[Logout] Failed to delete push subscriptions:", e);
       }
     }
-    req.session.destroy((err) => {
+    req.session.destroy((err: unknown) => {
       if (err) {
         console.error("Logout error:", err);
-        return res.status(500).json({ message: "Logout failed" });
+        res.status(500).json({ message: "Logout failed" });
+        return;
       }
       res.clearCookie("connect.sid");
       res.json({ message: "Logged out successfully" });
     });
   });
 
-  app.get("/api/auth/user", async (req: any, res) => {
+  app.get("/api/auth/user", async (req: any, res): Promise<void> => {
     try {
       if (!req.session.userId) {
-        return res.status(401).json({ message: "Unauthorized" });
+        res.status(401).json({ message: "Unauthorized" });
+        return;
       }
       const user = await getUserById(req.session.userId);
       if (!user || !user.isActive) {
         req.session.destroy(() => {});
-        return res.status(401).json({ message: "Unauthorized" });
+        res.status(401).json({ message: "Unauthorized" });
+        return;
       }
       let requiresAgreement = false;
       try {
@@ -889,14 +895,16 @@ export function registerAuthRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/auth/complete-profile", async (req: any, res) => {
+  app.post("/api/auth/complete-profile", async (req: any, res): Promise<void> => {
     try {
       if (!req.session.userId) {
-        return res.status(401).json({ message: "Not logged in" });
+        res.status(401).json({ message: "Not logged in" });
+        return;
       }
       const user = await getUserById(req.session.userId);
       if (!user) {
-        return res.status(401).json({ message: "User not found" });
+        res.status(401).json({ message: "User not found" });
+        return;
       }
 
       const profileSchema = z.object({
@@ -941,10 +949,11 @@ export function registerAuthRoutes(app: Express): void {
       });
       const parsed = profileSchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({
+        res.status(400).json({
           message: parsed.error.issues[0]?.message || "Invalid profile details",
           errors: parsed.error.issues,
         });
+        return;
       }
       const {
         role, hospitalName, hospitalAddress, hospitalCity, hospitalRegistrationNo,
@@ -964,7 +973,8 @@ export function registerAuthRoutes(app: Express): void {
       });
 
       if (!updated) {
-        return res.status(500).json({ message: "Failed to update profile" });
+        res.status(500).json({ message: "Failed to update profile" });
+        return;
       }
 
       // Auto-create provider record if registering as provider
@@ -1001,16 +1011,18 @@ export function registerAuthRoutes(app: Express): void {
     }
   });
 
-  app.patch("/api/auth/user/role", isAuthenticated, async (req: any, res) => {
+  app.patch("/api/auth/user/role", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       const { role } = req.body as { role: UserRole };
       if (!["care_seeker", "provider"].includes(role)) {
-        return res.status(400).json({ message: "Invalid role" });
+        res.status(400).json({ message: "Invalid role" });
+        return;
       }
       
       const user = await updateUserRole(req.user.id, role);
       if (!user) {
-        return res.status(404).json({ message: "User not found" });
+        res.status(404).json({ message: "User not found" });
+        return;
       }
       
       res.json(user);
@@ -1020,18 +1032,21 @@ export function registerAuthRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/auth/verify-email", async (req, res) => {
+  app.post("/api/auth/verify-email", async (req, res): Promise<void> => {
     try {
       if (!req.session.userId) {
-        return res.status(401).json({ message: "Not logged in" });
+        res.status(401).json({ message: "Not logged in" });
+        return;
       }
       const { code } = req.body as { code: string };
       if (!code || code.length !== 6) {
-        return res.status(400).json({ message: "Please enter a 6-digit code" });
+        res.status(400).json({ message: "Please enter a 6-digit code" });
+        return;
       }
       const result = await verifyEmailCode(req.session.userId, code);
       if (!result.success) {
-        return res.status(400).json({ message: result.message });
+        res.status(400).json({ message: result.message });
+        return;
       }
       const user = await getUserById(req.session.userId);
       res.json(user);
@@ -1041,23 +1056,27 @@ export function registerAuthRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/auth/resend-verification", async (req, res) => {
+  app.post("/api/auth/resend-verification", async (req, res): Promise<void> => {
     try {
       if (!req.session.userId) {
-        return res.status(401).json({ message: "Not logged in" });
+        res.status(401).json({ message: "Not logged in" });
+        return;
       }
       const rawUser = await getRawUserById(req.session.userId);
       if (!rawUser) {
-        return res.status(404).json({ message: "User not found" });
+        res.status(404).json({ message: "User not found" });
+        return;
       }
       if (rawUser.emailVerified) {
-        return res.status(400).json({ message: "Email is already verified" });
+        res.status(400).json({ message: "Email is already verified" });
+        return;
       }
       const code = generateVerificationCode();
       await setVerificationCode(rawUser.id, code);
       const sent = await sendVerificationEmail(rawUser.email, code, rawUser.firstName || undefined);
       if (!sent) {
-        return res.status(500).json({ message: "Failed to send verification email. Please try again." });
+        res.status(500).json({ message: "Failed to send verification email. Please try again." });
+        return;
       }
       res.json({ message: "Verification code sent to your email" });
     } catch (error) {

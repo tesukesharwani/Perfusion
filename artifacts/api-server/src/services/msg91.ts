@@ -54,6 +54,15 @@ export function formatPhoneNumber(phone: string): string {
   return "+" + digits;
 }
 
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
 export async function triggerVoiceCall(
   phoneNumber: string,
   message: string
@@ -65,9 +74,10 @@ export async function triggerVoiceCall(
   }
 
   const formattedPhone = formatPhoneNumber(phoneNumber);
+  const safeMessage = escapeXml(message);
 
   try {
-    const twiml = `<Response><Say voice="alice" language="en-IN">${message}</Say><Pause length="1"/><Say voice="alice" language="en-IN">${message}</Say></Response>`;
+    const twiml = `<Response><Say voice="alice" language="en-IN">${safeMessage}</Say><Pause length="1"/><Say voice="alice" language="en-IN">${safeMessage}</Say></Response>`;
 
     const call = await client.calls.create({
       twiml: twiml,
@@ -201,8 +211,6 @@ export async function sendWhatsAppTemplate(
   }
 }
 
-const CONSULTANT_BOOKING_ADMIN_PHONE = "6268564602";
-
 export interface ConsultantBookingNotification {
   seekerHospitalName: string;
   consultantName: string;
@@ -210,8 +218,12 @@ export interface ConsultantBookingNotification {
 }
 
 export async function notifyAdminConsultantBooking(data: ConsultantBookingNotification) {
+  if (!ADMIN_PHONE_NUMBER) {
+    console.warn("[Twilio] ADMIN_PHONE_NUMBER not configured — skipping consultant booking admin call");
+    return;
+  }
   const voiceMessage = `New consultant booking. Hospital: ${data.seekerHospitalName}. Consultant: ${data.consultantName}. Appointment: ${data.appointmentDateTime}.`;
-  triggerVoiceCall(CONSULTANT_BOOKING_ADMIN_PHONE, voiceMessage).catch((err: any) =>
+  triggerVoiceCall(ADMIN_PHONE_NUMBER, voiceMessage).catch((err: any) =>
     console.error("[Twilio] Consultant booking admin call failed:", err)
   );
 }

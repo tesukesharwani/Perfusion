@@ -25,7 +25,6 @@ import {
 } from "@/lib/native-calls";
 import { createNativeCallRegistration } from "@/lib/native-call-registration";
 import { getPushDeviceId } from "@/lib/push-device";
-import { loginDiagnostic } from "@/lib/ios-login-diagnostics";
 
 export interface IncomingCallData {
   bookingId: string;
@@ -406,15 +405,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
   const reconcileNativeCall = useCallback(async () => {
     if (!user || Platform.OS === "web") return;
-    loginDiagnostic("calls.reconcile.session.begin");
-    let session: Awaited<ReturnType<typeof getNativeActiveCallSession>>;
-    try {
-      session = await getNativeActiveCallSession();
-      loginDiagnostic("calls.reconcile.session.end");
-    } catch (error) {
-      loginDiagnostic("calls.reconcile.session.failed");
-      throw error;
-    }
+    const session = await getNativeActiveCallSession();
     const bookingId = session?.incomingCallEvent?.metadata?.bookingId;
     const sessionGeneration =
       session?.incomingCallEvent?.metadata?.sessionGeneration;
@@ -474,7 +465,6 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
     let cleanup = () => {};
     let cancelled = false;
-    loginDiagnostic("calls.effect");
     const registration = createNativeCallRegistration(
       Platform.OS,
       () => !cancelled && registrationUserIdRef.current === user.id,
@@ -554,13 +544,9 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       },
       onToken: registration.register,
     }).then((dispose) => {
-      loginDiagnostic("calls.initialize.continuation.begin");
-      loginDiagnostic("calls.initialize.resolved");
       if (cancelled) dispose();
       else cleanup = dispose;
-      loginDiagnostic("calls.initialize.continuation.end");
     }).catch((error) => {
-      loginDiagnostic("calls.initialize.failed");
       if (!cancelled) console.warn("[call-context] Could not initialize native calls", error);
     });
 

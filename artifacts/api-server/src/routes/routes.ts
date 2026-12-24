@@ -51,7 +51,8 @@ import {
 } from "../services/consultant-availability";
 import { normalizeComorbidities } from "../services/patient-comorbidities";
 import { logger } from "../lib/logger";
-import { createHash, randomUUID } from "crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "crypto";
+import twilio from "twilio";
 import { inspectCaseFileVideo, isCaseFileVideo } from "../services/case-file-video";
 import {
   paginateOrderedItems,
@@ -352,8 +353,8 @@ async function syncLegacyCaseFileSummary(booking: any) {
   ]);
 }
 
-function enrichAdminBookingsWithAccessDetails(
-  bookingRows: Record<string, any>[],
+function enrichAdminBookingsWithAccessDetails<T extends Record<string, any>>(
+  bookingRows: T[],
   userRows: Record<string, any>[],
   providerRows: Record<string, any>[],
 ) {
@@ -410,7 +411,7 @@ async function createDailyRoom(roomName: string): Promise<{ url: string; name: s
       return null;
     }
 
-    const room = await response.json();
+    const room = await response.json() as { url: string; name: string };
     return { url: room.url, name: room.name };
   } catch (error) {
     console.error("Error creating Daily room:", error);
@@ -467,7 +468,7 @@ async function isDailyRoomValid(roomUrl: string): Promise<boolean> {
     }
     if (!res.ok) return false;
 
-    const room = await res.json();
+    const room = await res.json() as { config?: { exp?: number } };
     // Check if the room has an expiry that has already passed
     if (room.config?.exp && room.config.exp < Math.floor(Date.now() / 1000)) {
       console.log(`[Daily] Room "${roomName}" has expired`);
@@ -590,21 +591,24 @@ export async function registerRoutes(
   app.use("/api", portalNotificationsRouter);
 
   // User Role Management
-  app.patch("/api/users/me/role", isAuthenticated, async (req: any, res) => {
+  app.patch("/api/users/me/role", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       const userId = req.user?.id;
       if (!userId) {
-        return res.status(401).json({ message: "Unauthorized" });
+        res.status(401).json({ message: "Unauthorized" });
+        return;
       }
       
       const { role } = req.body as { role: UserRole };
       if (!["care_seeker", "provider"].includes(role)) {
-        return res.status(400).json({ message: "Invalid role" });
+        res.status(400).json({ message: "Invalid role" });
+        return;
       }
       
       const user = await updateUserRole(userId, role);
       if (!user) {
-        return res.status(404).json({ message: "User not found" });
+        res.status(404).json({ message: "User not found" });
+        return;
       }
       
       res.json(user);
@@ -615,16 +619,18 @@ export async function registerRoutes(
   });
 
   // Provider Profile Management
-  app.get("/api/providers/me", isAuthenticated, async (req: any, res) => {
+  app.get("/api/providers/me", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       const userId = req.user?.id;
       if (!userId) {
-        return res.status(401).json({ message: "Unauthorized" });
+        res.status(401).json({ message: "Unauthorized" });
+        return;
       }
       
       const provider = await storage.getProviderByUserId(userId);
       if (!provider) {
-        return res.status(404).json({ message: "Provider profile not found" });
+        res.status(404).json({ message: "Provider profile not found" });
+        return;
       }
       
       res.json(provider);
@@ -635,13 +641,13 @@ export async function registerRoutes(
   });
 
   // Auto-create provider profile from user's existing signup data
-  app.post("/api/providers/auto-create", isAuthenticated, async (req: any, res) => {
+  app.post("/api/providers/auto-create", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       const userId = req.user?.id;
-      if (!userId) return res.status(401).json({ message: "Unauthorized" });
+      if (!userId) { res.status(401).json({ message: "Unauthorized" }); return; }
 
       const existing = await storage.getProviderByUserId(userId);
-      if (existing) return res.json(existing);
+      if (existing) { res.json(existing); return; }
 
       const user = req.user as any;
 
@@ -667,17 +673,19 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/providers", isAuthenticated, async (req: any, res) => {
+  app.post("/api/providers", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       const userId = req.user?.id;
       if (!userId) {
-        return res.status(401).json({ message: "Unauthorized" });
+        res.status(401).json({ message: "Unauthorized" });
+        return;
       }
       
       // Check if provider already exists
       const existing = await storage.getProviderByUserId(userId);
       if (existing) {
-        return res.status(400).json({ message: "Provider profile already exists" });
+        res.status(400).json({ message: "Provider profile already exists" });
+        return;
       }
       
       const providerData = {
@@ -698,16 +706,18 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/providers/me", isAuthenticated, async (req: any, res) => {
+  app.patch("/api/providers/me", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       const userId = req.user?.id;
       if (!userId) {
-        return res.status(401).json({ message: "Unauthorized" });
+        res.status(401).json({ message: "Unauthorized" });
+        return;
       }
       
       const provider = await storage.getProviderByUserId(userId);
       if (!provider) {
-        return res.status(404).json({ message: "Provider profile not found" });
+        res.status(404).json({ message: "Provider profile not found" });
+        return;
       }
       
       const updated = await storage.updateProvider(provider.id, req.body);
@@ -719,12 +729,13 @@ export async function registerRoutes(
   });
 
   // Provider Service Management - Labs
-  app.get("/api/provider/my-labs", isAuthenticated, async (req: any, res) => {
+  app.get("/api/provider/my-labs", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       const userId = req.user?.id;
       const provider = await storage.getProviderByUserId(userId);
       if (!provider) {
-        return res.json([]);
+        res.json([]);
+        return;
       }
       const labs = await storage.getLabsByProvider(provider.id);
       res.json(labs);
@@ -734,12 +745,13 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/provider/labs", isAuthenticated, async (req: any, res) => {
+  app.post("/api/provider/labs", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       const userId = req.user?.id;
       const provider = await storage.getProviderByUserId(userId);
       if (!provider) {
-        return res.status(403).json({ message: "Provider profile required" });
+        res.status(403).json({ message: "Provider profile required" });
+        return;
       }
       
       const labData = { ...req.body, providerId: provider.id, approvalStatus: "pending" };
@@ -751,17 +763,19 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/provider/labs/:id", isAuthenticated, async (req: any, res) => {
+  app.patch("/api/provider/labs/:id", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       const userId = req.user?.id;
       const provider = await storage.getProviderByUserId(userId);
       if (!provider) {
-        return res.status(403).json({ message: "Provider profile required" });
+        res.status(403).json({ message: "Provider profile required" });
+        return;
       }
       
       const lab = await storage.getLabById(req.params.id);
       if (!lab || lab.providerId !== provider.id) {
-        return res.status(404).json({ message: "Lab not found or access denied" });
+        res.status(404).json({ message: "Lab not found or access denied" });
+        return;
       }
       
       const updated = await storage.updateLab(req.params.id, req.body);
@@ -772,17 +786,19 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/provider/labs/:id", isAuthenticated, async (req: any, res) => {
+  app.delete("/api/provider/labs/:id", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       const userId = req.user?.id;
       const provider = await storage.getProviderByUserId(userId);
       if (!provider) {
-        return res.status(403).json({ message: "Provider profile required" });
+        res.status(403).json({ message: "Provider profile required" });
+        return;
       }
       
       const lab = await storage.getLabById(req.params.id);
       if (!lab || lab.providerId !== provider.id) {
-        return res.status(404).json({ message: "Lab not found or access denied" });
+        res.status(404).json({ message: "Lab not found or access denied" });
+        return;
       }
       
       await storage.deleteLab(req.params.id);
@@ -810,7 +826,7 @@ export async function registerRoutes(
             [consultants.map((consultant) => consultant.id)],
           )).rows
         : [];
-      res.json(consultants.map((consultant) => ({
+      return res.json(consultants.map((consultant) => ({
         ...consultant,
         registrationDocuments: [
           ...(consultant.registrationDocumentUrl ? [{
@@ -824,7 +840,7 @@ export async function registerRoutes(
       })));
     } catch (error) {
       console.error("Error fetching provider consultants:", error);
-      res.status(500).json({ message: "Failed to fetch consultants" });
+      return res.status(500).json({ message: "Failed to fetch consultants" });
     }
   });
 
@@ -872,10 +888,10 @@ export async function registerRoutes(
          VALUES ($1,$2,$3,$4,$5)`,
         [id, consultant.id, kind, filename, url],
       );
-      res.status(201).json({ id, filename, kind, url: kind === "portfolio_photo" ? url : undefined, status: kind === "registration_document" ? "under_review" : undefined });
+      return res.status(201).json({ id, filename, kind, url: kind === "portfolio_photo" ? url : undefined, status: kind === "registration_document" ? "under_review" : undefined });
     } catch (error) {
       req.log?.error({ err: error }, "Profile media upload failed");
-      res.status(503).json({ message: "Could not save the profile file. Please try again." });
+      return res.status(503).json({ message: "Could not save the profile file. Please try again." });
     }
   });
 
@@ -888,7 +904,7 @@ export async function registerRoutes(
          WHERE id = $1 AND consultant_id = $2 AND kind = 'registration_document'`,
         [req.params.mediaId, consultant.id],
       )).rows[0];
-      if (!media) return res.status(404).json({ message: "Document not found." });
+      if (!media) { res.status(404).json({ message: "Document not found." }); return; }
       const url = await createPrivateCaseFileSignedUrl(media.object_path, 300, media.original_filename);
       res.json({ url });
     } catch (error) {
@@ -906,7 +922,7 @@ export async function registerRoutes(
          AND kind = 'portfolio_photo' RETURNING object_path`,
         [req.params.mediaId, consultant.id],
       )).rows[0];
-      if (!deleted) return res.status(404).json({ message: "Portfolio photo not found." });
+      if (!deleted) { res.status(404).json({ message: "Portfolio photo not found." }); return; }
       try {
         await deletePublicFile(deleted.object_path);
       } catch (error) {
@@ -938,14 +954,14 @@ export async function registerRoutes(
         }
       }
       const consultant = await storage.createConsultant(consultantData);
-      res.status(201).json(consultant);
+      return res.status(201).json(consultant);
     } catch (error) {
       console.error("Error creating consultant:", error);
-      res.status(500).json({ message: "Failed to create consultant" });
+      return res.status(500).json({ message: "Failed to create consultant" });
     }
   });
 
-  app.patch("/api/provider/consultants/:id", isAuthenticated, async (req: any, res) => {
+  app.patch("/api/provider/consultants/:id", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       if (req.user?.role !== "provider") {
         res.status(403).json({ message: "Only providers can update their consultant profile." });
@@ -954,7 +970,8 @@ export async function registerRoutes(
       const userId = req.user?.id;
       const provider = await storage.getProviderByUserId(userId);
       if (!provider) {
-        return res.status(403).json({ message: "Provider profile required" });
+        res.status(403).json({ message: "Provider profile required" });
+        return;
       }
       if (provider.type !== "consultant") {
         res.status(403).json({ message: "Only consultant providers can update consultant availability." });
@@ -962,9 +979,10 @@ export async function registerRoutes(
       }
       
       const consultant = await storage.getConsultantById(req.params.id);
-      if (!consultant) return res.status(404).json({ message: "Consultant not found" });
+      if (!consultant) { res.status(404).json({ message: "Consultant not found" }); return; }
       if (consultant.providerId !== provider.id) {
-        return res.status(403).json({ message: "Consultant not found or access denied" });
+        res.status(403).json({ message: "Consultant not found or access denied" });
+        return;
       }
       if (req.body?.status !== undefined && !["active", "paused"].includes(req.body.status)) {
         res.status(400).json({ message: "Availability status must be active or paused." });
@@ -979,18 +997,20 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/provider/consultants/:id", isAuthenticated, async (req: any, res) => {
+  app.delete("/api/provider/consultants/:id", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       const userId = req.user?.id;
       const provider = await storage.getProviderByUserId(userId);
       if (!provider) {
-        return res.status(403).json({ message: "Provider profile required" });
+        res.status(403).json({ message: "Provider profile required" });
+        return;
       }
       
       const consultant = await storage.getConsultantById(req.params.id);
-      if (!consultant) return res.status(404).json({ message: "Consultant not found" });
+      if (!consultant) { res.status(404).json({ message: "Consultant not found" }); return; }
       if (consultant.providerId && consultant.providerId !== provider.id) {
-        return res.status(403).json({ message: "Consultant not found or access denied" });
+        res.status(403).json({ message: "Consultant not found or access denied" });
+        return;
       }
       
       await storage.deleteConsultant(req.params.id);
@@ -1025,10 +1045,10 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/emergency-teams/:id", async (req, res) => {
+  app.get("/api/emergency-teams/:id", async (req, res): Promise<void> => {
     try {
-      const team = await storage.getEmergencyTeamById(req.params.id);
-      if (!team) return res.status(404).json({ message: "Emergency team not found" });
+      const team = await storage.getEmergencyTeamById(String(req.params.id));
+      if (!team) { res.status(404).json({ message: "Emergency team not found" }); return; }
       const defaultMarginSetting = await storage.getPlatformSetting("default_margin_percent");
       const defaultMargin = parseFloat(defaultMarginSetting?.settingValue || "15");
       const baseCost = parseFloat(team.consultationFee);
@@ -1043,11 +1063,11 @@ export async function registerRoutes(
   });
 
   // Emergency Teams - Provider
-  app.get("/api/provider/my-emergency-teams", isAuthenticated, async (req: any, res) => {
+  app.get("/api/provider/my-emergency-teams", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       const userId = req.user?.id;
       const provider = await storage.getProviderByUserId(userId);
-      if (!provider) return res.json([]);
+      if (!provider) { res.json([]); return; }
       const teams = await storage.getEmergencyTeamsByProvider(provider.id);
       res.json(teams);
     } catch (error) {
@@ -1055,11 +1075,11 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/provider/emergency-teams", isAuthenticated, async (req: any, res) => {
+  app.post("/api/provider/emergency-teams", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       const userId = req.user?.id;
       const provider = await storage.getProviderByUserId(userId);
-      if (!provider) return res.status(403).json({ message: "Provider profile required" });
+      if (!provider) { res.status(403).json({ message: "Provider profile required" }); return; }
       const teamData = { ...req.body, providerId: provider.id, approvalStatus: "pending" };
       const team = await storage.createEmergencyTeam(teamData);
       res.status(201).json(team);
@@ -1068,13 +1088,13 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/provider/emergency-teams/:id", isAuthenticated, async (req: any, res) => {
+  app.patch("/api/provider/emergency-teams/:id", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       const userId = req.user?.id;
       const provider = await storage.getProviderByUserId(userId);
-      if (!provider) return res.status(403).json({ message: "Provider profile required" });
+      if (!provider) { res.status(403).json({ message: "Provider profile required" }); return; }
       const team = await storage.getEmergencyTeamById(req.params.id);
-      if (!team || team.providerId !== provider.id) return res.status(404).json({ message: "Emergency team not found or access denied" });
+      if (!team || team.providerId !== provider.id) { res.status(404).json({ message: "Emergency team not found or access denied" }); return; }
       const updated = await storage.updateEmergencyTeam(req.params.id, req.body);
       res.json(updated);
     } catch (error) {
@@ -1143,11 +1163,12 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/lab-tests/:id", async (req, res) => {
+  app.get("/api/lab-tests/:id", async (req, res): Promise<void> => {
     try {
-      const test = await storage.getLabTestById(req.params.id);
+      const test = await storage.getLabTestById(String(req.params.id));
       if (!test) {
-        return res.status(404).json({ message: "Lab test not found" });
+        res.status(404).json({ message: "Lab test not found" });
+        return;
       }
       res.json(test);
     } catch (error) {
@@ -1157,22 +1178,25 @@ export async function registerRoutes(
   });
 
   // Provider - Add Lab Test to their lab
-  app.post("/api/lab-tests", isAuthenticated, async (req, res) => {
+  app.post("/api/lab-tests", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       const userId = req.user?.id;
       if (!userId) {
-        return res.status(401).json({ message: "Authentication required" });
+        res.status(401).json({ message: "Authentication required" });
+        return;
       }
       const provider = await storage.getProviderByUserId(userId);
       
       if (!provider) {
-        return res.status(403).json({ message: "Provider profile required" });
+        res.status(403).json({ message: "Provider profile required" });
+        return;
       }
 
       const { labId, testName, cost, turnaroundTime } = req.body;
       
       if (!labId) {
-        return res.status(400).json({ message: "Lab ID is required" });
+        res.status(400).json({ message: "Lab ID is required" });
+        return;
       }
 
       // Verify the lab belongs to this provider
@@ -1180,7 +1204,8 @@ export async function registerRoutes(
       const lab = labs.find(l => l.id === labId);
       
       if (!lab) {
-        return res.status(403).json({ message: "Lab not found or not owned by you" });
+        res.status(403).json({ message: "Lab not found or not owned by you" });
+        return;
       }
 
       const test = await storage.createLabTest({
@@ -1220,11 +1245,12 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/radiology-modalities/:id", async (req, res) => {
+  app.get("/api/radiology-modalities/:id", async (req, res): Promise<void> => {
     try {
-      const modality = await storage.getRadiologyModalityById(req.params.id);
+      const modality = await storage.getRadiologyModalityById(String(req.params.id));
       if (!modality) {
-        return res.status(404).json({ message: "Modality not found" });
+        res.status(404).json({ message: "Modality not found" });
+        return;
       }
       res.json(modality);
     } catch (error) {
@@ -1244,11 +1270,12 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/labs/:id", async (req, res) => {
+  app.get("/api/labs/:id", async (req, res): Promise<void> => {
     try {
-      const lab = await storage.getLabById(req.params.id);
+      const lab = await storage.getLabById(String(req.params.id));
       if (!lab) {
-        return res.status(404).json({ message: "Lab not found" });
+        res.status(404).json({ message: "Lab not found" });
+        return;
       }
       const defaultMarginSetting = await storage.getPlatformSetting("default_margin_percent");
       const defaultMargin = parseFloat(defaultMarginSetting?.settingValue || "15");
@@ -1373,13 +1400,13 @@ export async function registerRoutes(
           hasMore: pageMeta.hasMore,
         });
       }
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error) {
       if (error instanceof PaginationCursorError) {
         return res.status(error.status).json({ message: error.message });
       }
       console.error("Error fetching consultants:", error);
-      res.status(500).json({ message: "Failed to fetch consultants" });
+      return res.status(500).json({ message: "Failed to fetch consultants" });
     }
   });
 
@@ -1435,7 +1462,7 @@ export async function registerRoutes(
          ORDER BY created_at, id`,
         [consultant.id],
       );
-      res.json({
+      return res.json({
         ...consultant,
         photoUrl,
         portfolioPhotos: portfolioMedia.rows.map((item: any) => ({
@@ -1448,7 +1475,7 @@ export async function registerRoutes(
       });
     } catch (error) {
       console.error("Error fetching consultant:", error);
-      res.status(500).json({ message: "Failed to fetch consultant" });
+      return res.status(500).json({ message: "Failed to fetch consultant" });
     }
   });
 
@@ -1513,14 +1540,14 @@ export async function registerRoutes(
 
   app.get("/api/hospitals/:id", async (req, res) => {
     try {
-      const hospital = await storage.getHospitalById(req.params.id);
+      const hospital = await storage.getHospitalById(String(req.params.id));
       if (!hospital) {
         return res.status(404).json({ message: "Hospital not found" });
       }
-      res.json(hospital);
+      return res.json(hospital);
     } catch (error) {
       console.error("Error fetching hospital:", error);
-      res.status(500).json({ message: "Failed to fetch hospital" });
+      return res.status(500).json({ message: "Failed to fetch hospital" });
     }
   });
 
@@ -1537,14 +1564,14 @@ export async function registerRoutes(
 
   app.get("/api/critical-care/doctors/:id", async (req, res) => {
     try {
-      const doctor = await storage.getCriticalCareDoctorById(req.params.id);
+      const doctor = await storage.getCriticalCareDoctorById(String(req.params.id));
       if (!doctor) {
         return res.status(404).json({ message: "Doctor not found" });
       }
-      res.json(doctor);
+      return res.json(doctor);
     } catch (error) {
       console.error("Error fetching doctor:", error);
-      res.status(500).json({ message: "Failed to fetch doctor" });
+      return res.status(500).json({ message: "Failed to fetch doctor" });
     }
   });
 
@@ -1605,13 +1632,13 @@ export async function registerRoutes(
           hasMore: pageMeta.hasMore,
         });
       }
-      res.json(payload);
+      return res.json(payload);
     } catch (error) {
       if (error instanceof PaginationCursorError) {
         return res.status(error.status).json({ message: error.message });
       }
       console.error("Error fetching bookings:", error);
-      res.status(500).json({ message: "Failed to fetch bookings" });
+      return res.status(500).json({ message: "Failed to fetch bookings" });
     }
   });
 
@@ -1647,14 +1674,14 @@ export async function registerRoutes(
           (b.status === "report_ready" || !!b.processedReportUrl)
       );
 
-      res.json({
+      return res.json({
         activeConsultations: activeConsultations.map(withConsultationLifecycle),
         readyReports,
         signedPrescriptions: [],
       });
     } catch (error) {
       console.error("Error fetching dashboard data:", error);
-      res.status(500).json({ message: "Failed to fetch dashboard data" });
+      return res.status(500).json({ message: "Failed to fetch dashboard data" });
     }
   });
 
@@ -1674,10 +1701,10 @@ export async function registerRoutes(
           await storage.updateBooking(id, { dashboardHiddenAt: now } as any);
         }
       }
-      res.json({ ok: true });
+      return res.json({ ok: true });
     } catch (error) {
       console.error("Error hiding dashboard items:", error);
-      res.status(500).json({ message: "Failed to hide items" });
+      return res.status(500).json({ message: "Failed to hide items" });
     }
   });
 
@@ -1713,7 +1740,7 @@ export async function registerRoutes(
       const seekerHospitalName = seekerUser?.hospitalName?.trim() || seekerName || "Care Seeker";
       const resolvedProviderName = providerName || (booking as any).serviceName || null;
       const participantRole = isProviderUser ? "provider" : "seeker";
-      res.json({
+      return res.json({
         ...booking,
         seekerName,
         seekerHospitalName,
@@ -1722,7 +1749,7 @@ export async function registerRoutes(
         otherParticipantName: participantRole === "provider" ? seekerHospitalName : resolvedProviderName,
       });
     } catch (error) {
-      res.status(500).json({ message: "Failed to fetch booking" });
+      return res.status(500).json({ message: "Failed to fetch booking" });
     }
   });
 
@@ -1822,7 +1849,7 @@ export async function registerRoutes(
         ...(isProviderUser
           ? {
               seekerHospitalName: seekerUser?.hospitalName?.trim() || seekerName || "Care Seeker",
-              seekerCity: seekerUser?.city?.trim() || null,
+              seekerCity: seekerUser?.hospitalCity?.trim() || null,
             }
           : {}),
       });
@@ -1846,7 +1873,7 @@ export async function registerRoutes(
       const access = await getCaseFileParticipant(bookingId, req.user);
       if (!access.booking) { res.status(404).json({ message: "Booking not found" }); return; }
       if (!access.allowed) { res.status(403).json({ message: "Access denied" }); return; }
-      const result = await getBookingPatientRecord({ ...access, booking: access.booking }, req.user.id, cursor);
+      const result = await getBookingPatientRecord({ ...access, booking: access.booking, provider: access.provider ?? null }, req.user.id, cursor);
       res.json(GetBookingPatientRecordResponse.parse(result));
     } catch (error) {
       if (error instanceof PatientFoundationError) {
@@ -1950,7 +1977,7 @@ export async function registerRoutes(
           ? lifecycle.scheduleAvailable && lifecycle.status === "ongoing"
           : Boolean(booking.postRxVideoEnabled),
       };
-      res.json({
+      return res.json({
         booking: caseFileBooking,
         summary,
         profile,
@@ -1976,7 +2003,7 @@ export async function registerRoutes(
       });
     } catch (error) {
       req.log?.error({ err: error }, "Case File aggregate failed");
-      res.status(500).json({ message: "Failed to load Case File" });
+      return res.status(500).json({ message: "Failed to load Case File" });
     }
   });
 
@@ -2025,10 +2052,10 @@ export async function registerRoutes(
           objectPath: null, legacyUrl: null, source: row.source, category: row.category, createdAt: row.attachment_created_at,
         } : null,
       }));
-      res.json({ messages, nextCursor: hasMore && messages[0] ? messages[0].createdAt : null });
+      return res.json({ messages, nextCursor: hasMore && messages[0] ? messages[0].createdAt : null });
     } catch (error) {
       req.log?.error({ err: error }, "Case File messages failed");
-      res.status(500).json({ message: "Failed to load messages" });
+      return res.status(500).json({ message: "Failed to load messages" });
     }
   });
 
@@ -2046,10 +2073,10 @@ export async function registerRoutes(
       await getPool().query("INSERT INTO case_file_messages (id, booking_id, sender_user_id, sender_role, kind, body, created_at) VALUES ($1,$2,$3,$4,'text',$5,$6)", [id, access.booking.id, req.user.id, req.user.role, body, createdAt]);
       const message = { id, bookingId: access.booking.id, senderUserId: req.user.id, senderRole: req.user.role, kind: "text", body, createdAt };
       broadcastCaseFileUpdate(access.booking, { type: "case_file_updated", bookingId: access.booking.id, change: "message_created", messageId: id });
-      res.status(201).json(message);
+      return res.status(201).json(message);
     } catch (error) {
       req.log?.error({ err: error }, "Case File message failed");
-      res.status(500).json({ message: "Failed to send message" });
+      return res.status(500).json({ message: "Failed to send message" });
     }
   });
 
@@ -2059,9 +2086,9 @@ export async function registerRoutes(
       if (!access.booking) return res.status(404).json({ message: "Booking not found" });
       if (!access.allowed) return res.status(403).json({ message: "Access denied" });
       const rows = (await getPool().query(`SELECT id, booking_id AS "bookingId", recorded_by_user_id AS "recordedByUserId", observed_at AS "observedAt", systolic_bp AS "systolicBp", diastolic_bp AS "diastolicBp", heart_rate AS "heartRate", respiratory_rate AS "respiratoryRate", intake, output, hourly_urine_output AS "hourlyUrineOutput", gcs, created_at AS "createdAt" FROM case_file_vitals WHERE booking_id = $1 ORDER BY observed_at ASC, id ASC`, [access.booking.id])).rows;
-      res.json(rows);
+      return res.json(rows);
     } catch (error) {
-      res.status(500).json({ message: "Failed to load vitals" });
+      return res.status(500).json({ message: "Failed to load vitals" });
     }
   });
 
@@ -2091,10 +2118,10 @@ export async function registerRoutes(
       await getPool().query(`INSERT INTO case_file_vitals (id, booking_id, recorded_by_user_id, observed_at, systolic_bp, diastolic_bp, heart_rate, respiratory_rate, intake, output, hourly_urine_output, gcs) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, [id, access.booking.id, req.user.id, observedAt, v.systolicBp ?? null, v.diastolicBp ?? null, v.heartRate ?? null, v.respiratoryRate ?? null, v.intake ?? null, v.output ?? null, v.hourlyUrineOutput ?? null, v.gcs ?? null]);
       const result = (await getPool().query(`SELECT id, booking_id AS "bookingId", recorded_by_user_id AS "recordedByUserId", observed_at AS "observedAt", systolic_bp AS "systolicBp", diastolic_bp AS "diastolicBp", heart_rate AS "heartRate", respiratory_rate AS "respiratoryRate", intake, output, hourly_urine_output AS "hourlyUrineOutput", gcs, created_at AS "createdAt" FROM case_file_vitals WHERE id = $1`, [id])).rows[0];
       broadcastCaseFileUpdate(access.booking, { type: "case_file_updated", bookingId: access.booking.id, change: "vitals_added", vitalId: id });
-      res.status(201).json(result);
+      return res.status(201).json(result);
     } catch (error) {
       req.log?.error({ err: error }, "Case File vitals failed");
-      res.status(500).json({ message: "Failed to add vitals" });
+      return res.status(500).json({ message: "Failed to add vitals" });
     }
   });
 
@@ -2104,9 +2131,9 @@ export async function registerRoutes(
       if (!access.booking) return res.status(404).json({ message: "Booking not found" });
       if (!access.allowed) return res.status(403).json({ message: "Access denied" });
       const rows = await listCaseFileAdvisories(access.booking.id);
-      res.json(rows);
+      return res.json(rows);
     } catch (error) {
-      res.status(500).json({ message: "Failed to load Clinical Advisories" });
+      return res.status(500).json({ message: "Failed to load Clinical Advisories" });
     }
   });
 
@@ -2180,7 +2207,7 @@ export async function registerRoutes(
       if (error instanceof Error && error.message.startsWith("Legacy Case File download failed")) {
         return res.status(404).json({ message: "Attachment content is unavailable" });
       }
-      res.status(500).json({ message: "Failed to download attachment" });
+      return res.status(500).json({ message: "Failed to download attachment" });
     }
   });
 
@@ -2232,13 +2259,13 @@ export async function registerRoutes(
         expiresIn,
         disposition === "attachment" ? downloadName : undefined,
       );
-      res.json({ url, expiresIn, ...(webDelivery ? caseFileAttachmentMetadata(row) : {}) });
+      return res.json({ url, expiresIn, ...(webDelivery ? caseFileAttachmentMetadata(row) : {}) });
     } catch (error) {
       if (error instanceof Error && error.message.startsWith("Unsupported legacy attachment")) {
         return res.status(400).json({ message: "Attachment source is unsupported" });
       }
       req.log?.error({ err: error }, "Case File signed download link failed");
-      res.status(500).json({ message: "Failed to create a private download link" });
+      return res.status(500).json({ message: "Failed to create a private download link" });
     }
   });
 
@@ -2460,7 +2487,7 @@ export async function registerRoutes(
       if (!advisory) return res.status(404).json({ message: "Clinical Advisory not found" });
       const author = await storage.getUserById(advisory.authorUserId);
       const authorName = [author?.firstName, author?.lastName].filter(Boolean).join(" ") || null;
-      res.json({
+      return res.json({
         document: "Clinical Advisory",
         advisoryId: advisory.id,
         authorName,
@@ -2469,7 +2496,7 @@ export async function registerRoutes(
       });
     } catch (error) {
       req.log?.error({ err: error }, "Case File Clinical Advisory verification failed");
-      res.status(500).json({ message: "Failed to verify Clinical Advisory" });
+      return res.status(500).json({ message: "Failed to verify Clinical Advisory" });
     }
   });
 
@@ -2645,7 +2672,7 @@ export async function registerRoutes(
         client.release();
       }
       broadcastCaseFileUpdate(access.booking, { type: "case_file_updated", bookingId: access.booking.id, change: "attachment_finalized", messageId });
-      res.status(201).json({
+      return res.status(201).json({
         id: messageId,
         bookingId: access.booking.id,
         senderUserId: req.user.id,
@@ -2672,7 +2699,7 @@ export async function registerRoutes(
       });
     } catch (error) {
       req.log?.error({ err: error }, "Case File attachment failed");
-      res.status(500).json({ message: "Failed to upload attachment" });
+      return res.status(500).json({ message: "Failed to upload attachment" });
     }
   });
 
@@ -2719,9 +2746,9 @@ export async function registerRoutes(
       if (!Object.keys(patch).length) return res.status(400).json({ message: "callsEnabled or videoEnabled is required" });
       await storage.updateBooking(access.booking.id, patch as any);
       broadcastCaseFileUpdate(access.booking, { type: "case_file_updated", bookingId: access.booking.id, change: "follow_up_access_changed" });
-      res.json({ canMessage: true, canAttach: true, canAddVitals: false, canComposeAdvisory: true, canToggleFollowUp: true, readOnly: false, callsEnabled: patch.postRxCallsEnabled ?? (access.booking as any).postRxCallsEnabled, videoEnabled: patch.postRxVideoEnabled ?? (access.booking as any).postRxVideoEnabled });
+      return res.json({ canMessage: true, canAttach: true, canAddVitals: false, canComposeAdvisory: true, canToggleFollowUp: true, readOnly: false, callsEnabled: patch.postRxCallsEnabled ?? (access.booking as any).postRxCallsEnabled, videoEnabled: patch.postRxVideoEnabled ?? (access.booking as any).postRxVideoEnabled });
     } catch (error) {
-      res.status(500).json({ message: "Failed to update follow-up access" });
+      return res.status(500).json({ message: "Failed to update follow-up access" });
     }
   });
 
@@ -2979,7 +3006,7 @@ export async function registerRoutes(
         }
         
         if (process.env.CALL_MEDIA_PROVIDER === "daily") {
-          const roomName = `perfusion-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+          const roomName = `perfusion-${Date.now()}-${randomUUID().slice(0, 8)}`;
           const dailyRoom = await createDailyRoom(roomName);
           bookingData.videoRoomId = dailyRoom ? dailyRoom.url : null;
         } else {
@@ -3132,13 +3159,13 @@ export async function registerRoutes(
         }).catch((err: any) => console.error("[Twilio] Consultant booking notification failed:", err));
       }
 
-      res.status(201).json(booking);
+      return res.status(201).json(booking);
     } catch (error: any) {
       req.log?.error({ err: error, userId: req.user?.id }, "Error creating booking");
       if (error instanceof PatientFoundationError) {
         return res.status(error.status).json({ code: error.code, message: error.message });
       }
-      res.status(500).json({ message: "We couldn't create this consultation. Your details are still here; please try again." });
+      return res.status(500).json({ message: "We couldn't create this consultation. Your details are still here; please try again." });
     } finally {
       await releaseMobileSlotLock();
       await releaseCallbackDeviceGuard();
@@ -3263,7 +3290,7 @@ export async function registerRoutes(
           const reportData: BookingReportData = {
             bookingNumber: booking.bookingNumber || String(booking.id),
             patientName: booking.patientName || "Patient",
-            patientAge: booking.patientAge || "—",
+            patientAge: String(booking.patientAge ?? "—"),
             patientGender: booking.patientGender || "—",
             testName: booking.serviceName || "Lab Test",
             providerLabName,
@@ -3289,10 +3316,10 @@ export async function registerRoutes(
         }
       }
       
-      res.json(booking);
+      return res.json(booking);
     } catch (error) {
       console.error("Error updating booking status:", error);
-      res.status(500).json({ message: "Failed to update booking status" });
+      return res.status(500).json({ message: "Failed to update booking status" });
     }
   });
 
@@ -3359,10 +3386,10 @@ export async function registerRoutes(
         prescriptionGeneratedAt: new Date(),
       } as any);
       
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       console.error("Error generating Clinical Advisory:", error);
-      res.status(500).json({ message: "Failed to generate Clinical Advisory" });
+      return res.status(500).json({ message: "Failed to generate Clinical Advisory" });
     }
   });
 
@@ -3446,10 +3473,10 @@ export async function registerRoutes(
         followUp: booking.prescriptionFollowUp || null,
       };
 
-      res.json(prescriptionData);
+      return res.json(prescriptionData);
     } catch (error) {
       console.error("Error generating Clinical Advisory PDF data:", error);
-      res.status(500).json({ message: "Failed to generate Clinical Advisory" });
+      return res.status(500).json({ message: "Failed to generate Clinical Advisory" });
     }
   });
 
@@ -3594,10 +3621,10 @@ export async function registerRoutes(
         }),
       });
 
-      res.json({ ...updated, prescriptionPdfUrl });
+      return res.json({ ...updated, prescriptionPdfUrl });
     } catch (error) {
       console.error("Error confirming Clinical Advisory:", error);
-      res.status(500).json({ message: "Failed to confirm Clinical Advisory" });
+      return res.status(500).json({ message: "Failed to confirm Clinical Advisory" });
     }
   });
 
@@ -3902,10 +3929,10 @@ export async function registerRoutes(
         }),
       });
 
-      res.status(201).json({ ...review, reviewNumber });
+      return res.status(201).json({ ...review, reviewNumber });
     } catch (error) {
       req.log?.error({ error }, "Error creating review summary");
-      res.status(500).json({ message: "Failed to create review summary" });
+      return res.status(500).json({ message: "Failed to create review summary" });
     }
   });
 
@@ -3957,10 +3984,10 @@ export async function registerRoutes(
         trailPdfUrl: r.trail_pdf_url,
         createdAt: r.created_at,
       }));
-      res.json(reviews);
+      return res.json(reviews);
     } catch (error) {
       req.log?.error({ error }, "Error fetching review summaries");
-      res.status(500).json({ message: "Failed to fetch review summaries" });
+      return res.status(500).json({ message: "Failed to fetch review summaries" });
     }
   });
 
@@ -4119,11 +4146,11 @@ export async function registerRoutes(
       return res.status(404).json({ message: "PDF not available" });
     } catch (error) {
       req.log?.error({ error }, "Error downloading review summary PDF");
-      res.status(500).json({ message: "Failed to download review summary" });
+      return res.status(500).json({ message: "Failed to download review summary" });
     }
   });
 
-  // Public verification endpoint (no auth required)
+  // Public verification endpoint (no auth required) — returns authenticity & consultant credentials only (no patient PHI or PDF URL).
   app.get("/api/verify/prescription/:bookingId", async (req: any, res) => {
     try {
       const booking = await storage.getBookingById(req.params.bookingId);
@@ -4136,12 +4163,9 @@ export async function registerRoutes(
 
       let consultant: any = null;
       if (booking.serviceId) consultant = await storage.getConsultantById(booking.serviceId);
-      const bookingUser = await storage.getUserById(booking.userId);
 
-      res.json({
+      return res.json({
         prescriptionId: (booking as any).bookingNumber || `PFN-${booking.id.substring(0, 8).toUpperCase()}`,
-        patientName: booking.patientName,
-        referringFacility: bookingUser?.hospitalName || null,
         consultantName: consultant?.name || booking.serviceName,
         consultantSpecialization: consultant?.specialization || null,
         consultantQualification: consultant?.qualification || null,
@@ -4149,12 +4173,11 @@ export async function registerRoutes(
         consultantYearsExperience: consultant?.yearsExperience || null,
         consultantAffiliation: consultant?.affiliatedInstitution || null,
         confirmedAt: (booking as any).prescriptionApprovedAt,
-        prescriptionPdfUrl: (booking as any).prescriptionPdfUrl || null,
         isVerified: true,
       });
     } catch (error) {
       console.error("Error verifying Clinical Advisory:", error);
-      res.status(500).json({ message: "Failed to verify Clinical Advisory" });
+      return res.status(500).json({ message: "Failed to verify Clinical Advisory" });
     }
   });
 
@@ -4174,10 +4197,10 @@ export async function registerRoutes(
         onCallDoctorName: onCallDoctorName || null,
         onCallDoctorDesignation: onCallDoctorDesignation || null,
       } as any);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       console.error("Error saving on-call doctor info:", error);
-      res.status(500).json({ message: "Failed to save on-call doctor info" });
+      return res.status(500).json({ message: "Failed to save on-call doctor info" });
     }
   });
 
@@ -4237,7 +4260,7 @@ export async function registerRoutes(
           seekerHospitalDetails = {
             seekerHospitalName: seeker?.hospitalName || undefined,
             seekerHospitalLocation:
-              seeker?.hospitalAddress || seeker?.location || seeker?.city || undefined,
+              seeker?.hospitalAddress || seeker?.hospitalCity || undefined,
           };
         }
         
@@ -4256,13 +4279,13 @@ export async function registerRoutes(
           hasMore: pageMeta.hasMore,
         });
       }
-      res.json(payload);
+      return res.json(payload);
     } catch (error) {
       if (error instanceof PaginationCursorError) {
         return res.status(error.status).json({ message: error.message });
       }
       console.error("Error fetching provider bookings:", error);
-      res.status(500).json({ message: "Failed to fetch bookings" });
+      return res.status(500).json({ message: "Failed to fetch bookings" });
     }
   });
 
@@ -4347,10 +4370,10 @@ export async function registerRoutes(
         paid: sum((b) => b.paymentStatus === "paid"),
         pending: sum((b) => b.paymentStatus === "pending" || b.paymentStatus === "partial"),
       };
-      res.json({ providerType, activeConsultations, consultant, revenue });
+      return res.json({ providerType, activeConsultations, consultant, revenue });
     } catch (error) {
       console.error("Error fetching provider dashboard:", error);
-      res.status(500).json({ message: "Failed to fetch dashboard data" });
+      return res.status(500).json({ message: "Failed to fetch dashboard data" });
     }
   });
 
@@ -4386,10 +4409,10 @@ export async function registerRoutes(
         ...a,
         labTest: labTests.find(t => t.id === a.labTestId),
       }));
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error) {
       console.error("Error fetching provider lab tests:", error);
-      res.status(500).json({ message: "Failed to fetch lab tests" });
+      return res.status(500).json({ message: "Failed to fetch lab tests" });
     }
   });
 
@@ -4411,15 +4434,15 @@ export async function registerRoutes(
         labTestId: req.body.labTestId,
         price: req.body.price,
         turnaroundTime: req.body.turnaroundTime,
-        registrationNo: req.body.registrationNo,
+        registrationNumber: req.body.registrationNumber ?? req.body.registrationNo,
         registeredOrganization: req.body.registeredOrganization,
         registrationDocumentUrl: req.body.registrationDocumentUrl,
         approvalStatus: "pending",
       });
-      res.status(201).json(assignment);
+      return res.status(201).json(assignment);
     } catch (error) {
       console.error("Error adding provider lab test:", error);
-      res.status(500).json({ message: "Failed to add lab test" });
+      return res.status(500).json({ message: "Failed to add lab test" });
     }
   });
 
@@ -4432,11 +4455,11 @@ export async function registerRoutes(
       if (existing && String(existing.providerId) !== String(provider.id)) {
         return res.status(403).json({ message: "Not authorized" });
       }
-      const updated = await storage.updateProviderLabTest(req.params.id, req.body);
-      res.json(updated);
+      const updated = await storage.updateProviderLabTest(String(req.params.id), req.body);
+      return res.json(updated);
     } catch (error) {
       console.error("Error updating provider lab test:", error);
-      res.status(500).json({ message: "Failed to update lab test" });
+      return res.status(500).json({ message: "Failed to update lab test" });
     }
   });
 
@@ -4448,10 +4471,10 @@ export async function registerRoutes(
       const { tatHidden } = req.body;
       if (typeof tatHidden !== "boolean") return res.status(400).json({ message: "tatHidden must be boolean" });
       await storage.bulkSetProviderLabTestTatHidden(provider.id, tatHidden);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       console.error("Error bulk updating TAT visibility:", error);
-      res.status(500).json({ message: "Failed to update TAT visibility" });
+      return res.status(500).json({ message: "Failed to update TAT visibility" });
     }
   });
 
@@ -4464,11 +4487,11 @@ export async function registerRoutes(
       if (existing && String(existing.providerId) !== String(provider.id)) {
         return res.status(403).json({ message: "Not authorized" });
       }
-      await storage.deleteProviderLabTest(req.params.id);
-      res.json({ message: "Lab test removed" });
+      await storage.deleteProviderLabTest(String(req.params.id));
+      return res.json({ message: "Lab test removed" });
     } catch (error) {
       console.error("Error deleting provider lab test:", error);
-      res.status(500).json({ message: "Failed to remove lab test" });
+      return res.status(500).json({ message: "Failed to remove lab test" });
     }
   });
 
@@ -4491,17 +4514,18 @@ export async function registerRoutes(
         description: req.body.description,
         suggestedPrice: req.body.suggestedPrice,
       });
-      res.status(201).json(suggestion);
+      return res.status(201).json(suggestion);
     } catch (error) {
       console.error("Error suggesting lab test:", error);
-      res.status(500).json({ message: "Failed to suggest lab test" });
+      return res.status(500).json({ message: "Failed to suggest lab test" });
     }
   });
 
   // Download Excel template for bulk lab test import
   app.get("/api/provider/lab-test-import-template", isAuthenticated, isProvider, async (_req, res) => {
     try {
-      const XLSX = await import("xlsx");
+      const dynamicImport = new Function("m", "return import(m)") as (m: string) => Promise<any>;
+      const XLSX = await dynamicImport("xlsx");
       const wb = XLSX.utils.book_new();
       const rows = [
         ["Test Name", "Price (INR)", "Turnaround Time"],
@@ -4535,7 +4559,8 @@ export async function registerRoutes(
         return res.status(400).json({ message: "marginPercent must be a number between 0 and 99" });
       }
 
-      const XLSX = await import("xlsx");
+      const dynamicImport = new Function("m", "return import(m)") as (m: string) => Promise<any>;
+      const XLSX = await dynamicImport("xlsx");
       const wb = XLSX.read(req.file.buffer, { type: "buffer" });
       const ws = wb.Sheets[wb.SheetNames[0]];
       const rows: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
@@ -4617,10 +4642,10 @@ export async function registerRoutes(
         }
       }
 
-      res.json({ message: "Import complete", added, alreadyRegistered, skippedInvalid, total: dataRows.length });
+      return res.json({ message: "Import complete", added, alreadyRegistered, skippedInvalid, total: dataRows.length });
     } catch (error) {
       console.error("Error in provider bulk import:", error);
-      res.status(500).json({ message: "Failed to import lab tests" });
+      return res.status(500).json({ message: "Failed to import lab tests" });
     }
   });
 
@@ -4640,10 +4665,10 @@ export async function registerRoutes(
       const labTests = await storage.getSuggestedLabTestsByProvider(provider.id);
       const modalities = await storage.getSuggestedModalitiesByProvider(provider.id);
       
-      res.json({ labTests, modalities });
+      return res.json({ labTests, modalities });
     } catch (error) {
       console.error("Error fetching provider suggestions:", error);
-      res.status(500).json({ message: "Failed to fetch suggestions" });
+      return res.status(500).json({ message: "Failed to fetch suggestions" });
     }
   });
 
@@ -4668,10 +4693,10 @@ export async function registerRoutes(
         ...a,
         modality: modalities.find(m => m.id === a.modalityId),
       }));
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error) {
       console.error("Error fetching provider modalities:", error);
-      res.status(500).json({ message: "Failed to fetch modalities" });
+      return res.status(500).json({ message: "Failed to fetch modalities" });
     }
   });
 
@@ -4692,13 +4717,13 @@ export async function registerRoutes(
         modalityId: req.body.modalityId,
         price: req.body.price,
         turnaroundTime: req.body.turnaroundTime,
-        registrationNo: req.body.registrationNo,
+        registrationNumber: req.body.registrationNumber ?? req.body.registrationNo,
         registeredOrganization: req.body.registeredOrganization,
       });
-      res.status(201).json(assignment);
+      return res.status(201).json(assignment);
     } catch (error) {
       console.error("Error adding provider modality:", error);
-      res.status(500).json({ message: "Failed to add modality" });
+      return res.status(500).json({ message: "Failed to add modality" });
     }
   });
 
@@ -4710,11 +4735,11 @@ export async function registerRoutes(
       if (existing && String(existing.providerId) !== String(provider.id)) {
         return res.status(403).json({ message: "Not authorized" });
       }
-      const updated = await storage.updateProviderModality(req.params.id, req.body);
-      res.json(updated);
+      const updated = await storage.updateProviderModality(String(req.params.id), req.body);
+      return res.json(updated);
     } catch (error) {
       console.error("Error updating provider modality:", error);
-      res.status(500).json({ message: "Failed to update modality" });
+      return res.status(500).json({ message: "Failed to update modality" });
     }
   });
 
@@ -4726,11 +4751,11 @@ export async function registerRoutes(
       if (existing && String(existing.providerId) !== String(provider.id)) {
         return res.status(403).json({ message: "Not authorized" });
       }
-      await storage.deleteProviderModality(req.params.id);
-      res.json({ message: "Modality removed" });
+      await storage.deleteProviderModality(String(req.params.id));
+      return res.json({ message: "Modality removed" });
     } catch (error) {
       console.error("Error deleting provider modality:", error);
-      res.status(500).json({ message: "Failed to remove modality" });
+      return res.status(500).json({ message: "Failed to remove modality" });
     }
   });
 
@@ -4752,10 +4777,10 @@ export async function registerRoutes(
         description: req.body.description,
         suggestedPrice: req.body.suggestedPrice,
       });
-      res.status(201).json(suggestion);
+      return res.status(201).json(suggestion);
     } catch (error) {
       console.error("Error suggesting modality:", error);
-      res.status(500).json({ message: "Failed to suggest modality" });
+      return res.status(500).json({ message: "Failed to suggest modality" });
     }
   });
 
@@ -4772,14 +4797,14 @@ export async function registerRoutes(
 
   app.get("/api/referral/hospitals/:id", async (req, res) => {
     try {
-      const hospital = await storage.getReferralHospitalById(req.params.id);
+      const hospital = await storage.getReferralHospitalById(String(req.params.id));
       if (!hospital) {
         return res.status(404).json({ message: "Referral hospital not found" });
       }
-      res.json(hospital);
+      return res.json(hospital);
     } catch (error) {
       console.error("Error fetching referral hospital:", error);
-      res.status(500).json({ message: "Failed to fetch referral hospital" });
+      return res.status(500).json({ message: "Failed to fetch referral hospital" });
     }
   });
 
@@ -4792,23 +4817,23 @@ export async function registerRoutes(
         return res.json(services);
       }
       const services = await storage.getTransportServices();
-      res.json(services);
+      return res.json(services);
     } catch (error) {
       console.error("Error fetching transport services:", error);
-      res.status(500).json({ message: "Failed to fetch transport services" });
+      return res.status(500).json({ message: "Failed to fetch transport services" });
     }
   });
 
   app.get("/api/transport/services/:id", async (req, res) => {
     try {
-      const service = await storage.getTransportServiceById(req.params.id);
+      const service = await storage.getTransportServiceById(String(req.params.id));
       if (!service) {
         return res.status(404).json({ message: "Transport service not found" });
       }
-      res.json(service);
+      return res.json(service);
     } catch (error) {
       console.error("Error fetching transport service:", error);
-      res.status(500).json({ message: "Failed to fetch transport service" });
+      return res.status(500).json({ message: "Failed to fetch transport service" });
     }
   });
 
@@ -4848,10 +4873,10 @@ export async function registerRoutes(
       // Clear the fired flag so this booking can be re-fired
       await db.update(bookings).set({ reminderFiredAt: null } as any).where(eq(bookings.id, booking.id));
       await fireOneBooking(booking);
-      res.json({ ok: true, message: `Reminders fired for booking ${booking.bookingNumber || booking.id}. Check Twilio dashboard and server logs.` });
+      return res.json({ ok: true, message: `Reminders fired for booking ${booking.bookingNumber || booking.id}. Check Twilio dashboard and server logs.` });
     } catch (e: any) {
       console.error("Test reminder error:", e);
-      res.status(500).json({ message: e?.message || "Failed", stack: e?.stack });
+      return res.status(500).json({ message: e?.message || "Failed", stack: e?.stack });
     }
   });
 
@@ -4860,10 +4885,10 @@ export async function registerRoutes(
       const { phone } = req.body as { phone?: string };
       if (!phone) return res.status(400).json({ message: "phone is required" });
       await triggerVoiceCall(phone, "Hello. This is a test call from Perfusion Healthcare. If you hear this, Twilio is working correctly.");
-      res.json({ ok: true, message: `Test call placed to ${phone}` });
+      return res.json({ ok: true, message: `Test call placed to ${phone}` });
     } catch (e: any) {
       console.error("Test Twilio error:", e);
-      res.status(500).json({ message: e?.message || "Failed", stack: e?.stack });
+      return res.status(500).json({ message: e?.message || "Failed", stack: e?.stack });
     }
   });
 
@@ -4913,10 +4938,10 @@ export async function registerRoutes(
 
       const callSid = parsed?.Call?.Sid || parsed?.sid || "unknown";
       console.log(`[Exotel] Test call initiated — Sid: ${callSid}, from: ${fromPhone}, to: ${toPhone}`);
-      res.json({ ok: true, message: `Call initiated successfully. Exotel Sid: ${callSid}. Both phones should ring within 5–10 seconds.`, raw: rawText });
+      return res.json({ ok: true, message: `Call initiated successfully. Exotel Sid: ${callSid}. Both phones should ring within 5–10 seconds.`, raw: rawText });
     } catch (e: any) {
       console.error("[Exotel] Test call error:", e);
-      res.json({ ok: false, message: e?.message || "Request failed", stack: e?.stack });
+      return res.json({ ok: false, message: e?.message || "Request failed", stack: e?.stack });
     }
   });
 
@@ -4931,12 +4956,13 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/admin/providers/:id/status", isAdmin, async (req, res) => {
+  app.patch("/api/admin/providers/:id/status", isAdmin, async (req, res): Promise<void> => {
     try {
       const { status, notes } = req.body as { status: ProviderStatus; notes?: string };
-      const provider = await storage.updateProviderStatus(req.params.id, status, notes);
+      const provider = await storage.updateProviderStatus(String(req.params.id), status, notes);
       if (!provider) {
-        return res.status(404).json({ message: "Provider not found" });
+        res.status(404).json({ message: "Provider not found" });
+        return;
       }
       res.json(provider);
     } catch (error) {
@@ -4959,12 +4985,13 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/admin/users/:id/role", isAdmin, async (req, res) => {
+  app.patch("/api/admin/users/:id/role", isAdmin, async (req, res): Promise<void> => {
     try {
       const { role } = req.body as { role: UserRole };
-      const user = await updateUserRole(req.params.id, role);
+      const user = await updateUserRole(String(req.params.id), role);
       if (!user) {
-        return res.status(404).json({ message: "User not found" });
+        res.status(404).json({ message: "User not found" });
+        return;
       }
       res.json(user);
     } catch (error) {
@@ -4973,12 +5000,13 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/admin/users/:id/active", isAdmin, async (req, res) => {
+  app.patch("/api/admin/users/:id/active", isAdmin, async (req, res): Promise<void> => {
     try {
       const { isActive } = req.body as { isActive: boolean };
-      const user = await storage.updateUserActive(req.params.id, isActive);
+      const user = await storage.updateUserActive(String(req.params.id), isActive);
       if (!user) {
-        return res.status(404).json({ message: "User not found" });
+        res.status(404).json({ message: "User not found" });
+        return;
       }
       res.json(sanitizeUserForClient(user));
     } catch (error) {
@@ -4988,7 +5016,7 @@ export async function registerRoutes(
   });
 
   // Admin - Update any user's profile details + photo
-  app.patch("/api/admin/users/:id/profile", isAdmin, async (req: any, res) => {
+  app.patch("/api/admin/users/:id/profile", isAdmin, async (req: any, res): Promise<void> => {
     try {
       const allowedFields = [
         "firstName", "lastName", "phone", "email",
@@ -5000,7 +5028,7 @@ export async function registerRoutes(
         if (req.body[key] !== undefined) data[key] = req.body[key];
       }
       const updated = await storage.updateUser(req.params.id, data);
-      if (!updated) return res.status(404).json({ message: "User not found" });
+      if (!updated) { res.status(404).json({ message: "User not found" }); return; }
       res.json(sanitizeUserForClient(updated));
     } catch (error) {
       console.error("Error updating user profile (admin):", error);
@@ -5048,10 +5076,10 @@ export async function registerRoutes(
         }
       }
 
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       console.error("Error updating own profile:", error);
-      res.status(500).json({ message: "Failed to update profile" });
+      return res.status(500).json({ message: "Failed to update profile" });
     }
   });
 
@@ -5522,7 +5550,7 @@ export async function registerRoutes(
         `SELECT id, user_id, ward_name, phone_number, created_at FROM seeker_ward_contacts WHERE user_id = $1 ORDER BY created_at ASC`,
         [userId]
       );
-      res.json(result.rows.map((r: any) => ({
+      return res.json(result.rows.map((r: any) => ({
         id: r.id,
         userId: r.user_id,
         wardName: r.ward_name,
@@ -5531,7 +5559,7 @@ export async function registerRoutes(
       })));
     } catch (error) {
       req.log?.error({ err: error }, "Error fetching ward contacts");
-      res.status(500).json({ message: "Failed to fetch ward contacts" });
+      return res.status(500).json({ message: "Failed to fetch ward contacts" });
     }
   });
 
@@ -5550,10 +5578,10 @@ export async function registerRoutes(
         [userId, wardName.trim(), phoneNumber.trim()]
       );
       const r = result.rows[0];
-      res.status(201).json({ id: r.id, userId: r.user_id, wardName: r.ward_name, phoneNumber: r.phone_number, createdAt: r.created_at });
+      return res.status(201).json({ id: r.id, userId: r.user_id, wardName: r.ward_name, phoneNumber: r.phone_number, createdAt: r.created_at });
     } catch (error) {
       req.log?.error({ err: error }, "Error creating ward contact");
-      res.status(500).json({ message: "Failed to create ward contact" });
+      return res.status(500).json({ message: "Failed to create ward contact" });
     }
   });
 
@@ -5572,10 +5600,10 @@ export async function registerRoutes(
         [wardName?.trim() ?? null, phoneNumber?.trim() ?? null, req.params.id, userId]
       );
       const r = result.rows[0];
-      res.json({ id: r.id, userId: r.user_id, wardName: r.ward_name, phoneNumber: r.phone_number, createdAt: r.created_at });
+      return res.json({ id: r.id, userId: r.user_id, wardName: r.ward_name, phoneNumber: r.phone_number, createdAt: r.created_at });
     } catch (error) {
       req.log?.error({ err: error }, "Error updating ward contact");
-      res.status(500).json({ message: "Failed to update ward contact" });
+      return res.status(500).json({ message: "Failed to update ward contact" });
     }
   });
 
@@ -5587,10 +5615,10 @@ export async function registerRoutes(
       const pool = getPool();
       const result = await pool.query(`DELETE FROM seeker_ward_contacts WHERE id = $1 AND user_id = $2`, [req.params.id, userId]);
       if ((result as any).rowCount === 0) return res.status(404).json({ message: "Ward contact not found" });
-      res.json({ message: "Ward contact deleted" });
+      return res.json({ message: "Ward contact deleted" });
     } catch (error) {
       req.log?.error({ err: error }, "Error deleting ward contact");
-      res.status(500).json({ message: "Failed to delete ward contact" });
+      return res.status(500).json({ message: "Failed to delete ward contact" });
     }
   });
 
@@ -5607,7 +5635,8 @@ export async function registerRoutes(
 
   app.patch("/api/admin/lab-tests/:id", isAdmin, async (req, res) => {
     try {
-      const existing = await storage.getLabTestById(req.params.id);
+      const id = String(req.params.id);
+      const existing = await storage.getLabTestById(id);
       if (!existing) {
         return res.status(404).json({ message: "Lab test not found" });
       }
@@ -5616,7 +5645,7 @@ export async function registerRoutes(
 
       if (updateData.customerPrice !== undefined && updateData.marginOverride === undefined) {
         const allProviderTests = await storage.getProviderLabTests();
-        const providerTest = allProviderTests.find(pt => pt.labTestId === req.params.id && pt.isActive && pt.approvalStatus === "approved");
+        const providerTest = allProviderTests.find(pt => pt.labTestId === id && pt.isActive && pt.approvalStatus === "approved");
         const baseCost = parseFloat(providerTest?.price || existing.cost);
         const cp = parseFloat(updateData.customerPrice);
         if (!isNaN(cp) && baseCost > 0) {
@@ -5624,7 +5653,7 @@ export async function registerRoutes(
         }
       } else if (updateData.marginOverride !== undefined && updateData.customerPrice === undefined) {
         const allProviderTests = await storage.getProviderLabTests();
-        const providerTest = allProviderTests.find(pt => pt.labTestId === req.params.id && pt.isActive && pt.approvalStatus === "approved");
+        const providerTest = allProviderTests.find(pt => pt.labTestId === id && pt.isActive && pt.approvalStatus === "approved");
         const baseCost = parseFloat(providerTest?.price || existing.cost);
         const mo = parseFloat(updateData.marginOverride);
         if (!isNaN(mo)) {
@@ -5632,31 +5661,31 @@ export async function registerRoutes(
         }
       }
 
-      const test = await storage.updateLabTest(req.params.id, updateData);
-      res.json(test);
+      const test = await storage.updateLabTest(id, updateData);
+      return res.json(test);
     } catch (error) {
       console.error("Error updating lab test:", error);
-      res.status(500).json({ message: "Failed to update lab test" });
+      return res.status(500).json({ message: "Failed to update lab test" });
     }
   });
 
   app.patch("/api/admin/lab-tests/:id/status", isAdmin, async (req, res) => {
     try {
       const { status } = req.body as { status: ServiceStatus };
-      const test = await storage.updateLabTestStatus(req.params.id, status);
+      const test = await storage.updateLabTestStatus(String(req.params.id), status);
       if (!test) {
         return res.status(404).json({ message: "Lab test not found" });
       }
-      res.json(test);
+      return res.json(test);
     } catch (error) {
       console.error("Error updating lab test status:", error);
-      res.status(500).json({ message: "Failed to update lab test status" });
+      return res.status(500).json({ message: "Failed to update lab test status" });
     }
   });
 
   app.delete("/api/admin/lab-tests/:id", isAdmin, async (req, res) => {
     try {
-      await storage.deleteLabTest(req.params.id);
+      await storage.deleteLabTest(String(req.params.id));
       res.json({ message: "Lab test deleted" });
     } catch (error) {
       console.error("Error deleting lab test:", error);
@@ -5731,7 +5760,7 @@ export async function registerRoutes(
         }
       }
 
-      res.json({
+      return res.json({
         message: "Bulk import completed",
         provider: { id: provider.id, name: provider.name, type: provider.type },
         totalInFile: importTests.length,
@@ -5741,7 +5770,7 @@ export async function registerRoutes(
       });
     } catch (error) {
       console.error("Error in bulk import:", error);
-      res.status(500).json({ message: "Failed to bulk import lab tests" });
+      return res.status(500).json({ message: "Failed to bulk import lab tests" });
     }
   });
 
@@ -5781,7 +5810,8 @@ export async function registerRoutes(
 
   app.patch("/api/admin/consultants/:id", isAdmin, async (req, res) => {
     try {
-      const existing = await storage.getConsultantById(req.params.id);
+      const id = String(req.params.id);
+      const existing = await storage.getConsultantById(id);
       if (!existing) {
         return res.status(404).json({ message: "Consultant not found" });
       }
@@ -5801,31 +5831,31 @@ export async function registerRoutes(
         }
       }
 
-      const consultant = await storage.updateConsultant(req.params.id, updateData);
-      res.json(consultant);
+      const consultant = await storage.updateConsultant(id, updateData);
+      return res.json(consultant);
     } catch (error) {
       console.error("Error updating consultant:", error);
-      res.status(500).json({ message: "Failed to update consultant" });
+      return res.status(500).json({ message: "Failed to update consultant" });
     }
   });
 
   app.patch("/api/admin/consultants/:id/status", isAdmin, async (req, res) => {
     try {
       const { status } = req.body as { status: ServiceStatus };
-      const consultant = await storage.updateConsultantStatus(req.params.id, status);
+      const consultant = await storage.updateConsultantStatus(String(req.params.id), status);
       if (!consultant) {
         return res.status(404).json({ message: "Consultant not found" });
       }
-      res.json(consultant);
+      return res.json(consultant);
     } catch (error) {
       console.error("Error updating consultant status:", error);
-      res.status(500).json({ message: "Failed to update consultant status" });
+      return res.status(500).json({ message: "Failed to update consultant status" });
     }
   });
 
   app.delete("/api/admin/consultants/:id", isAdmin, async (req, res) => {
     try {
-      await storage.deleteConsultant(req.params.id);
+      await storage.deleteConsultant(String(req.params.id));
       res.json({ message: "Consultant deleted" });
     } catch (error) {
       console.error("Error deleting consultant:", error);
@@ -5846,34 +5876,34 @@ export async function registerRoutes(
 
   app.patch("/api/admin/radiology-modalities/:id", isAdmin, async (req, res) => {
     try {
-      const modality = await storage.updateRadiologyModality(req.params.id, req.body);
+      const modality = await storage.updateRadiologyModality(String(req.params.id), req.body);
       if (!modality) {
         return res.status(404).json({ message: "Modality not found" });
       }
-      res.json(modality);
+      return res.json(modality);
     } catch (error) {
       console.error("Error updating radiology modality:", error);
-      res.status(500).json({ message: "Failed to update modality" });
+      return res.status(500).json({ message: "Failed to update modality" });
     }
   });
 
   app.patch("/api/admin/radiology-modalities/:id/status", isAdmin, async (req, res) => {
     try {
       const { status } = req.body as { status: ServiceStatus };
-      const modality = await storage.updateRadiologyModalityStatus(req.params.id, status);
+      const modality = await storage.updateRadiologyModalityStatus(String(req.params.id), status);
       if (!modality) {
         return res.status(404).json({ message: "Modality not found" });
       }
-      res.json(modality);
+      return res.json(modality);
     } catch (error) {
       console.error("Error updating radiology modality status:", error);
-      res.status(500).json({ message: "Failed to update modality status" });
+      return res.status(500).json({ message: "Failed to update modality status" });
     }
   });
 
   app.delete("/api/admin/radiology-modalities/:id", isAdmin, async (req, res) => {
     try {
-      await storage.deleteRadiologyModality(req.params.id);
+      await storage.deleteRadiologyModality(String(req.params.id));
       res.json({ message: "Radiology modality deleted" });
     } catch (error) {
       console.error("Error deleting radiology modality:", error);
@@ -5905,7 +5935,7 @@ export async function registerRoutes(
   // Get providers assigned to a specific test
   app.get("/api/admin/lab-tests/:testId/providers", isAdmin, async (req, res) => {
     try {
-      const assignments = await storage.getProviderLabTestsByTest(req.params.testId);
+      const assignments = await storage.getProviderLabTestsByTest(String(req.params.testId));
       const providers = await storage.getProviders();
       
       const enriched = assignments.map(a => ({
@@ -5933,7 +5963,7 @@ export async function registerRoutes(
   // Update provider-test assignment
   app.patch("/api/admin/provider-lab-tests/:id", isAdmin, async (req, res) => {
     try {
-      const updated = await storage.updateProviderLabTest(req.params.id, req.body);
+      const updated = await storage.updateProviderLabTest(String(req.params.id), req.body);
       res.json(updated);
     } catch (error) {
       console.error("Error updating provider lab test:", error);
@@ -5944,7 +5974,7 @@ export async function registerRoutes(
   // Remove provider from test
   app.delete("/api/admin/provider-lab-tests/:id", isAdmin, async (req, res) => {
     try {
-      await storage.deleteProviderLabTest(req.params.id);
+      await storage.deleteProviderLabTest(String(req.params.id));
       res.json({ message: "Provider removed from test" });
     } catch (error) {
       console.error("Error deleting provider lab test:", error);
@@ -5973,7 +6003,7 @@ export async function registerRoutes(
   app.patch("/api/admin/suggested-lab-tests/:id", isAdmin, async (req, res) => {
     try {
       const { status, adminNotes } = req.body;
-      const updated = await storage.updateSuggestedLabTestStatus(req.params.id, status, adminNotes);
+      const updated = await storage.updateSuggestedLabTestStatus(String(req.params.id), status, adminNotes);
       res.json(updated);
     } catch (error) {
       console.error("Error updating suggested lab test:", error);
@@ -6003,7 +6033,7 @@ export async function registerRoutes(
 
   app.get("/api/admin/modalities/:modalityId/providers", isAdmin, async (req, res) => {
     try {
-      const assignments = await storage.getProviderModalitiesByModality(req.params.modalityId);
+      const assignments = await storage.getProviderModalitiesByModality(String(req.params.modalityId));
       const providers = await storage.getProviders();
       
       const enriched = assignments.map(a => ({
@@ -6029,7 +6059,7 @@ export async function registerRoutes(
 
   app.patch("/api/admin/provider-modalities/:id", isAdmin, async (req, res) => {
     try {
-      const updated = await storage.updateProviderModality(req.params.id, req.body);
+      const updated = await storage.updateProviderModality(String(req.params.id), req.body);
       res.json(updated);
     } catch (error) {
       console.error("Error updating provider modality:", error);
@@ -6039,7 +6069,7 @@ export async function registerRoutes(
 
   app.delete("/api/admin/provider-modalities/:id", isAdmin, async (req, res) => {
     try {
-      await storage.deleteProviderModality(req.params.id);
+      await storage.deleteProviderModality(String(req.params.id));
       res.json({ message: "Provider removed from modality" });
     } catch (error) {
       console.error("Error deleting provider modality:", error);
@@ -6068,7 +6098,7 @@ export async function registerRoutes(
   app.patch("/api/admin/suggested-modalities/:id", isAdmin, async (req, res) => {
     try {
       const { status, adminNotes } = req.body;
-      const updated = await storage.updateSuggestedModalityStatus(req.params.id, status, adminNotes);
+      const updated = await storage.updateSuggestedModalityStatus(String(req.params.id), status, adminNotes);
       res.json(updated);
     } catch (error) {
       console.error("Error updating suggested modality:", error);
@@ -6135,9 +6165,9 @@ export async function registerRoutes(
       const teleradiologyBookings = bookings.filter(b => b.bookingType === "teleradiology");
 
       // Status breakdown
-      const pendingBookings = bookings.filter(b => b.status === "pending");
+      const pendingBookings = bookings.filter(b => (b.status as string) === "pending");
       const bookedBookings = bookings.filter(b => b.status === "booked");
-      const confirmedBookings = bookings.filter(b => b.status === "confirmed");
+      const confirmedBookings = bookings.filter(b => (b.status as string) === "confirmed");
       const completedBookings = bookings.filter(b => b.status === "completed");
       const cancelledBookings = bookings.filter(b => b.status === "cancelled");
 
@@ -6479,28 +6509,28 @@ export async function registerRoutes(
   // Admin - Update booking (full control)
   app.patch("/api/admin/bookings/:id", isAdmin, async (req, res) => {
     try {
-      const booking = await storage.updateBooking(req.params.id, req.body);
+      const booking = await storage.updateBooking(String(req.params.id), req.body);
       if (!booking) {
         return res.status(404).json({ message: "Booking not found" });
       }
-      res.json(booking);
+      return res.json(booking);
     } catch (error) {
       console.error("Error updating admin booking:", error);
-      res.status(500).json({ message: "Failed to update booking" });
+      return res.status(500).json({ message: "Failed to update booking" });
     }
   });
 
   // Admin - Update provider details
   app.patch("/api/admin/providers/:id", isAdmin, async (req, res) => {
     try {
-      const provider = await storage.updateProvider(req.params.id, req.body);
+      const provider = await storage.updateProvider(String(req.params.id), req.body);
       if (!provider) {
         return res.status(404).json({ message: "Provider not found" });
       }
-      res.json(provider);
+      return res.json(provider);
     } catch (error) {
       console.error("Error updating provider:", error);
-      res.status(500).json({ message: "Failed to update provider" });
+      return res.status(500).json({ message: "Failed to update provider" });
     }
   });
 
@@ -6532,10 +6562,10 @@ export async function registerRoutes(
       if (!consultant) {
         return res.status(404).json({ message: "Consultant not found" });
       }
-      res.json(consultant);
+      return res.json(consultant);
     } catch (error) {
       console.error("Error updating consultant slots:", error);
-      res.status(500).json({ message: "Failed to update slots" });
+      return res.status(500).json({ message: "Failed to update slots" });
     }
   });
 
@@ -6559,7 +6589,7 @@ export async function registerRoutes(
     return true;
   }
 
-  app.get("/api/consultants/:id/slot-overrides", isAuthenticated, async (req: any, res) => {
+  app.get("/api/consultants/:id/slot-overrides", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       if (!await verifyConsultantOwnership(req, res)) return;
       const overrides = await storage.getSlotOverrides(req.params.id);
@@ -6570,11 +6600,11 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/consultants/:id/slot-overrides", isAuthenticated, async (req: any, res) => {
+  app.post("/api/consultants/:id/slot-overrides", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       if (!await verifyConsultantOwnership(req, res)) return;
       const { date, isPaused, customFrom, customTo } = req.body as { date: string; isPaused: boolean; customFrom?: string; customTo?: string };
-      if (!date) return res.status(400).json({ message: "date is required" });
+      if (!date) { res.status(400).json({ message: "date is required" }); return; }
       const override = await storage.upsertSlotOverride({ consultantId: req.params.id, date, isPaused: !!isPaused, customFrom: customFrom ?? null, customTo: customTo ?? null });
       res.json(override);
     } catch (error) {
@@ -6583,7 +6613,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/consultants/:id/slot-overrides/:date", isAuthenticated, async (req: any, res) => {
+  app.delete("/api/consultants/:id/slot-overrides/:date", isAuthenticated, async (req: any, res): Promise<void> => {
     try {
       if (!await verifyConsultantOwnership(req, res)) return;
       await storage.deleteSlotOverride(req.params.id, req.params.date);
@@ -6622,10 +6652,10 @@ export async function registerRoutes(
       const { photoUrl } = req.body;
       const updated = await storage.updateConsultant(req.params.id, { photoUrl } as any);
       if (!updated) return res.status(404).json({ message: "Consultant not found" });
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       console.error("Error updating consultant photo:", error);
-      res.status(500).json({ message: "Failed to update photo" });
+      return res.status(500).json({ message: "Failed to update photo" });
     }
   });
 
@@ -6659,10 +6689,10 @@ export async function registerRoutes(
 
       const updated = await storage.updateConsultant(req.params.id, { photoUrl } as any);
       if (!updated) return res.status(404).json({ message: "Consultant not found" });
-      res.json({ photoUrl, consultant: updated });
+      return res.json({ photoUrl, consultant: updated });
     } catch (error) {
       console.error("Error uploading consultant photo:", error);
-      res.status(500).json({ message: "Failed to upload photo" });
+      return res.status(500).json({ message: "Failed to upload photo" });
     }
   });
 
@@ -6702,10 +6732,10 @@ export async function registerRoutes(
       }
       const updated = await storage.updateConsultant(req.params.id, { digitalSignatureUrl } as any);
       if (!updated) return res.status(404).json({ message: "Consultant not found" });
-      res.json({ digitalSignatureUrl, consultant: updated });
+      return res.json({ digitalSignatureUrl, consultant: updated });
     } catch (error) {
       console.error("Error uploading consultant signature:", error);
-      res.status(500).json({ message: "Failed to upload signature" });
+      return res.status(500).json({ message: "Failed to upload signature" });
     }
   });
 
@@ -6726,10 +6756,10 @@ export async function registerRoutes(
       
       const updated = await storage.updateBooking(req.params.id, req.body);
       await syncLegacyCaseFileSummary(updated);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       console.error("Error updating booking:", error);
-      res.status(500).json({ message: "Failed to update booking" });
+      return res.status(500).json({ message: "Failed to update booking" });
     }
   });
 
@@ -6799,10 +6829,10 @@ export async function registerRoutes(
         if (providerRow?.userId) broadcastCallEvent(providerRow.userId, event);
       }
 
-      res.json({ url: fileUrl, fileName });
+      return res.json({ url: fileUrl, fileName });
     } catch (error) {
       console.error("[CallDoc] Upload error:", error);
-      res.status(500).json({ message: "Upload failed" });
+      return res.status(500).json({ message: "Upload failed" });
     }
   });
 
@@ -6836,16 +6866,22 @@ export async function registerRoutes(
       }
       
       const { documentUrl } = req.body as { documentUrl: string };
+      if (
+        typeof documentUrl !== "string" ||
+        !(documentUrl.startsWith("https://") || documentUrl.startsWith("/api/uploads/"))
+      ) {
+        return res.status(400).json({ message: "Invalid document URL." });
+      }
       
       // Append to existing document URLs array, filtering out any null/undefined values
       const existingDocs = (booking.documentUrls || []).filter((u: any) => u && u !== "undefined" && u !== "null");
       const newDocUrls = [...existingDocs, documentUrl];
       
       const updated = await storage.updateBooking(req.params.id, { documentUrls: newDocUrls } as any);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       console.error("Error uploading document:", error);
-      res.status(500).json({ message: "Failed to upload document" });
+      return res.status(500).json({ message: "Failed to upload document" });
     }
   });
 
@@ -6878,15 +6914,21 @@ export async function registerRoutes(
       }
       
       const { chartUrl } = req.body as { chartUrl: string };
+      if (
+        typeof chartUrl !== "string" ||
+        !(chartUrl.startsWith("https://") || chartUrl.startsWith("/api/uploads/"))
+      ) {
+        return res.status(400).json({ message: "Invalid treatment chart URL." });
+      }
       
       const existingCharts = ((booking as any).treatmentChartUrls || []).filter((u: any) => u && u !== "undefined" && u !== "null");
       const newChartUrls = [...existingCharts, chartUrl];
       
       const updated = await storage.updateBooking(req.params.id, { treatmentChartUrls: newChartUrls } as any);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       console.error("Error uploading treatment chart:", error);
-      res.status(500).json({ message: "Failed to upload treatment chart" });
+      return res.status(500).json({ message: "Failed to upload treatment chart" });
     }
   });
 
@@ -6913,17 +6955,20 @@ export async function registerRoutes(
         }
       }
       if (!fileUrl) {
+        if (process.env.NODE_ENV === "production") {
+          return res.status(503).json({ message: "Report file storage is temporarily unavailable." });
+        }
         const fsSync = await import("fs");
         const pathLib = await import("path");
         const ext = pathLib.default.extname(req.file.originalname) || ".bin";
-        const uniqueName = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
+        const uniqueName = `${Date.now()}-${randomUUID()}${ext}`;
         const uploadsDir = pathLib.default.join(process.cwd(), "uploads", "reports");
         fsSync.default.mkdirSync(uploadsDir, { recursive: true });
         fsSync.default.writeFileSync(pathLib.default.join(uploadsDir, uniqueName), req.file.buffer);
         fileUrl = `/api/uploads/reports/${uniqueName}`;
       }
 
-      res.json({ 
+      return res.json({ 
         success: true, 
         url: fileUrl,
         filename: req.file.originalname,
@@ -6931,16 +6976,49 @@ export async function registerRoutes(
       });
     } catch (error) {
       console.error("Error uploading report file:", error);
-      res.status(500).json({ message: "Failed to upload file" });
+      return res.status(500).json({ message: "Failed to upload file" });
     }
   });
 
+  const regUploadRateLimits = new Map<string, { count: number; resetAt: number }>();
+  const allowRegUpload = (ip: string): boolean => {
+    const now = Date.now();
+    for (const [k, v] of regUploadRateLimits) {
+      if (v.resetAt <= now) regUploadRateLimits.delete(k);
+    }
+    const existing = regUploadRateLimits.get(ip);
+    if (existing) {
+      return ++existing.count <= 20;
+    }
+    if (regUploadRateLimits.size >= 2000) return false;
+    regUploadRateLimits.set(ip, { count: 1, resetAt: now + 15 * 60_000 });
+    return true;
+  };
+
+  const detectRegistrationMime = (buffer: Buffer, filename: string): string | null => {
+    const ext = path.extname(filename || "").toLowerCase();
+    const isPdf = buffer.length >= 5 && buffer.subarray(0, 5).toString("ascii") === "%PDF-";
+    const isJpeg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    const isPng =
+      buffer.length >= 8 &&
+      buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47 &&
+      buffer[4] === 0x0d && buffer[5] === 0x0a && buffer[6] === 0x1a && buffer[7] === 0x0a;
+    if (isPdf && (ext === ".pdf" || !ext)) return "application/pdf";
+    if (isJpeg && (ext === ".jpg" || ext === ".jpeg" || !ext)) return "image/jpeg";
+    if (isPng && (ext === ".png" || !ext)) return "image/png";
+    return null;
+  };
+
   // Public upload endpoint for registration documents — used during sign-up before a session exists.
-  // Accepts base64-encoded JSON. Rate exposure is acceptable: the URL is only meaningful if the
-  // caller subsequently completes a valid registration request that references it.
+  // Accepts base64-encoded JSON with IP rate limiting and strict magic-byte validation (PDF/JPEG/PNG).
   app.post("/api/upload/registration-document", async (req: any, res: any) => {
     try {
-      const { base64, filename, mimeType } = req.body as {
+      const clientIp = req.ip || "unknown";
+      if (!allowRegUpload(clientIp)) {
+        return res.status(429).json({ message: "Too many upload attempts. Please wait a few minutes and try again." });
+      }
+
+      const { base64, filename } = req.body as {
         base64?: string;
         filename?: string;
         mimeType?: string;
@@ -6952,16 +7030,21 @@ export async function registerRoutes(
 
       const buffer = Buffer.from(base64, "base64");
       const MAX_BYTES = 5 * 1024 * 1024;
-      if (buffer.length > MAX_BYTES) {
+      if (buffer.length === 0 || buffer.length > MAX_BYTES) {
         const mb = (buffer.length / (1024 * 1024)).toFixed(1);
-        return res.status(400).json({ message: `File is too large (${mb} MB). Maximum allowed size is 5 MB.` });
+        return res.status(400).json({ message: buffer.length === 0 ? "Empty file received." : `File is too large (${mb} MB). Maximum allowed size is 5 MB.` });
+      }
+
+      const verifiedMime = detectRegistrationMime(buffer, filename);
+      if (!verifiedMime) {
+        return res.status(400).json({ message: "Only valid PDF, JPEG, or PNG documents are allowed." });
       }
 
       let fileUrl: string | null = null;
 
       if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
         try {
-          fileUrl = await supabaseUpload(buffer, filename, "documents", mimeType || "application/octet-stream");
+          fileUrl = await supabaseUpload(buffer, path.basename(filename), "documents", verifiedMime);
         } catch (supabaseErr) {
           req.log?.error({ err: supabaseErr }, "Supabase registration document upload failed");
         }
@@ -6975,15 +7058,15 @@ export async function registerRoutes(
         // Local-disk fallback is development-only; deployed registration documents must be durable.
         const { default: fsSync } = await import("fs");
         const { default: pathLib } = await import("path");
-        const ext = pathLib.extname(filename) || ".bin";
-        const uniqueName = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
+        const ext = verifiedMime === "application/pdf" ? ".pdf" : verifiedMime === "image/png" ? ".png" : ".jpg";
+        const uniqueName = `${Date.now()}-${randomUUID()}${ext}`;
         const uploadsDir = pathLib.join(process.cwd(), "uploads", "documents");
         fsSync.mkdirSync(uploadsDir, { recursive: true });
         fsSync.writeFileSync(pathLib.join(uploadsDir, uniqueName), buffer);
         fileUrl = `/api/uploads/documents/${uniqueName}`;
       }
 
-      res.json({ success: true, url: fileUrl, filename, size: buffer.length });
+      res.json({ success: true, url: fileUrl, filename: path.basename(filename), size: buffer.length });
     } catch (error: any) {
       req.log?.error({ err: error }, "Error uploading registration document");
       res.status(500).json({ message: "Something went wrong saving the file. Please try again." });
@@ -7063,14 +7146,14 @@ export async function registerRoutes(
   app.patch("/api/admin/users/:id/approval", isAdmin, async (req, res) => {
     try {
       const { status, notes } = req.body as { status: "approved" | "rejected"; notes?: string };
-      const user = await storage.updateUserApproval(req.params.id, status, notes);
+      const user = await storage.updateUserApproval(String(req.params.id), status, notes);
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
-      res.json(sanitizeUserForClient(user));
+      return res.json(sanitizeUserForClient(user));
     } catch (error) {
       console.error("Error updating user approval:", error);
-      res.status(500).json({ message: "Failed to update user approval" });
+      return res.status(500).json({ message: "Failed to update user approval" });
     }
   });
 
@@ -7114,11 +7197,11 @@ export async function registerRoutes(
   app.patch("/api/admin/labs/:id/approval", isAdmin, async (req, res) => {
     try {
       const { status } = req.body as { status: "approved" | "rejected" };
-      const lab = await storage.updateLabApproval(req.params.id, status);
+      const lab = await storage.updateLabApproval(String(req.params.id), status);
       if (!lab) return res.status(404).json({ message: "Lab not found" });
-      res.json(lab);
+      return res.json(lab);
     } catch (error) {
-      res.status(500).json({ message: "Failed to update lab approval" });
+      return res.status(500).json({ message: "Failed to update lab approval" });
     }
   });
 
@@ -7126,11 +7209,11 @@ export async function registerRoutes(
   app.patch("/api/admin/consultants/:id/approval", isAdmin, async (req, res) => {
     try {
       const { status } = req.body as { status: "approved" | "rejected" };
-      const consultant = await storage.updateConsultantApproval(req.params.id, status);
+      const consultant = await storage.updateConsultantApproval(String(req.params.id), status);
       if (!consultant) return res.status(404).json({ message: "Consultant not found" });
-      res.json(consultant);
+      return res.json(consultant);
     } catch (error) {
-      res.status(500).json({ message: "Failed to update consultant approval" });
+      return res.status(500).json({ message: "Failed to update consultant approval" });
     }
   });
 
@@ -7138,11 +7221,11 @@ export async function registerRoutes(
   app.patch("/api/admin/provider-lab-tests/:id/approval", isAdmin, async (req, res) => {
     try {
       const { status } = req.body as { status: "approved" | "rejected" };
-      const plt = await storage.updateProviderLabTestApproval(req.params.id, status);
+      const plt = await storage.updateProviderLabTestApproval(String(req.params.id), status);
       if (!plt) return res.status(404).json({ message: "Provider lab test not found" });
-      res.json(plt);
+      return res.json(plt);
     } catch (error) {
-      res.status(500).json({ message: "Failed to update provider lab test approval" });
+      return res.status(500).json({ message: "Failed to update provider lab test approval" });
     }
   });
 
@@ -7155,9 +7238,9 @@ export async function registerRoutes(
       }
       const updated = await storage.updateEmergencyTeamApproval(req.params.id, status);
       if (!updated) return res.status(404).json({ message: "Emergency team not found" });
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
-      res.status(500).json({ message: "Failed to update emergency team approval" });
+      return res.status(500).json({ message: "Failed to update emergency team approval" });
     }
   });
 
@@ -7165,11 +7248,11 @@ export async function registerRoutes(
   app.patch("/api/admin/provider-modalities/:id/approval", isAdmin, async (req, res) => {
     try {
       const { status } = req.body as { status: "approved" | "rejected" };
-      const pm = await storage.updateProviderModalityApproval(req.params.id, status);
+      const pm = await storage.updateProviderModalityApproval(String(req.params.id), status);
       if (!pm) return res.status(404).json({ message: "Provider modality not found" });
-      res.json(pm);
+      return res.json(pm);
     } catch (error) {
-      res.status(500).json({ message: "Failed to update provider modality approval" });
+      return res.status(500).json({ message: "Failed to update provider modality approval" });
     }
   });
 
@@ -7198,9 +7281,9 @@ export async function registerRoutes(
         entityId: "default_margin_percent",
         details: JSON.stringify({ newValue: marginPercent }),
       });
-      res.json(setting);
+      return res.json(setting);
     } catch (error) {
-      res.status(500).json({ message: "Failed to update margin" });
+      return res.status(500).json({ message: "Failed to update margin" });
     }
   });
 
@@ -7222,10 +7305,10 @@ export async function registerRoutes(
         entityId: req.params.id,
         details: JSON.stringify({ amount, method: method || "manual" }),
       });
-      res.json(booking);
+      return res.json(booking);
     } catch (error) {
       if (error instanceof PatientFoundationError) return res.status(error.status).json({ code: error.code, message: error.message });
-      res.status(500).json({ message: "Failed to record payment" });
+      return res.status(500).json({ message: "Failed to record payment" });
     }
   });
 
@@ -7265,10 +7348,10 @@ export async function registerRoutes(
 
       await storage.updateBooking(bookingId, { razorpayOrderId: order.id } as any);
 
-      res.json({ orderId: order.id, amount: amountInPaise, currency: "INR", keyId: process.env.RAZORPAY_KEY_ID });
+      return res.json({ orderId: order.id, amount: amountInPaise, currency: "INR", keyId: process.env.RAZORPAY_KEY_ID });
     } catch (error) {
       console.error("Error creating Razorpay order:", error);
-      res.status(500).json({ message: "Failed to create payment order" });
+      return res.status(500).json({ message: "Failed to create payment order" });
     }
   });
 
@@ -7307,62 +7390,147 @@ export async function registerRoutes(
         notes: { bookingIds: JSON.stringify(bookingIds), userId: req.user.id },
       });
 
-      res.json({ orderId: order.id, amount: amountInPaise, currency: "INR", keyId: process.env.RAZORPAY_KEY_ID, bookingIds });
+      return res.json({ orderId: order.id, amount: amountInPaise, currency: "INR", keyId: process.env.RAZORPAY_KEY_ID, bookingIds });
     } catch (error) {
       console.error("Error creating bulk Razorpay order:", error);
-      res.status(500).json({ message: "Failed to create bulk payment order" });
+      return res.status(500).json({ message: "Failed to create bulk payment order" });
     }
   });
 
   // Razorpay - Verify payment and mark booking(s) as paid
   app.post("/api/payments/verify", isAuthenticated, async (req: any, res) => {
     try {
-      const crypto = await import("crypto");
       const { razorpay_order_id, razorpay_payment_id, razorpay_signature, bookingId, bookingIds } = req.body;
-      // Reject the whole request before settling any legacy invoice in a mixed selection.
-      for (const id of new Set([...(bookingId ? [bookingId] : []), ...(Array.isArray(bookingIds) ? bookingIds : [])])) {
-        const target = await storage.getBookingById(id);
-        if (target?.patientId) {
-          if (target.userId !== req.user.id) return res.status(404).json({ message: "Booking not found" });
-          return res.status(403).json({ code: "PATIENT_FINANCE_ADMIN_ONLY", message: "Patient-aware payments require the audited Admin invoice controls." });
-        }
+      if (
+        typeof razorpay_order_id !== "string" || !razorpay_order_id ||
+        typeof razorpay_payment_id !== "string" || !razorpay_payment_id ||
+        typeof razorpay_signature !== "string" || !razorpay_signature
+      ) {
+        return res.status(400).json({ message: "Missing Razorpay payment verification fields" });
+      }
+      if (!bookingId && (!Array.isArray(bookingIds) || bookingIds.length === 0)) {
+        return res.status(400).json({ message: "Booking identifier is required" });
       }
 
-      const expectedSignature = crypto
-        .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET!)
+      const targetIds = Array.from(
+        new Set([...(bookingId ? [bookingId] : []), ...(Array.isArray(bookingIds) ? bookingIds : [])])
+      );
+
+      // Enforce unconditional booking ownership & legacy non-patient billing rules up front.
+      const targetBookings = [];
+      for (const id of targetIds) {
+        const target = await storage.getBookingById(id);
+        if (!target || target.userId !== req.user.id) {
+          return res.status(404).json({ message: "Booking not found" });
+        }
+        if (target.patientId) {
+          return res.status(403).json({
+            code: "PATIENT_FINANCE_ADMIN_ONLY",
+            message: "Patient-aware payments require the audited Admin invoice controls.",
+          });
+        }
+        targetBookings.push(target);
+      }
+
+      const expectedSignature = createHmac("sha256", process.env.RAZORPAY_KEY_SECRET!)
         .update(`${razorpay_order_id}|${razorpay_payment_id}`)
         .digest("hex");
 
-      if (expectedSignature !== razorpay_signature) {
+      const sigBuf = Buffer.from(razorpay_signature, "utf8");
+      const expBuf = Buffer.from(expectedSignature, "utf8");
+      if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) {
         return res.status(400).json({ message: "Invalid payment signature" });
       }
 
-      if (bookingId) {
-        const booking = await storage.getBookingById(bookingId);
-        if (booking) {
-          const due = parseFloat(booking.amount || "0") - parseFloat(booking.amountPaid || "0");
-          await storage.recordPayment(bookingId, due, "razorpay");
-          await storage.updateBooking(bookingId, { razorpayPaymentId: razorpay_payment_id } as any);
-        }
+      // Guard against replaying an already-recorded Razorpay payment ID across other bookings.
+      const existingReuse = await db
+        .select({ id: bookings.id })
+        .from(bookings)
+        .where(eq(bookings.razorpayPaymentId, razorpay_payment_id))
+        .limit(1);
+      if (existingReuse.length > 0 && !targetIds.includes(existingReuse[0].id)) {
+        return res.status(409).json({ message: "Payment ID has already been applied to another booking" });
       }
 
-      if (bookingIds && Array.isArray(bookingIds)) {
-        for (const id of bookingIds) {
-          const booking = await storage.getBookingById(id);
-          if (booking && booking.userId === req.user.id) {
-            const due = parseFloat(booking.amount || "0") - parseFloat(booking.amountPaid || "0");
-            if (due > 0) {
-              await storage.recordPayment(id, due, "razorpay");
-              await storage.updateBooking(id, { razorpayPaymentId: razorpay_payment_id } as any);
-            }
+      // Authoritative Razorpay server-side order + captured payment verification.
+      const Razorpay = (await import("razorpay")).default;
+      const razorpay = new Razorpay({
+        key_id: process.env.RAZORPAY_KEY_ID!,
+        key_secret: process.env.RAZORPAY_KEY_SECRET!,
+      });
+      const [rzpOrder, rzpPayment] = await Promise.all([
+        razorpay.orders.fetch(razorpay_order_id),
+        razorpay.payments.fetch(razorpay_payment_id),
+      ]);
+
+      if (!rzpOrder || !rzpPayment || rzpPayment.order_id !== razorpay_order_id) {
+        return res.status(400).json({ message: "Razorpay order and payment mismatch" });
+      }
+      if (rzpPayment.status !== "captured" && rzpPayment.status !== "authorized") {
+        return res.status(400).json({ message: "Payment is not completed" });
+      }
+      const orderNotes = (rzpOrder.notes || {}) as Record<string, string>;
+      if (orderNotes.userId && orderNotes.userId !== req.user.id) {
+        return res.status(403).json({ message: "Payment order does not belong to this account" });
+      }
+
+      if (bookingId) {
+        const booking = targetBookings[0];
+        if (
+          booking.razorpayOrderId !== razorpay_order_id &&
+          orderNotes.bookingId !== bookingId
+        ) {
+          return res.status(400).json({ message: "Payment order does not match this booking" });
+        }
+        const due = parseFloat(booking.amount || "0") - parseFloat(booking.amountPaid || "0");
+        const expectedPaise = Math.round(due * 100);
+        if (due <= 0 || Number(rzpPayment.amount) < expectedPaise) {
+          return res.status(400).json({ message: "Paid amount does not match outstanding booking balance" });
+        }
+        await storage.recordPayment(bookingId, due, "razorpay");
+        await storage.updateBooking(bookingId, { razorpayPaymentId: razorpay_payment_id } as any);
+      } else if (Array.isArray(bookingIds)) {
+        let orderBookingIds: string[] = [];
+        try {
+          orderBookingIds = JSON.parse(orderNotes.bookingIds || "[]");
+        } catch {
+          orderBookingIds = [];
+        }
+        const submittedSet = new Set(bookingIds);
+        const orderSet = new Set(orderBookingIds);
+        const exactSetMatch =
+          orderBookingIds.length > 0 &&
+          submittedSet.size === orderSet.size &&
+          [...submittedSet].every((id) => orderSet.has(id));
+        if (!exactSetMatch) {
+          return res.status(400).json({ message: "Bulk payment order does not match selected bookings" });
+        }
+
+        let totalExpectedPaise = 0;
+        for (const booking of targetBookings) {
+          const due = parseFloat(booking.amount || "0") - parseFloat(booking.amountPaid || "0");
+          if (due > 0) totalExpectedPaise += Math.round(due * 100);
+        }
+        if (totalExpectedPaise <= 0 || Number(rzpPayment.amount) < totalExpectedPaise) {
+          return res.status(400).json({ message: "Paid amount does not match selected bookings total" });
+        }
+
+        for (const booking of targetBookings) {
+          const due = parseFloat(booking.amount || "0") - parseFloat(booking.amountPaid || "0");
+          if (due > 0) {
+            await storage.recordPayment(booking.id, due, "razorpay");
+            await storage.updateBooking(booking.id, {
+              razorpayOrderId: razorpay_order_id,
+              razorpayPaymentId: razorpay_payment_id,
+            } as any);
           }
         }
       }
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       console.error("Error verifying payment:", error);
-      res.status(500).json({ message: "Payment verification failed" });
+      return res.status(500).json({ message: "Payment verification failed" });
     }
   });
 
@@ -7381,9 +7549,9 @@ export async function registerRoutes(
         entityId: req.params.id,
         details: JSON.stringify({ newDueDate: dueDate }),
       });
-      res.json(booking);
+      return res.json(booking);
     } catch (error) {
-      res.status(500).json({ message: "Failed to extend due date" });
+      return res.status(500).json({ message: "Failed to extend due date" });
     }
   });
 
@@ -7403,9 +7571,9 @@ export async function registerRoutes(
         entityId: req.params.id,
         details: JSON.stringify({ reason }),
       });
-      res.json(sanitizeUserForClient(updated));
+      return res.json(sanitizeUserForClient(updated));
     } catch (error) {
-      res.status(500).json({ message: "Failed to update account status" });
+      return res.status(500).json({ message: "Failed to update account status" });
     }
   });
 
@@ -7431,12 +7599,12 @@ export async function registerRoutes(
           }),
         );
       }
-      res.json(invoices);
+      return res.json(invoices);
     } catch (error) {
       if (error instanceof PaginationCursorError) {
         return res.status(error.status).json({ message: error.message });
       }
-      res.status(500).json({ message: "Failed to fetch invoices" });
+      return res.status(500).json({ message: "Failed to fetch invoices" });
     }
   });
 
@@ -7473,12 +7641,12 @@ export async function registerRoutes(
           },
         });
       }
-      res.json(bookings);
+      return res.json(bookings);
     } catch (error) {
       if (error instanceof PaginationCursorError) {
         return res.status(error.status).json({ message: error.message });
       }
-      res.status(500).json({ message: "Failed to fetch provider earnings" });
+      return res.status(500).json({ message: "Failed to fetch provider earnings" });
     }
   });
 
@@ -7632,7 +7800,7 @@ export async function registerRoutes(
   app.get("/api/push/vapid-public-key", (req, res) => {
     const key = getVapidPublicKey();
     if (!key) return res.status(503).json({ error: "Push notifications not configured" });
-    res.json({ publicKey: key });
+    return res.json({ publicKey: key });
   });
 
   app.post("/api/push/subscribe", isAuthenticated, async (req: any, res) => {
@@ -7649,10 +7817,10 @@ export async function registerRoutes(
       const subscriptionInstallation = req.user.role === "provider" && req.session.clientType === "web"
         ? `desktop-web:${installationId.trim()}` : installationId.trim();
       await storage.savePushSubscription(userId, endpoint, p256dh, auth, subscriptionInstallation);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       console.error("[Push] Subscribe error:", error);
-      res.status(500).json({ error: "Failed to save subscription" });
+      return res.status(500).json({ error: "Failed to save subscription" });
     }
   });
 
@@ -7663,9 +7831,9 @@ export async function registerRoutes(
       const { endpoint } = req.body;
       if (!endpoint) return res.status(400).json({ error: "Missing endpoint" });
       await storage.deletePushSubscription(userId, endpoint);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
-      res.status(500).json({ error: "Failed to remove subscription" });
+      return res.status(500).json({ error: "Failed to remove subscription" });
     }
   });
 
@@ -7690,10 +7858,10 @@ export async function registerRoutes(
            device_id = $5, updated_at = now()`,
         [userId, token, platform, tokenType, deviceId || null]
       );
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       console.error("[MobilePush] Register error:", error);
-      res.status(500).json({ error: "Failed to register token" });
+      return res.status(500).json({ error: "Failed to register token" });
     }
   });
 
@@ -7705,9 +7873,9 @@ export async function registerRoutes(
       if (!token) return res.status(400).json({ error: "Missing token" });
       const pool = getPool();
       await pool.query(`DELETE FROM mobile_push_tokens WHERE token = $1 AND user_id = $2`, [token, userId]);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
-      res.status(500).json({ error: "Failed to remove token" });
+      return res.status(500).json({ error: "Failed to remove token" });
     }
   });
 
@@ -7720,7 +7888,7 @@ export async function registerRoutes(
       const sessions = await storage.getActiveCallSessionsForRecipient(userId, installationId);
       const session = sessions.find(s => s.status === "ringing");
       if (!session) return res.json(null);
-      res.json({
+      return res.json({
         bookingId: session.bookingId,
         sessionGeneration: session.sessionGeneration,
         callerName: session.callerName,
@@ -7732,7 +7900,7 @@ export async function registerRoutes(
         subtitle: session.subtitle,
       });
     } catch (error) {
-      res.status(500).json({ error: "Failed to fetch incoming call" });
+      return res.status(500).json({ error: "Failed to fetch incoming call" });
     }
   });
 
@@ -8003,6 +8171,7 @@ export async function registerRoutes(
       clearInterval(heartbeat);
       sseClients.get(userId)?.delete(client);
     });
+    return;
   });
 
   // SSE endpoint — clients connect here to receive real-time call events
@@ -8060,6 +8229,7 @@ export async function registerRoutes(
       clearInterval(heartbeat);
       sseClients.get(userId)?.delete(client);
     });
+    return;
   });
 
   // Initiate a call ring — called by Person A when they click Join Call
@@ -8344,10 +8514,10 @@ export async function registerRoutes(
         nativeDeclineUrl: `${req.get("x-forwarded-proto")?.split(",")[0].trim() === "https" ? "https" : req.protocol}://${req.get("host")}/api/call/native-decline`,
       }).catch((error) => req.log.error({ err: error }, "Mobile incoming-call push failed"));
 
-      res.json({ success: true, session: { bookingId, sessionGeneration, status: "ringing", callType, videoRoomUrl, mediaProvider } });
+      return res.json({ success: true, session: { bookingId, sessionGeneration, status: "ringing", callType, videoRoomUrl, mediaProvider } });
     } catch (error) {
       req.log.error({ err: error }, "Call ring error");
-      res.status(500).json({ error: "Failed to initiate ring" });
+      return res.status(500).json({ error: "Failed to initiate ring" });
     }
   });
 
@@ -8451,7 +8621,7 @@ export async function registerRoutes(
         }
       }, 2 * 60 * 60 * 1000 + 1000);
 
-      res.json({
+      return res.json({
         success: true,
         videoRoomUrl: acceptedSession.videoRoomUrl,
         mediaProvider: callMediaProvider(acceptedSession.videoRoomUrl),
@@ -8459,7 +8629,7 @@ export async function registerRoutes(
         sessionGeneration: acceptedSession.sessionGeneration,
       });
     } catch (error) {
-      res.status(500).json({ error: "Failed to accept call" });
+      return res.status(500).json({ error: "Failed to accept call" });
     }
   });
 
@@ -8511,9 +8681,9 @@ export async function registerRoutes(
 
       setTimeout(() => storage.deleteCallSession(bookingId, session.sessionGeneration, ["declined"]), 5000);
 
-      res.json({ success: true, mediaProvider: callMediaProvider(session.videoRoomUrl) });
+      return res.json({ success: true, mediaProvider: callMediaProvider(session.videoRoomUrl) });
     } catch (error) {
-      res.status(500).json({ error: "Failed to decline call" });
+      return res.status(500).json({ error: "Failed to decline call" });
     }
   }
 
@@ -8552,9 +8722,9 @@ export async function registerRoutes(
         }, "call_cancelled", req.log);
         setTimeout(() => storage.deleteCallSession(bookingId, session.sessionGeneration, ["declined"]), 5000);
       }
-      res.json({ success: true, mediaProvider: callMediaProvider(session.videoRoomUrl) });
+      return res.json({ success: true, mediaProvider: callMediaProvider(session.videoRoomUrl) });
     } catch (error) {
-      res.status(500).json({ error: "Failed to cancel call" });
+      return res.status(500).json({ error: "Failed to cancel call" });
     }
   });
 
@@ -8624,7 +8794,7 @@ export async function registerRoutes(
         storage.deleteCallSession(bookingId, session.sessionGeneration, ["ended"]).catch(() => {});
       }, 5000);
 
-      res.json({
+      return res.json({
         success: true,
         status: "ended",
         mediaProvider: callMediaProvider(session.videoRoomUrl),
@@ -8632,7 +8802,7 @@ export async function registerRoutes(
         ...(mediaCleanupCompleted ? {} : { warning: "Call ended, but Stream media cleanup is still pending." }),
       });
     } catch (error) {
-      res.status(500).json({ error: "Failed to end call" });
+      return res.status(500).json({ error: "Failed to end call" });
     }
   });
 
@@ -8737,7 +8907,7 @@ export async function registerRoutes(
 
       const session = await storage.getCallSession(bookingId);
       if (!session) return res.json({ status: "none", mediaProvider: "daily" });
-      res.json({
+      return res.json({
         status: session.status,
         sessionGeneration: session.sessionGeneration,
         videoRoomUrl: session.videoRoomUrl,
@@ -8746,7 +8916,7 @@ export async function registerRoutes(
         isCaller: session.callerId === userId,
       });
     } catch (error) {
-      res.status(500).json({ error: "Failed to fetch call status" });
+      return res.status(500).json({ error: "Failed to fetch call status" });
     }
   });
 
@@ -8791,7 +8961,7 @@ export async function registerRoutes(
       }
 
       const status = getCallWindow(booking);
-      res.json({
+      return res.json({
         open: status.open,
         reason: status.reason,
         windowStart: status.windowStart,
@@ -8799,7 +8969,7 @@ export async function registerRoutes(
         extendedUntil: status.extendedUntil,
       });
     } catch (error) {
-      res.status(500).json({ error: "Failed to get call window status" });
+      return res.status(500).json({ error: "Failed to get call window status" });
     }
   });
 
@@ -8821,9 +8991,9 @@ export async function registerRoutes(
       const extendedUntil = new Date(Date.now() + durationMinutes * 60 * 1000);
       await storage.updateBooking(id, { callWindowExtendedUntil: extendedUntil } as any);
 
-      res.json({ success: true, extendedUntil });
+      return res.json({ success: true, extendedUntil });
     } catch (error) {
-      res.status(500).json({ error: "Failed to extend call window" });
+      return res.status(500).json({ error: "Failed to extend call window" });
     }
   });
 
@@ -8913,9 +9083,9 @@ export async function registerRoutes(
         return res.status(400).json({ error: "At least one feature flag must be specified" });
       }
       const updated = await storage.updateBooking(booking.id, patch as any);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
-      res.status(500).json({ error: "Failed to update post-advisory features" });
+      return res.status(500).json({ error: "Failed to update post-advisory features" });
     }
   });
 
@@ -8989,10 +9159,10 @@ export async function registerRoutes(
         "Content-Disposition": `attachment; filename="${filename}"`,
         "Content-Length": pdfBytes.length,
       });
-      res.send(Buffer.from(pdfBytes));
+      return res.send(Buffer.from(pdfBytes));
     } catch (error) {
       console.error("[Receipt] Error generating receipt:", error);
-      res.status(500).json({ error: "Failed to generate receipt" });
+      return res.status(500).json({ error: "Failed to generate receipt" });
     }
   });
 
@@ -9112,19 +9282,32 @@ export async function registerRoutes(
 
   // ── Twilio TwiML bridge webhook ─────────────────────────────────────────────
   // POST /api/webhooks/twilio/bridge?to=<partyB>
-  // Twilio fetches this URL when Party A answers. We return TwiML instructing
-  // Twilio to dial Party B, completing the masked bridge.
-  // Intentionally unauthenticated — Twilio initiates this request.
+  // Verified via X-Twilio-Signature using TWILIO_AUTH_TOKEN.
   app.post("/api/webhooks/twilio/bridge", (req: any, res) => {
+    const authToken = process.env.TWILIO_AUTH_TOKEN;
+    if (!authToken) {
+      return res.status(503).send("Twilio webhook verification not configured");
+    }
+    const signature = req.get("x-twilio-signature") || "";
+    const host = req.get("x-forwarded-host") || req.get("host");
+    const webhookUrl = host ? `https://${host}${req.originalUrl}` : "";
+    if (!signature || !webhookUrl || !twilio.validateRequest(authToken, signature, webhookUrl, req.body || {})) {
+      return res.status(403).send("Invalid Twilio signature");
+    }
+
     const toPhone = req.query.to as string | undefined;
     if (!toPhone) {
       res.set("Content-Type", "text/xml");
       return res.send("<Response><Say>Configuration error. Missing bridge target.</Say></Response>");
     }
     const safePhone = toPhone.replace(/[^+\d]/g, "");
+    if (!/^\+\d{7,15}$/.test(safePhone)) {
+      res.set("Content-Type", "text/xml");
+      return res.status(400).send("<Response><Say>Invalid bridge destination.</Say></Response>");
+    }
     const twiml = `<Response><Dial>${safePhone}</Dial></Response>`;
     res.set("Content-Type", "text/xml");
-    res.send(twiml);
+    return res.send(twiml);
   });
 
   // GET /api/admin/bookings/:id/call-logs — admin view of Exotel call logs per booking
@@ -9146,17 +9329,24 @@ export async function registerRoutes(
 
   // ── Exotel status callback webhook ────────────────────────────────────────
   // POST /api/webhooks/exotel/status — called by Exotel when a call ends
-  // Payload (form-encoded): CallSid, Status, Duration (seconds)
-  // Updates call_logs.status and call_logs.duration_seconds for the matching SID.
-  // This endpoint is intentionally unauthenticated (Exotel initiates the request).
   app.post("/api/webhooks/exotel/status", async (req: any, res) => {
     try {
+      const webhookSecret = process.env.EXOTEL_WEBHOOK_SECRET?.trim();
+      if (webhookSecret) {
+        const provided = String(req.get("x-exotel-secret") || req.query.token || "");
+        const a = Buffer.from(provided, "utf8");
+        const b = Buffer.from(webhookSecret, "utf8");
+        if (a.length !== b.length || !timingSafeEqual(a, b)) {
+          return res.status(403).send("Invalid webhook secret");
+        }
+      }
+
       const callSid = req.body?.CallSid as string | undefined;
       const rawStatus = (req.body?.Status as string | undefined)?.toLowerCase();
       const duration = req.body?.Duration !== undefined ? parseInt(req.body.Duration, 10) : null;
 
-      if (!callSid) {
-        return res.status(400).send("Missing CallSid");
+      if (!callSid || !/^[A-Za-z0-9_-]{8,128}$/.test(callSid)) {
+        return res.status(400).send("Invalid or missing CallSid");
       }
 
       const terminalStatus: "completed" | "failed" =
@@ -9168,7 +9358,7 @@ export async function registerRoutes(
       await pool.query(
         `UPDATE call_logs
          SET status = $1, duration_seconds = COALESCE($2, duration_seconds)
-         WHERE exotel_call_sid = $3`,
+         WHERE exotel_call_sid = $3 AND status = 'initiated'`,
         [terminalStatus, durationSeconds, callSid]
       );
 
@@ -9282,7 +9472,7 @@ export async function registerRoutes(
       const orgName = providerOrgName || user.hospitalName || "";
 
       // Unique acceptance reference: PHPL-AGR-{userId8}-{timestamp}{rand}
-      const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
+      const rand = randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase();
       const uniqueRef = `PHPL-AGR-${String(user.id).replace(/-/g, "").slice(0, 8).toUpperCase()}-${Date.now()}${rand}`;
 
       // Insert agreement record first (without PDF). ON CONFLICT makes this
@@ -9332,6 +9522,7 @@ export async function registerRoutes(
             .catch((e) => req.log.error({ err: e }, "Failed to update agreement pdf_url"));
         })
         .catch((e) => req.log.error({ err: e }, "Failed to generate agreement PDF"));
+      return;
     } catch (error) {
       req.log.error({ err: error }, "Error signing agreement");
       return res.status(500).json({ message: "Failed to record agreement" });
@@ -9371,36 +9562,17 @@ export async function registerRoutes(
     }
   });
 
-  // GET /api/admin/agreements/enforcement — current pause/resume status
-  app.get("/api/admin/agreements/enforcement", isAdmin, async (req: any, res) => {
-    try {
-      const pool = getPool();
-      const row = await pool.query(
-        `SELECT setting_value FROM platform_settings WHERE setting_key = 'agreement_enforcement_enabled' LIMIT 1`
-      );
-      // Default: enabled (if setting row absent, enforcement is on)
-      const enabled = row.rows.length === 0 || row.rows[0].setting_value !== "false";
-      return res.json({ enabled });
-    } catch (error) {
-      req.log.error({ err: error }, "Error fetching agreement enforcement status");
-      return res.status(500).json({ message: "Failed to fetch enforcement status" });
-    }
+  // GET /api/admin/agreements/enforcement — agreement enforcement is always active for App Store compliance
+  app.get("/api/admin/agreements/enforcement", isAdmin, async (_req: any, res) => {
+    return res.json({ enabled: true });
   });
 
-  // POST /api/admin/agreements/enforcement — pause or resume agreement prompting
-  app.post("/api/admin/agreements/enforcement", isAdmin, async (req: any, res) => {
-    try {
-      const { enabled } = req.body as { enabled: boolean };
-      if (typeof enabled !== "boolean") {
-        return res.status(400).json({ message: "'enabled' (boolean) is required" });
-      }
-      await storage.upsertPlatformSetting("agreement_enforcement_enabled", String(enabled));
-      req.log.info({ enabled }, "Agreement enforcement status updated");
-      return res.json({ enabled });
-    } catch (error) {
-      req.log.error({ err: error }, "Error updating agreement enforcement");
-      return res.status(500).json({ message: "Failed to update enforcement status" });
-    }
+  // POST /api/admin/agreements/enforcement — remote toggling disabled so onboarding matches reviewed app behavior
+  app.post("/api/admin/agreements/enforcement", isAdmin, async (_req: any, res) => {
+    return res.status(410).json({
+      enabled: true,
+      message: "Remote toggling of agreement enforcement has been disabled; clickwrap agreement enforcement is always active.",
+    });
   });
 
   // ── Admin: test Twilio voice call ─────────────────────────────────────────

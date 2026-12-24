@@ -97,57 +97,20 @@ export default function AdminAgreementsPage() {
         </Badge>
       </div>
 
-      {/* Enforcement toggle card */}
-      <Card className={`border-2 ${isEnabled ? "border-green-200 bg-green-50" : "border-amber-200 bg-amber-50"}`}>
+      {/* Fixed enforcement status banner (remote pausing removed for compliance) */}
+      <Card className="border-2 border-green-200 bg-green-50">
         <CardContent className="py-4">
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              {isEnabled ? (
-                <Play className="w-5 h-5 text-green-600 mt-0.5 shrink-0" />
-              ) : (
-                <Pause className="w-5 h-5 text-amber-600 mt-0.5 shrink-0" />
-              )}
-              <div>
-                <p className={`font-semibold text-sm ${isEnabled ? "text-green-800" : "text-amber-800"}`}>
-                  Agreement collection is currently{" "}
-                  <span className="uppercase">{isEnabled ? "active" : "paused"}</span>
-                </p>
-                <p className={`text-xs mt-0.5 ${isEnabled ? "text-green-700" : "text-amber-700"}`}>
-                  {isEnabled
-                    ? "All approved users (seekers, providers, labs, consultants) who haven't signed will be prompted on next login."
-                    : "No users will be asked to sign. All previously collected agreements remain saved and are not affected."}
-                </p>
-              </div>
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="w-5 h-5 text-green-600 mt-0.5 shrink-0" />
+            <div>
+              <p className="font-semibold text-sm text-green-800">
+                Agreement collection is permanently ACTIVE
+              </p>
+              <p className="text-xs mt-0.5 text-green-700">
+                All approved non-admin users who have not yet signed the current agreement version are prompted before accessing clinical features.
+              </p>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={enforcementLoading || toggleMutation.isPending}
-              onClick={() => toggleMutation.mutate(!isEnabled)}
-              className={`shrink-0 font-medium ${
-                isEnabled
-                  ? "border-amber-300 text-amber-700 hover:bg-amber-100"
-                  : "border-green-300 text-green-700 hover:bg-green-100"
-              }`}
-            >
-              {toggleMutation.isPending ? (
-                "Updating…"
-              ) : isEnabled ? (
-                <><Pause className="w-3.5 h-3.5 mr-1.5" />Pause</>
-              ) : (
-                <><Play className="w-3.5 h-3.5 mr-1.5" />Resume</>
-              )}
-            </Button>
           </div>
-
-          {!isEnabled && (
-            <div className="mt-3 flex items-start gap-2 text-xs text-amber-700 border-t border-amber-200 pt-3">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-              <span>
-                When you resume, every approved user without a saved agreement for the current version will be asked to sign before they can access the platform.
-              </span>
-            </div>
-          )}
         </CardContent>
       </Card>
 

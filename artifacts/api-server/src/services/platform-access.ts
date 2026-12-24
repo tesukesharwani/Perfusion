@@ -1,7 +1,8 @@
 import type { Express } from "express";
 
 const PUBLIC_APP_LINK_ORIGIN = "https://perfusionhealth.com";
-const BUNDLE_ID = "com.perfusion.mobile";
+const IOS_BUNDLE_ID = "com.perfusion.workspace";
+const ANDROID_PACKAGE_NAME = "com.perfusion.mobile";
 export const DEVICE_REGISTRATION_MESSAGE = "Register your phone or tablet in the Perfusion app to receive calls for this consultation.";
 
 function httpsUrl(value: string | undefined): string | null {
@@ -44,7 +45,7 @@ export function registerPlatformAccessRoutes(app: Express) {
     res.setHeader("Cache-Control", "no-store");
     if (!teamId) return res.status(503).json({ error: "IOS_APP_TEAM_ID is not configured; Universal Links are not active." });
     return res.json({ applinks: { apps: [], details: [{
-      appID: `${teamId}.${BUNDLE_ID}`,
+      appID: `${teamId}.${IOS_BUNDLE_ID}`,
       paths: ["/open-app", "/open-app/*", "/case-file/*"],
     }] } });
   });
@@ -54,7 +55,7 @@ export function registerPlatformAccessRoutes(app: Express) {
     if (!fingerprints.length) return res.status(503).json({ error: "ANDROID_APP_LINK_SHA256_FINGERPRINTS is not configured; App Links are not active." });
     return res.json([{
       relation: ["delegate_permission/common.handle_all_urls"],
-      target: { namespace: "android_app", package_name: BUNDLE_ID, sha256_cert_fingerprints: fingerprints },
+      target: { namespace: "android_app", package_name: ANDROID_PACKAGE_NAME, sha256_cert_fingerprints: fingerprints },
     }]);
   });
 }

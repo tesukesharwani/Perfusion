@@ -1,12 +1,27 @@
 import assert from "node:assert/strict";
+import { register } from "node:module";
 import test from "node:test";
 import { QueryClient } from "@tanstack/react-query";
 import { fetchWithTimeout } from "../lib/request-timeout.ts";
-import { mobileRequestHeaders } from "../lib/request-headers.ts";
 import { clearSessionQueries } from "../lib/query-session.ts";
 import { selectRemoteParticipant, hasLiveRemoteVideo } from "../lib/call-participants.ts";
 import { draftAfterSend } from "../lib/chat-draft.ts";
 import { notifySessionUnauthorized, onSessionUnauthorized } from "../lib/session-events.ts";
+
+const reactNativeStubHook = `
+export async function resolve(specifier, context, nextResolve) {
+  if (specifier === "react-native") return { shortCircuit: true, url: "virtual:react-native" };
+  return nextResolve(specifier, context);
+}
+export async function load(url, context, nextLoad) {
+  if (url === "virtual:react-native") {
+    return { shortCircuit: true, format: "module", source: "export const Platform = { OS: 'ios' };" };
+  }
+  return nextLoad(url, context);
+}
+`;
+register(`data:text/javascript;base64,${Buffer.from(reactNativeStubHook).toString("base64")}`);
+const { mobileRequestHeaders } = await import("../lib/request-headers.ts");
 
 test("HTTP success preserves options and uses a cancellable signal", async () => {
   const response = new Response("ok");

@@ -838,7 +838,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createLab(lab: InsertLab): Promise<Lab> {
-    const [created] = await db.insert(labs).values(lab).returning();
+    const [created] = await db.insert(labs).values(lab as any).returning();
     return created;
   }
 
@@ -855,7 +855,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateLab(id: string, data: Partial<InsertLab>): Promise<Lab | undefined> {
-    const [updated] = await db.update(labs).set(data).where(eq(labs.id, id)).returning();
+    const [updated] = await db.update(labs).set(data as any).where(eq(labs.id, id)).returning();
     return updated;
   }
 

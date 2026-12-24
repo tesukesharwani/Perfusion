@@ -24,7 +24,7 @@ async function readError(response: Response) {
 export default function AccountDeletionScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const queryClient = useQueryClient();
   const supportedRole = user?.role === "care_seeker" || user?.role === "provider";
   const queryKey = ["account-deletion-status", user?.id];
@@ -84,6 +84,10 @@ export default function AccountDeletionScreen() {
       if (!response.ok) throw new Error(await readError(response));
       const result = await response.json() as DeletionStatus;
       queryClient.setQueryData(queryKey, result);
+      if (result.status === "completed") {
+        await logout();
+        router.replace("/login");
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not submit the deletion request.");
     } finally {
@@ -92,7 +96,7 @@ export default function AccountDeletionScreen() {
   };
 
   const request = statusQuery.data;
-  const bodyText = "Submitting a request does not immediately close your account. At completion, eligible login and contact information is removed. Clinical Case Files, documents, chat, and doctor identity remain intact; justified financial and audit records are retained privately. Timing and retention are confirmed during review.";
+  const bodyText = "Verifying this request immediately deletes your personal login, profile contact details, and linked Sign in with Apple authorization when you have no active consultations. Required clinical Case Files and regulated financial/audit records remain archived privately.";
 
   return (
     <ScrollView
@@ -100,7 +104,7 @@ export default function AccountDeletionScreen() {
       contentContainerStyle={[styles.content, { paddingTop: 18, paddingBottom: insets.bottom + (Platform.OS === "web" ? 34 : 24) }]}
       keyboardShouldPersistTaps="handled"
     >
-      <ScreenHeading title="Account deletion" subtitle="Verified requests are reviewed before any account changes." />
+      <ScreenHeading title="Account deletion" subtitle="Permanently delete your personal account after email verification." />
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text style={[styles.body, { color: colors.mutedForeground }]}>{bodyText}</Text>
         {statusQuery.isLoading ? (
@@ -177,7 +181,7 @@ export default function AccountDeletionScreen() {
                   <View style={[styles.checkbox, { borderColor: confirmed ? colors.primary : colors.border, backgroundColor: confirmed ? colors.primary : colors.card }]}>
                     {confirmed && <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: colors.primaryForeground }} />}
                   </View>
-                  <Text style={[styles.body, { color: colors.foreground, flex: 1 }]}>I explicitly confirm that I am requesting account deletion, subject to review and required record retention.</Text>
+                  <Text style={[styles.body, { color: colors.foreground, flex: 1 }]}>I understand that my account and personal sign-in access will be permanently deleted, subject to active consultation checks and statutory record retention.</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => void submitRequest()}
@@ -186,7 +190,7 @@ export default function AccountDeletionScreen() {
                   accessibilityRole="button"
                   testID="button-submit-deletion-request"
                 >
-                  <Text style={[styles.buttonText, { color: colors.primaryForeground }]}>{busy ? "Submitting…" : "Submit deletion request"}</Text>
+                  <Text style={[styles.buttonText, { color: colors.primaryForeground }]}>{busy ? "Deleting account…" : "Delete my account"}</Text>
                 </Pressable>
               </>
             )}

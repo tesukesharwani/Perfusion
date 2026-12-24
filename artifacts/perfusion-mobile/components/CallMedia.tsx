@@ -5,6 +5,7 @@ export function CallMedia({ url, onError }: { url: string; onError: () => void }
   return (
     <WebView
       source={{ uri: url }}
+      originWhitelist={["https://*"]}
       style={{ flex: 1, backgroundColor: "#0A0A0A" }}
       javaScriptEnabled
       domStorageEnabled

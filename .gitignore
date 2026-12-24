@@ -48,3 +48,8 @@ Thumbs.db
 .cache/
 .local/
 /artifacts/perfusion-mobile/generated-artifacts/
+.migration-backup/
+
+# Native iOS signing secrets (never commit certificates or provisioning profiles)
+*.p12
+*.mobileprovision

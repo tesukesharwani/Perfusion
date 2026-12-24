@@ -53,4 +53,4 @@ SMTP_USER = "mail@perfusionhealth.in"
 EMAIL_FROM_NAME = "Perfusion Care Team"
 EMAIL_FROM_ADDRESS = "mail@perfusionhealth.in"
 EMAIL_REPLY_TO = "mail@perfusionhealth.in"
-SMTP_PASS = "Perfusion@godaddy3"
+# SMTP_PASS is intentionally stored in Replit Secrets (Tools -> Secrets), never in git-tracked .replit.

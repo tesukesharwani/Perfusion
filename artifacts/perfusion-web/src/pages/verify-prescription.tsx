@@ -8,8 +8,8 @@ import { ShieldCheck, ShieldX, Download, Stethoscope, User, Building2, Calendar,
 
 interface PrescriptionVerification {
   prescriptionId: string;
-  patientName: string;
-  referringFacility: string | null;
+  patientName?: string | null;
+  referringFacility?: string | null;
   consultantName: string;
   consultantSpecialization: string | null;
   consultantQualification: string | null;
@@ -17,7 +17,7 @@ interface PrescriptionVerification {
   consultantYearsExperience: number | null;
   consultantAffiliation: string | null;
   confirmedAt: string;
-  prescriptionPdfUrl: string | null;
+  prescriptionPdfUrl?: string | null;
   isVerified: boolean;
 }
 
@@ -129,23 +129,25 @@ export default function VerifyPrescriptionPage() {
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <User className="h-4 w-4 text-muted-foreground" />
-                  Patient
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-sm space-y-1.5">
-                <p className="font-medium">{data.patientName}</p>
-                {data.referringFacility && (
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <Building2 className="h-3.5 w-3.5" />
-                    Referring Facility: <span className="font-medium text-foreground">{data.referringFacility}</span>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+            {data.patientName && (
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <User className="h-4 w-4 text-muted-foreground" />
+                    Patient
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-sm space-y-1.5">
+                  <p className="font-medium">{data.patientName}</p>
+                  {data.referringFacility && (
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <Building2 className="h-3.5 w-3.5" />
+                      Referring Facility: <span className="font-medium text-foreground">{data.referringFacility}</span>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
 
             <Card>
               <CardHeader className="pb-2">
@@ -189,7 +191,7 @@ export default function VerifyPrescriptionPage() {
               </CardContent>
             </Card>
 
-            {data.prescriptionPdfUrl && (
+            {data.prescriptionPdfUrl ? (
               <a
                 href={data.prescriptionPdfUrl}
                 target="_blank"
@@ -202,6 +204,14 @@ export default function VerifyPrescriptionPage() {
                   Download Signed Advisory PDF
                 </Button>
               </a>
+            ) : (
+              <Card>
+                <CardContent className="pt-4">
+                  <p className="text-xs text-muted-foreground text-center">
+                    Patient identity and downloadable PDF access require signing in to your authorized Perfusion account.
+                  </p>
+                </CardContent>
+              </Card>
             )}
 
             <Card className="bg-muted/50">

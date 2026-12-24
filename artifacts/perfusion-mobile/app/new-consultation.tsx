@@ -740,6 +740,9 @@ export default function NewConsultationScreen() {
           <Text style={[styles.patientIdNote, { color: palette.mutedForeground }]}>Selected files are added to the private Case File after the booking is created.</Text>
           {preparingAttachments && <Text accessibilityLiveRegion="polite" style={[styles.patientIdNote, { color: palette.mutedForeground }]}>Preparing selected images for upload…</Text>}
           <Text style={[styles.patientIdNote, { color: palette.mutedForeground }]}>A unique Perfusion Patient ID will be generated for a new patient and saved for future consultations.</Text>
+          <Text style={[styles.patientIdNote, { color: palette.mutedForeground, marginTop: 8 }]}>
+            Medical Disclaimer: Perfusion facilitates tele-consultation coordination between healthcare facilities and clinicians. For life-threatening emergencies, contact local emergency services immediately.
+          </Text>
           <Pressable testID="review-consultation-booking" disabled={!valid} onPress={() => setConfirming(true)} style={[styles.bookButton, { backgroundColor: valid ? palette.primary : palette.muted }]}>
             <Text style={[styles.bookButtonText, { color: valid ? palette.primaryForeground : palette.mutedForeground }]}>Book Consultation</Text>
           </Pressable>

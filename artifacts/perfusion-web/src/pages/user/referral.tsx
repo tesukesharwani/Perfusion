@@ -27,7 +27,11 @@ import {
   Cloud,
   Check
 } from "lucide-react";
-import type { ReferralHospital, TransportService, PatientCondition, AmbulanceType, TransportMode } from "@shared/schema";
+import type { ReferralHospital, TransportService } from "@shared/schema";
+
+type PatientCondition = "stable" | "moderate" | "critical" | "emergency" | string;
+type AmbulanceType = "BLS" | "ALS" | "ICU" | string;
+type TransportMode = "road" | "air" | string;
 
 type Step = "hospital" | "transport" | "booking";
 
@@ -295,12 +299,12 @@ export default function ReferralPage() {
 
                     <div className="mb-3 flex flex-wrap gap-1">
                       {hospital.departments?.slice(0, 4).map((dept) => (
-                        <Badge key={dept} variant="secondary" size="sm">
+                        <Badge key={dept} variant="secondary" className="text-xs px-2 py-0">
                           {dept}
                         </Badge>
                       ))}
                       {(hospital.departments?.length || 0) > 4 && (
-                        <Badge variant="outline" size="sm">
+                        <Badge variant="outline" className="text-xs px-2 py-0">
                           +{(hospital.departments?.length || 0) - 4} more
                         </Badge>
                       )}

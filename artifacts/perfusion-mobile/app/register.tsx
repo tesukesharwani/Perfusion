@@ -185,15 +185,23 @@ export default function RegisterScreen() {
       setError("Registered organization must be at least 2 characters.");
       return;
     }
+    let normalizedPhone: string | undefined;
     if (role === "provider") {
       if (!providerType) {
         setError("Please select a provider type.");
         return;
       }
-      if (!/^\d{10}$/.test(phoneDigits)) {
-        setError("Enter a valid 10-digit Indian provider phone number.");
+      const trimmedPhone = phoneDigits.trim();
+      const cleanedDigits = trimmedPhone.replace(/\D/g, "");
+      if (cleanedDigits.length < 7 || cleanedDigits.length > 15) {
+        setError("Enter a valid provider phone number (7–15 digits, with country code if outside India).");
         return;
       }
+      normalizedPhone = trimmedPhone.startsWith("+")
+        ? `+${cleanedDigits}`
+        : cleanedDigits.length === 10 && /^[6-9]/.test(cleanedDigits)
+          ? `+91${cleanedDigits}`
+          : `+${cleanedDigits}`;
       if (location.trim().length < 2) {
         setError("City or location must be at least 2 characters.");
         return;
@@ -222,7 +230,7 @@ export default function RegisterScreen() {
         hospitalRegistrationNo: hospitalRegistrationNo.trim(),
         hospitalRegisteredOrg: hospitalRegisteredOrg.trim(),
         registrationDocumentUrl,
-        phone: role === "provider" ? `+91${phoneDigits}` : undefined,
+        phone: role === "provider" ? normalizedPhone : undefined,
         providerType: role === "provider" ? providerType : undefined,
         description: role === "provider" ? description.trim() || undefined : undefined,
         location: role === "provider" ? location.trim() : undefined,
@@ -384,7 +392,11 @@ export default function RegisterScreen() {
               </View>
               <PhoneField
                 value={phoneDigits}
-                onChangeText={(value) => setPhoneDigits(value.replace(/\D/g, "").slice(0, 10))}
+                onChangeText={(value) => {
+                  const hasPlus = value.trimStart().startsWith("+");
+                  const digits = value.replace(/\D/g, "").slice(0, 15);
+                  setPhoneDigits(hasPlus ? `+${digits}` : digits);
+                }}
                 colors={colors}
               />
               <Field
@@ -557,16 +569,15 @@ function PhoneField({
     <View>
       <Text style={[styles.label, { color: colors.foreground }]}>Phone Number</Text>
       <View style={[styles.phoneInput, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Text style={[styles.phonePrefix, { color: colors.foreground, borderRightColor: colors.border }]}>+91</Text>
         <TextInput
           style={[styles.phoneTextInput, { color: colors.foreground }]}
           value={value}
           onChangeText={onChangeText}
-          placeholder="10-digit mobile number"
+          placeholder="+15551234567 or 10-digit number"
           placeholderTextColor={colors.mutedForeground}
           keyboardType="phone-pad"
-          maxLength={10}
-          autoComplete="tel-national"
+          maxLength={16}
+          autoComplete="tel"
           testID="input-provider-phone"
         />
       </View>

@@ -276,7 +276,7 @@ async function fireAppointmentReminders(): Promise<void> {
       .where(
         and(
           eq(bookings.bookingType, "consultation"),
-          inArray(bookings.status, ["booked", "confirmed"]),
+          inArray(bookings.status, ["booked", "confirmed"] as any),
           isNull(bookings.reminderFiredAt)
         )
       );
@@ -317,7 +317,7 @@ async function fireAppointmentReminders(): Promise<void> {
       toFire.push({
         booking,
         slotStart,
-        createdAtMs: new Date(booking.createdAt).getTime(),
+        createdAtMs: booking.createdAt ? new Date(booking.createdAt).getTime() : 0,
       });
     }
 

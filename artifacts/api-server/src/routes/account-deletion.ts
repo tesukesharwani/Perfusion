@@ -16,11 +16,17 @@ function allowRequest(ip: string) {
 }
 
 export function registerAccountDeletionRoutes(app: Express) {
-  app.post("/api/account-deletion/request-code", async (req, res) => {
+  app.post("/api/account-deletion/request-code", async (req, res): Promise<void> => {
     res.setHeader("Cache-Control", "no-store");
-    if (!allowRequest(req.ip || "unknown")) return res.status(429).json({ message: "Please wait before trying again." });
+    if (!allowRequest(req.ip || "unknown")) {
+      res.status(429).json({ message: "Please wait before trying again." });
+      return;
+    }
     const input = emailSchema.safeParse(req.body?.email);
-    if (!input.success) return res.status(400).json({ message: "Enter a valid email address." });
+    if (!input.success) {
+      res.status(400).json({ message: "Enter a valid email address." });
+      return;
+    }
     try {
       const { rows: [user] } = await getPool().query(`
         SELECT id,email FROM users WHERE lower(email)=$1 AND role IN ('care_seeker','provider')
@@ -68,15 +74,41 @@ export function registerAccountDeletionRoutes(app: Express) {
       `, [user.id]);
       await client.query("DELETE FROM account_deletion_challenges WHERE user_id=$1", [user.id]);
       await client.query("COMMIT");
-      res.json(request);
+
+      const reviewDate = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const retentionBasis =
+        "Self-service verified account deletion: eligible login credentials, contact details, and Apple tokens were cleared automatically; clinical Case Files, clinician identity, and statutory audit/financial records remain retained under healthcare regulations.";
+      try {
+        const result = await completeAccountDeletion(request.id, user.id, retentionBasis, reviewDate);
+        if (result.email) {
+          void sendDeletionEmail(result.email)
+            .then(() => getPool().query("UPDATE account_deletion_requests SET notification_email=NULL,notice_sent_at=now() WHERE id=$1", [result.requestId]))
+            .catch(() => logger.error("account_deletion_completion_notice_failed"));
+        }
+        return res.json({
+          id: request.id,
+          status: "completed",
+          requestedAt: request.requestedAt,
+          completedAt: new Date().toISOString(),
+        });
+      } catch (completeErr) {
+        const reason = completeErr instanceof Error ? completeErr.message : "";
+        if (reason === "OUTSTANDING_CONSULTATIONS") {
+          await getPool().query("DELETE FROM account_deletion_requests WHERE id=$1 AND status='pending'", [request.id]);
+          return res.status(409).json({
+            message: "Complete or cancel active consultations and live calls before deleting your account.",
+          });
+        }
+        throw completeErr;
+      }
     } catch {
-      await client.query("ROLLBACK");
+      await client.query("ROLLBACK").catch(() => {});
       logger.error("account_deletion_request_failed");
-      res.status(500).json({ message: "Could not submit the deletion request." });
+      return res.status(500).json({ message: "Could not complete the deletion request." });
     } finally { client.release(); }
   });
 
-  app.get("/api/account-deletion", isAuthenticated, async (req: any, res) => {
+  app.get("/api/account-deletion", isAuthenticated, async (req: any, res): Promise<void> => {
     res.setHeader("Cache-Control", "no-store");
     try {
       const { rows } = await getPool().query(`
@@ -107,7 +139,7 @@ export function registerAccountDeletionRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/account-deletion/:id/complete", isAdmin, async (req: any, res) => {
+  app.post("/api/admin/account-deletion/:id/complete", isAdmin, async (req: any, res): Promise<void> => {
     res.setHeader("Cache-Control", "no-store");
     const input = z.object({
       confirm: z.literal(true), processorsConfirmed: z.literal(true),
@@ -118,7 +150,8 @@ export function registerAccountDeletionRoutes(app: Express) {
       }),
     }).safeParse(req.body);
     if (!z.string().uuid().safeParse(req.params.id).success || !input.success) {
-      return res.status(400).json({ message: "Confirm processor cleanup and provide the retention basis and a valid future review date." });
+      res.status(400).json({ message: "Confirm processor cleanup and provide the retention basis and a valid future review date." });
+      return;
     }
     try {
       const result = await completeAccountDeletion(req.params.id, req.user.id, input.data.retentionBasis, input.data.retentionReviewDate);
@@ -134,9 +167,9 @@ export function registerAccountDeletionRoutes(app: Express) {
       res.json({ status: "completed", noticeSent });
     } catch (error) {
       const reason = error instanceof Error ? error.message : "";
-      if (reason === "OUTSTANDING_CONSULTATIONS") return res.status(409).json({ message: "Resolve active or future consultations before closing this account. No consultation has been changed." });
-      if (reason === "REQUEST_NOT_FOUND") return res.status(404).json({ message: "Deletion request not found." });
-      if (reason === "ACCOUNT_NOT_ELIGIBLE") return res.status(409).json({ message: "This account cannot be closed through this request." });
+      if (reason === "OUTSTANDING_CONSULTATIONS") { res.status(409).json({ message: "Resolve active or future consultations before closing this account. No consultation has been changed." }); return; }
+      if (reason === "REQUEST_NOT_FOUND") { res.status(404).json({ message: "Deletion request not found." }); return; }
+      if (reason === "ACCOUNT_NOT_ELIGIBLE") { res.status(409).json({ message: "This account cannot be closed through this request." }); return; }
       logger.error("account_deletion_completion_failed");
       res.status(503).json({ message: "Account closure could not complete. No partial database changes were saved." });
     }

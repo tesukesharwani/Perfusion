@@ -2,10 +2,12 @@ import { createHmac, randomInt } from "node:crypto";
 import { Resend } from "resend";
 import { getPool } from "../db";
 import { resolveConsultationLifecycle } from "./consultation-lifecycle";
+import { revokeAppleToken } from "../auth/apple-security";
 
 // Additive tables only. Clinical records and their identity references are never deleted.
 export async function ensureAccountDeletionSchema() {
   await getPool().query(`
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS apple_refresh_token text;
     CREATE TABLE IF NOT EXISTS account_deletion_challenges (
       user_id varchar PRIMARY KEY REFERENCES users(id) ON DELETE RESTRICT,
       digest varchar NOT NULL, expires_at timestamptz NOT NULL,
@@ -162,9 +164,10 @@ export async function completeAccountDeletion(
         )) FROM consultants c JOIN providers p ON p.id=c.provider_id WHERE p.user_id=$2),'[]'::jsonb))
       WHERE id=$1
     `, [requestId, user.id, user.first_name, user.last_name, user.hospital_name, user.hospital_registration_no]);
+    const encryptedAppleToken = user.apple_refresh_token as string | null | undefined;
     await client.query(`
-      UPDATE users SET is_active=false,email=$2,password=NULL,google_id=NULL,
-        email_verified=false,verification_code=NULL,verification_code_expires_at=NULL,
+      UPDATE users SET is_active=false,email=$2,password=NULL,google_id=NULL,apple_subject=NULL,
+        apple_refresh_token=NULL,email_verified=false,verification_code=NULL,verification_code_expires_at=NULL,
         phone=NULL,call_ringing_installation_id=NULL,profile_image_url=NULL,updated_at=now()
       WHERE id=$1
     `, [user.id, `closed-${user.id}@account-deleted.invalid`]);
@@ -203,6 +206,9 @@ export async function completeAccountDeletion(
         notification_email=$5 WHERE id=$1
     `, [requestId, adminId, retentionBasis, reviewDate, user.email]);
     await client.query("COMMIT");
+    if (encryptedAppleToken) {
+      await revokeAppleToken(encryptedAppleToken).catch(() => false);
+    }
     return { email: user.email as string, alreadyCompleted: false, requestId };
   } catch (error) {
     await client.query("ROLLBACK");

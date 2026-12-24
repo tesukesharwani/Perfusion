@@ -9,8 +9,7 @@ import { users } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 
-const ADMIN_EMAIL = "admin@perfusion.test";
-const ADMIN_PASSWORD = "Admin@123";
+const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL || "admin@perfusion.test";
 
 // Radiology modalities extracted from the PDF (names only, no prices as per requirements)
 const radiologyModalitiesData = [
@@ -293,33 +292,32 @@ export async function seedDatabase() {
   console.log("Starting database seed...");
 
   try {
-    // Seed admin account
-    console.log("Checking admin account...");
-    const [existingAdmin] = await db
-      .select()
-      .from(users)
-      .where(eq(users.email, ADMIN_EMAIL));
-
-    const hashedPassword = await bcrypt.hash(ADMIN_PASSWORD, 10);
-    
-    if (!existingAdmin) {
-      await db.insert(users).values({
-        email: ADMIN_EMAIL,
-        password: hashedPassword,
-        firstName: "System",
-        lastName: "Admin",
-        role: "admin",
-        isActive: true,
-        emailVerified: true,
-        approvalStatus: "approved",
-      });
-      console.log("Admin account created: admin@perfusion.test / Admin@123");
-    } else {
-      await db
-        .update(users)
-        .set({ password: hashedPassword, emailVerified: true, approvalStatus: "approved" as any })
+    // Seed dev admin account only when explicitly enabled in non-production;
+    // never overwrite an existing admin password or log plaintext credentials on boot.
+    const seedAdminPassword = process.env.SEED_ADMIN_PASSWORD;
+    if (process.env.NODE_ENV !== "production" && seedAdminPassword) {
+      console.log("Checking admin account...");
+      const [existingAdmin] = await db
+        .select()
+        .from(users)
         .where(eq(users.email, ADMIN_EMAIL));
-      console.log("Admin password reset: admin@perfusion.test / Admin@123");
+
+      if (!existingAdmin) {
+        const hashedPassword = await bcrypt.hash(seedAdminPassword, 10);
+        await db.insert(users).values({
+          email: ADMIN_EMAIL,
+          password: hashedPassword,
+          firstName: "System",
+          lastName: "Admin",
+          role: "admin",
+          isActive: true,
+          emailVerified: true,
+          approvalStatus: "approved",
+        });
+        console.log("Initial admin account seeded.");
+      } else {
+        console.log("Admin account already exists; preserving existing credentials.");
+      }
     }
 
     // Seed radiology modalities

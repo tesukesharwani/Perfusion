@@ -26,9 +26,6 @@
     },
     "production": {
       "autoIncrement": true,
-      "ios": {
-        "buildArtifactPaths": ["generated-artifacts/ios-login/**/*"]
-      },
       "env": {
         "EXPO_PUBLIC_DOMAIN": "perfusionhealth.com"
       }

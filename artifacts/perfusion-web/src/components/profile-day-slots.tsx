@@ -20,10 +20,10 @@ export function profileInitialSeries(
   if (legacy?.length) return legacy.flatMap(slot => {
     const match = slot.match(/^\s*(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sun|Mon|Tue|Wed|Thu|Fri|Sat)\s*,?\s+(.+?)\s*$/i);
     if (!match) return [];
-    const times = match[2].match(/\d{1,2}(?::\d{2})?\s*(?:AM|PM)/gi) ?? [];
-    return times.length ? [{ days: [match[1]], from: times[0], to: times[1] ?? "" }] : [];
+    const [fromTime, toTime] = match[2].match(/\d{1,2}(?::\d{2})?\s*(?:AM|PM)/gi) ?? [];
+    return fromTime ? [{ days: [match[1]], from: fromTime, to: toTime ?? "" }] : [];
   });
-  return days?.length && from ? [{ days, from, to: to || "05:00 PM" }] : [];
+  return days?.length && typeof from === "string" && from ? [{ days, from, to: to || "05:00 PM" }] : [];
 }
 
 export function enabledScheduleDays(series: ProfileSlotSeries[]) {

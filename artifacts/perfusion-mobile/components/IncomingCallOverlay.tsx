@@ -17,15 +17,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppAlert } from "@/components/AppAlert";
 import { useCall } from "@/contexts/CallContext";
 import { ACCEPT_CALL_GRADIENT, INCOMING_CALL_GRADIENT, designTokens } from "@/constants/designTokens";
-import { skipLoginDiagnosticStep } from "@/lib/ios-login-diagnostics";
 
 export function IncomingCallOverlay() {
-  const skipRingtone = Platform.OS === "ios" && skipLoginDiagnosticStep(
-    "skipIncomingCallRingtonePlayer", "calls.ringtone.skipped",
-  );
-  return skipRingtone
-    ? <IncomingCallOverlayContent ringtone={null} />
-    : <IncomingCallOverlayWithRingtone />;
+  return <IncomingCallOverlayWithRingtone />;
 }
 
 function IncomingCallOverlayWithRingtone() {

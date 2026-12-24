@@ -2,6 +2,7 @@ import session from "express-session";
 import type { Express, RequestHandler } from "express";
 import connectPg from "connect-pg-simple";
 import bcrypt from "bcryptjs";
+import { randomBytes } from "node:crypto";
 import { db } from "../db";
 import { users, type User, type SafeUser, type UserRole } from "@workspace/db";
 import { and, eq, gt } from "drizzle-orm";
@@ -33,9 +34,14 @@ export function getSession(): RequestHandler {
   });
 
   const isProduction = process.env.NODE_ENV === "production";
+  const configuredSecret = process.env.SESSION_SECRET?.trim() || "";
+  if (isProduction && configuredSecret.length < 32) {
+    throw new Error("SESSION_SECRET must be set to at least 32 characters in production.");
+  }
+  const sessionSecret = configuredSecret || randomBytes(32).toString("hex");
 
   return session({
-    secret: process.env.SESSION_SECRET || "development-secret-change-in-production",
+    secret: sessionSecret,
     store: sessionStore,
     // resave: true — forces a full save to the store on every rolling request
     // instead of a lightweight touch(). This guarantees the DB row's TTL is
@@ -62,7 +68,7 @@ export async function setupAuth(app: Express): Promise<void> {
 }
 
 function excludePassword(user: User): SafeUser {
-  const { password, verificationCode, verificationCodeExpiresAt, ...safeUser } = user;
+  const { password, verificationCode, verificationCodeExpiresAt, appleRefreshToken: _appleRefreshToken, ...safeUser } = user as User & { appleRefreshToken?: unknown };
   return safeUser as SafeUser;
 }
 
@@ -316,46 +322,57 @@ export async function updateUserRole(userId: string, role: UserRole): Promise<Sa
 
 export const isAuthenticated: RequestHandler = async (req, res, next) => {
   if (!req.session.userId) {
-    return res.status(401).json({ message: "Unauthorized" });
+    res.status(401).json({ message: "Unauthorized" });
+    return;
   }
   
   const user = await getUserById(req.session.userId);
   if (!user || !user.isActive) {
     req.session.destroy(() => {});
-    return res.status(401).json({ message: "Unauthorized" });
+    res.status(401).json({ message: "Unauthorized" });
+    return;
   }
 
   if (!user.emailVerified && !user.googleId) {
-    return res.status(403).json({ message: "Email not verified", needsVerification: true });
+    res.status(403).json({ message: "Email not verified", needsVerification: true });
+    return;
   }
 
   if (user.approvalStatus === "pending" && user.role !== "admin") {
-    return res.status(403).json({ message: "Your registration is pending admin approval", needsApproval: true });
+    res.status(403).json({ message: "Your registration is pending admin approval", needsApproval: true });
+    return;
   }
 
   if (user.approvalStatus === "rejected" && user.role !== "admin") {
-    return res.status(403).json({ message: "Your registration has been rejected. Please contact support.", registrationRejected: true });
+    res.status(403).json({ message: "Your registration has been rejected. Please contact support.", registrationRejected: true });
+    return;
   }
   
   (req as any).user = user;
-  const clientPolicy = enforceClientPolicy(req, user.role);
-  if (clientPolicy) return res.status(403).json(clientPolicy);
+  const clientPolicy = enforceClientPolicy(req, user.role || "");
+  if (clientPolicy) {
+    res.status(403).json(clientPolicy);
+    return;
+  }
   next();
 };
 
 export const isAdmin: RequestHandler = async (req, res, next) => {
   if (!req.session.userId) {
-    return res.status(401).json({ message: "Unauthorized" });
+    res.status(401).json({ message: "Unauthorized" });
+    return;
   }
   
   const user = await getUserById(req.session.userId);
   if (!user || !user.isActive) {
     req.session.destroy(() => {});
-    return res.status(401).json({ message: "Unauthorized" });
+    res.status(401).json({ message: "Unauthorized" });
+    return;
   }
   
   if (user.role !== "admin") {
-    return res.status(403).json({ message: "Admin access required" });
+    res.status(403).json({ message: "Admin access required" });
+    return;
   }
   
   (req as any).user = user;
@@ -364,17 +381,20 @@ export const isAdmin: RequestHandler = async (req, res, next) => {
 
 export const isProvider: RequestHandler = async (req, res, next) => {
   if (!req.session.userId) {
-    return res.status(401).json({ message: "Unauthorized" });
+    res.status(401).json({ message: "Unauthorized" });
+    return;
   }
   
   const user = await getUserById(req.session.userId);
   if (!user || !user.isActive) {
     req.session.destroy(() => {});
-    return res.status(401).json({ message: "Unauthorized" });
+    res.status(401).json({ message: "Unauthorized" });
+    return;
   }
   
   if (user.role !== "provider" && user.role !== "admin") {
-    return res.status(403).json({ message: "Provider access required" });
+    res.status(403).json({ message: "Provider access required" });
+    return;
   }
   
   (req as any).user = user;
@@ -386,24 +406,28 @@ export const isProvider: RequestHandler = async (req, res, next) => {
 // Use this for endpoints (like file upload) that must work for pending users.
 export const isLoggedIn: RequestHandler = (req, res, next) => {
   if (!req.session?.userId) {
-    return res.status(401).json({ message: "Please log in to upload files." });
+    res.status(401).json({ message: "Please log in to upload files." });
+    return;
   }
   next();
 };
 
 export const isUser: RequestHandler = async (req, res, next) => {
   if (!req.session.userId) {
-    return res.status(401).json({ message: "Unauthorized" });
+    res.status(401).json({ message: "Unauthorized" });
+    return;
   }
   
   const user = await getUserById(req.session.userId);
   if (!user || !user.isActive) {
     req.session.destroy(() => {});
-    return res.status(401).json({ message: "Unauthorized" });
+    res.status(401).json({ message: "Unauthorized" });
+    return;
   }
   
   if (user.role !== "care_seeker" && user.role !== "admin") {
-    return res.status(403).json({ message: "User access required" });
+    res.status(403).json({ message: "User access required" });
+    return;
   }
   
   (req as any).user = user;

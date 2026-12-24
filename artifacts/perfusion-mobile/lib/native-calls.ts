@@ -1,7 +1,6 @@
 import { requireNativeModule, requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 import { apiFetch } from "@/hooks/useApi";
-import { loginDiagnostic, observeDiagnosticCallImport, skipLoginDiagnosticStep } from "./ios-login-diagnostics";
 
 import type {
   CallSession,
@@ -36,9 +35,7 @@ let callsModulePromise: Promise<CallsModule | null> | null = null;
 
 export async function getCallsModule(): Promise<CallsModule | null> {
   if (Platform.OS === "web") return null;
-  if (skipLoginDiagnosticStep("skipCallsImport", "calls.import.skipped")) return null;
   if (!callsModulePromise) {
-    loginDiagnostic("calls.module.begin");
     if (Platform.OS === "ios") {
       // Do not evaluate the package's throwing module factory when it is absent.
       // Also contain failures from ensureNativeModulesAreInstalled, which runs
@@ -48,18 +45,11 @@ export async function getCallsModule(): Promise<CallsModule | null> {
         available = requireOptionalNativeModule("ExpoCallKitTelecom") != null;
       } catch {}
       if (!available) {
-        loginDiagnostic("calls.module.unavailable");
         callsModulePromise = Promise.resolve(null);
         return callsModulePromise;
       }
     }
-    loginDiagnostic("calls.import.begin");
-    const moduleImport = import("expo-callkit-telecom");
-    observeDiagnosticCallImport(moduleImport);
-    callsModulePromise = moduleImport.catch(() => {
-      loginDiagnostic("calls.module.failed");
-      return null;
-    });
+    callsModulePromise = import("expo-callkit-telecom").catch(() => null);
   }
   return callsModulePromise;
 }
@@ -127,18 +117,12 @@ function isSameCallSession(
 }
 
 export async function getNativeActiveCallSession(): Promise<CallSession | null> {
-  loginDiagnostic("calls.active.module.begin");
   const calls = await getCallsModule();
-  loginDiagnostic("calls.active.module.end");
   if (!calls) return null;
 
   try {
-    loginDiagnostic("calls.active.session.begin");
-    const session = await calls.getActiveCallSession();
-    loginDiagnostic("calls.active.session.end");
-    return session;
+    return await calls.getActiveCallSession();
   } catch (error) {
-    loginDiagnostic("calls.active.session.failed");
     console.warn("[native-calls] Could not read the active system call", error);
     return null;
   }
@@ -173,70 +157,51 @@ export async function endNativeCallForSession(
 export async function initializeNativeCalls(
   handlers: NativeCallHandlers,
 ): Promise<() => void> {
-  loginDiagnostic("calls.initialize.begin");
-  if (skipLoginDiagnosticStep("skipCallsInitialize", "calls.initialize.skipped")) return () => {};
   const calls = await getCallsModule();
   if (!calls) {
-    loginDiagnostic("calls.initialize.unavailable");
     if (Platform.OS === "android") {
       console.warn("[native-calls] Native call push integration is unavailable in this build");
     }
     return () => {};
   }
 
-  loginDiagnostic("calls.module.ready");
-  loginDiagnostic("calls.listeners.begin");
-  loginDiagnostic("calls.listener.token.begin");
   const tokenSubscription = calls.addVoIPPushTokenUpdatedListener((event) => {
-      if (event.token) {
-        handlers.onToken(event.token, event.type).catch(() => {});
-      }
-    });
-  loginDiagnostic("calls.listener.token.end");
-  loginDiagnostic("calls.listener.answer.begin");
+    if (event.token) {
+      handlers.onToken(event.token, event.type).catch(() => {});
+    }
+  });
   const answerSubscription = calls.addCallAnsweredListener(async ({ id, requestId }) => {
-      const session = await calls.getActiveCallSession();
-      const bookingId = bookingIdFromSession(session);
-      if (!bookingId) {
-        await calls.failIncomingCallConnected(id, requestId);
-        return;
-      }
+    const session = await calls.getActiveCallSession();
+    const bookingId = bookingIdFromSession(session);
+    if (!bookingId) {
+      await calls.failIncomingCallConnected(id, requestId);
+      return;
+    }
 
-      try {
-        await handlers.onAnswered(bookingId, generationFromSession(session));
-        await calls.fulfillIncomingCallConnected(requestId);
-      } catch {
-        await calls.failIncomingCallConnected(id, requestId);
-      }
-    });
-  loginDiagnostic("calls.listener.answer.end");
-  loginDiagnostic("calls.listener.end.begin");
+    try {
+      await handlers.onAnswered(bookingId, generationFromSession(session));
+      await calls.fulfillIncomingCallConnected(requestId);
+    } catch {
+      await calls.failIncomingCallConnected(id, requestId);
+    }
+  });
   const endSubscription = calls.addCallEndedListener(({ session }) => {
-      const bookingId = bookingIdFromSession(session);
-      const sessionGeneration = generationFromSession(session);
-      if (bookingId && sessionGeneration) {
-        handlers.onEnded(bookingId, sessionGeneration).catch((error) => {
-          console.warn("[native-calls] Could not sync a system call end", error);
-        });
-      }
-    });
-  loginDiagnostic("calls.listener.end.end");
+    const bookingId = bookingIdFromSession(session);
+    const sessionGeneration = generationFromSession(session);
+    if (bookingId && sessionGeneration) {
+      handlers.onEnded(bookingId, sessionGeneration).catch((error) => {
+        console.warn("[native-calls] Could not sync a system call end", error);
+      });
+    }
+  });
   const subscriptions = [tokenSubscription, answerSubscription, endSubscription];
-  loginDiagnostic("calls.listeners.end");
 
-  loginDiagnostic("calls.push.begin");
-  loginDiagnostic("calls.voip.register.begin");
   calls.registerVoIPPush();
-  loginDiagnostic("calls.voip.register.end");
-  loginDiagnostic("calls.voip.token.begin");
   const currentToken = calls.getVoIPPushToken();
-  loginDiagnostic("calls.voip.token.end");
-  loginDiagnostic("calls.push.return");
   if (currentToken) {
     handlers.onToken(currentToken.token, currentToken.type).catch(() => {});
   }
 
-  loginDiagnostic("calls.initialize.return");
   return () => subscriptions.forEach((subscription) => subscription.remove());
 }
 

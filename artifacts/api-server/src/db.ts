@@ -41,7 +41,7 @@ export function getPool(): pg.Pool {
       const config = getPoolConfig();
       pool = new Pool(config);
       
-      pool.on("error", (err) => {
+      pool.on("error", (err: unknown) => {
         console.error("Unexpected database pool error:", err);
       });
     } catch (error) {

@@ -11,7 +11,6 @@ import { clearSessionQueries } from "@/lib/query-session";
 import { createMobileAccessAcknowledger } from "@/lib/mobile-access";
 import { acknowledgeMobileAccess } from "@workspace/api-client-react";
 import { mobileRequestHeaders } from "@/lib/request-headers";
-import { loginDiagnostic, skipLoginDiagnosticStep } from "@/lib/ios-login-diagnostics";
 import type {
   PasswordResetPassword,
   PasswordResetVerification,
@@ -36,35 +35,19 @@ WebBrowser.maybeCompleteAuthSession();
 
 async function registerMobilePushToken(): Promise<void> {
   if (Platform.OS === "web") return;
-  loginDiagnostic("push.begin");
-  let permissionReadPending = false;
-  let permissionRequestPending = false;
   try {
-    loginDiagnostic("push.permissions.begin");
-    permissionReadPending = true;
     const { status: existingStatus } =
       await Notifications.getPermissionsAsync();
-    permissionReadPending = false;
-    loginDiagnostic("push.permissions.end");
     let finalStatus = existingStatus;
     if (existingStatus !== "granted") {
-      if (skipLoginDiagnosticStep("skipPushPermissionRequest", "push.permission.skipped")) return;
-      loginDiagnostic("push.permission.request");
-      permissionRequestPending = true;
       const { status } = await Notifications.requestPermissionsAsync();
-      permissionRequestPending = false;
-      loginDiagnostic("push.permission.return");
       finalStatus = status;
     }
     if (finalStatus !== "granted") {
-      loginDiagnostic("push.permission.denied");
       return;
     }
 
-    loginDiagnostic("push.token.begin");
     const tokenData = await Notifications.getExpoPushTokenAsync();
-    loginDiagnostic("push.token.end");
-    loginDiagnostic("push.register.begin");
     await apiFetch("/api/push/mobile-token", {
       method: "POST",
       body: JSON.stringify({
@@ -73,11 +56,7 @@ async function registerMobilePushToken(): Promise<void> {
         deviceId: await getPushDeviceId(),
       }),
     });
-    loginDiagnostic("push.register.end");
   } catch {
-    if (permissionReadPending) loginDiagnostic("push.permissions.failed");
-    if (permissionRequestPending) loginDiagnostic("push.permission.failed");
-    loginDiagnostic("push.failed");
     // Non-fatal — push notifications are optional
   }
 }
@@ -221,24 +200,16 @@ function normalizeUser(data: Record<string, unknown>): User {
 }
 
 async function storeSessionFromResponse(response: Response): Promise<void> {
-  loginDiagnostic("session.response.begin");
-  try {
-    const setCookieHeader = response.headers.get("set-cookie");
-    const match = setCookieHeader?.match(/(?:^|,\s*)connect\.sid=([^;,\s]+)/i);
-    if (match) {
-      await storeCookie(`connect.sid=${match[1]}`);
-      loginDiagnostic("session.response.end");
-      return;
-    }
-    if (Platform.OS !== "web") {
-      throw new Error(
-        "The app could not securely save your sign-in session. Please try again.",
-      );
-    }
-    loginDiagnostic("session.response.end");
-  } catch (error) {
-    loginDiagnostic("session.response.failed");
-    throw error;
+  const setCookieHeader = response.headers.get("set-cookie");
+  const match = setCookieHeader?.match(/(?:^|,\s*)connect\.sid=([^;,\s]+)/i);
+  if (match) {
+    await storeCookie(`connect.sid=${match[1]}`);
+    return;
+  }
+  if (Platform.OS !== "web") {
+    throw new Error(
+      "The app could not securely save your sign-in session. Please try again.",
+    );
   }
 }
 
@@ -314,7 +285,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [callbackDevicesError, setCallbackDevicesError] = useState<string | null>(null);
 
   const refreshCallbackDevices = async () => {
-    loginDiagnostic("auth.callback.begin");
     const epoch = sessionEpoch.current;
     if (currentUser.current?.needsVerification) {
       setCallbackDevices([]);
@@ -331,9 +301,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!Array.isArray(body)) throw new Error("The callback device directory returned an invalid response.");
       if (epoch !== sessionEpoch.current) return;
       setCallbackDevices(body as CallbackDevice[]);
-      loginDiagnostic("auth.callback.end");
     } catch (error) {
-      loginDiagnostic("auth.callback.failed");
       if (epoch === sessionEpoch.current) setCallbackDevicesError(error instanceof Error ? error.message : "Could not load callback devices.");
     } finally {
       if (epoch === sessionEpoch.current) setCallbackDevicesLoading(false);
@@ -375,42 +343,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     data: Record<string, unknown>,
     recovery?: boolean,
   ): Promise<User> => {
-    loginDiagnostic("auth.apply.begin");
-    try {
-      loginDiagnostic("auth.normalize.begin");
-      const authenticatedUser = normalizeUser(data);
-      loginDiagnostic("auth.normalize.end");
-      if (currentUser.current?.id !== authenticatedUser.id) {
-        sessionEpoch.current += 1;
-        clearSessionQueries(queryClient);
-        setCallbackDevices([]);
-      }
-      loginDiagnostic("auth.publish.begin");
-      currentUser.current = authenticatedUser;
-      setUser(authenticatedUser);
-      loginDiagnostic("auth.publish.return");
-      if (recovery === true) recoveryAccountId.current = authenticatedUser.id;
-      else if (recovery === false || recoveryAccountId.current !== authenticatedUser.id) recoveryAccountId.current = null;
-      mobileAccess.current?.();
-      if (
-        authenticatedUser.role !== "care_seeker" ||
-        authenticatedUser.needsVerification ||
-        authenticatedUser.needsProfile ||
-        authenticatedUser.approvalStatus !== "approved"
-      ) {
-        setCallbackDevices([]);
-        setCallbackDevicesError(null);
-        setCallbackDevicesLoading(false);
-      } else {
-        // The directory has its own loading gate; it must not delay login/startup.
-        void refreshCallbackDevices();
-      }
-      loginDiagnostic("auth.apply.end");
-      return authenticatedUser;
-    } catch (error) {
-      loginDiagnostic("auth.apply.failed");
-      throw error;
+    const authenticatedUser = normalizeUser(data);
+    if (currentUser.current?.id !== authenticatedUser.id) {
+      sessionEpoch.current += 1;
+      clearSessionQueries(queryClient);
+      setCallbackDevices([]);
     }
+    currentUser.current = authenticatedUser;
+    setUser(authenticatedUser);
+    if (recovery === true) recoveryAccountId.current = authenticatedUser.id;
+    else if (recovery === false || recoveryAccountId.current !== authenticatedUser.id) recoveryAccountId.current = null;
+    mobileAccess.current?.();
+    if (
+      authenticatedUser.role !== "care_seeker" ||
+      authenticatedUser.needsVerification ||
+      authenticatedUser.needsProfile ||
+      authenticatedUser.approvalStatus !== "approved"
+    ) {
+      setCallbackDevices([]);
+      setCallbackDevicesError(null);
+      setCallbackDevicesLoading(false);
+    } else {
+      // The directory has its own loading gate; it must not delay login/startup.
+      void refreshCallbackDevices();
+    }
+    return authenticatedUser;
   };
 
   const applySessionResponse = async (
@@ -537,40 +494,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [queryClient]);
 
   const login = async (email: string, password: string): Promise<User> => {
-    loginDiagnostic("login.request");
-    try {
-      const res = await fetchWithTimeout(`${getBaseUrl()}/api/auth/login`, {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Mobile-Client": "1",
-          "X-Client-Type": Platform.OS === "ios" ? "ios" : Platform.OS === "android" ? "android" : "web",
-        },
-        body: JSON.stringify({ email, password }),
-      });
-      loginDiagnostic("login.response");
-      loginDiagnostic("login.json.begin");
-      const data = (await res.json().catch(() => {
-        loginDiagnostic("login.json.failed");
-        return {};
-      })) as Record<string, unknown>;
-      loginDiagnostic("login.json.end");
-      if (!res.ok) {
-        loginDiagnostic("login.rejected");
-        const msg =
-          typeof data.message === "string" ? data.message : "Login failed";
-        throw new Error(msg);
-      }
-      const authenticatedUser = await applySessionResponse(res, data);
-      // Register Expo push token after successful login (non-blocking)
-      registerMobilePushToken().catch(() => {});
-      loginDiagnostic("login.return");
-      return authenticatedUser;
-    } catch (error) {
-      loginDiagnostic("login.failed");
-      throw error;
+    const res = await fetchWithTimeout(`${getBaseUrl()}/api/auth/login`, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Mobile-Client": "1",
+        "X-Client-Type": Platform.OS === "ios" ? "ios" : Platform.OS === "android" ? "android" : "web",
+      },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok) {
+      const msg =
+        typeof data.message === "string" ? data.message : "Login failed";
+      throw new Error(msg);
     }
+    const authenticatedUser = await applySessionResponse(res, data);
+    // Register Expo push token after successful login (non-blocking)
+    registerMobilePushToken().catch(() => {});
+    return authenticatedUser;
   };
 
   const loginWithGoogle = async (): Promise<User | null> => {
@@ -652,13 +595,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({ ticket, codeVerifier }),
       },
     );
-    loginDiagnostic("google.exchange.response");
-    loginDiagnostic("google.exchange.json.begin");
     const data = (await response.json().catch(() => ({}))) as Record<
       string,
       unknown
     >;
-    loginDiagnostic("google.exchange.json.end");
     if (!response.ok) {
       throw new Error(
         typeof data.message === "string"

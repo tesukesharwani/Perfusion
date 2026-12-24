@@ -5,18 +5,10 @@ import React from "react";
 import { Platform, StyleSheet } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
-import { loginDiagnostic, recordLoginLifecycle, skipLoginDiagnosticStep } from "@/lib/ios-login-diagnostics";
 
 export default function TabLayout() {
-  loginDiagnostic("tabs.render");
-  React.useEffect(() => { loginDiagnostic("tabs.commit"); }, []);
-  React.useEffect(() => {
-    const instance = recordLoginLifecycle("tabs.mount");
-    return () => { recordLoginLifecycle("tabs.unmount", instance); };
-  }, []);
   const colors = useColors();
   const isIOS = Platform.OS === "ios";
-  const skipBlur = isIOS && skipLoginDiagnosticStep("skipTabBarBlur", "tabs.blur.skipped");
 
   return (
     <Tabs
@@ -34,7 +26,7 @@ export default function TabLayout() {
         },
         tabBarStyle: {
           position: "absolute",
-          backgroundColor: isIOS && !skipBlur ? "transparent" : colors.background,
+          backgroundColor: isIOS ? "transparent" : colors.background,
           borderTopWidth: 1,
           borderTopColor: colors.border,
           elevation: 0,
@@ -43,7 +35,7 @@ export default function TabLayout() {
           fontFamily: "Inter_500Medium",
           fontSize: 11,
         },
-        tabBarBackground: isIOS && !skipBlur
+        tabBarBackground: isIOS
           ? () => (
               <BlurView
                 intensity={100}
@@ -90,7 +82,6 @@ export default function TabLayout() {
           ),
         }}
       />
-      <Tabs.Screen name="bookings" options={{ href: null }} />
     </Tabs>
   );
 }

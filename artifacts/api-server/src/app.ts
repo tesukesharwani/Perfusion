@@ -34,8 +34,42 @@ app.use(
   }),
 );
 
+function buildAllowedCorsOrigins(): Set<string> {
+  const allowed = new Set<string>([
+    "https://perfusionhealth.com",
+    "https://www.perfusionhealth.com",
+    "https://perfusionhealth.in",
+    "https://www.perfusionhealth.in",
+  ]);
+  const replitDomain = process.env.REPLIT_DEV_DOMAIN?.trim();
+  if (replitDomain) {
+    allowed.add(`https://${replitDomain.replace(/^https?:\/\//i, "")}`);
+  }
+  const replitDomains = process.env.REPLIT_DOMAINS?.split(",") || [];
+  for (const raw of replitDomains) {
+    const cleaned = raw.trim().replace(/^https?:\/\//i, "");
+    if (cleaned) allowed.add(`https://${cleaned}`);
+  }
+  const customOrigins = process.env.CORS_ALLOWED_ORIGINS?.split(",") || [];
+  for (const raw of customOrigins) {
+    const cleaned = raw.trim();
+    if (cleaned) allowed.add(cleaned);
+  }
+  return allowed;
+}
+
+const allowedCorsOrigins = buildAllowedCorsOrigins();
+
 app.use(cors({
-  origin: true,
+  origin(origin, callback) {
+    // Allow non-browser / native mobile clients (iOS & Android fetch send no Origin)
+    if (!origin) return callback(null, true);
+    if (allowedCorsOrigins.has(origin)) return callback(null, true);
+    if (process.env.NODE_ENV !== "production" && /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error("Origin not allowed by CORS"));
+  },
   credentials: true,
 }));
 

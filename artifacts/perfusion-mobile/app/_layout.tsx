@@ -12,7 +12,7 @@ import {
   setBaseUrl,
   setCookieGetter,
 } from "@workspace/api-client-react";
-import { Stack, router, usePathname, useNavigationContainerRef, type Href } from "expo-router";
+import { Redirect, Stack, router, usePathname, type Href } from "expo-router";
 import * as Notifications from "expo-notifications";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -41,10 +41,6 @@ import { useIsInPiPMode } from "@/lib/stream-pip";
 import { AppAlert } from "@/components/AppAlert";
 import { NetworkStatusBanner } from "@/components/NetworkStatusBanner";
 import { NetworkProvider } from "@/contexts/NetworkContext";
-import { IOSLoginDiagnosticGate } from "@/components/IOSLoginDiagnosticGate";
-import { iosLoginDiagnosticsEnabled, loginDiagnostic, recordRootNavigation } from "@/lib/ios-login-diagnostics";
-import { navigationDiagnosticCategory, type NavigationDiagnosticReason } from "@/lib/ios-login-diagnostics.types";
-import { IOSDiagnosticRedirect } from "@/components/IOSDiagnosticRedirect";
 
 setBaseUrl(getBaseUrl());
 setCookieGetter(Platform.OS === "web" ? null : getStoredCookie);
@@ -142,10 +138,6 @@ function ActiveCallHost() {
 
 function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
   const { user, loading, callbackDevices, callbackDevicesLoading, callbackDevicesError } = useAuth();
-  if (user) loginDiagnostic("root.auth.render");
-  useEffect(() => {
-    if (user) loginDiagnostic("root.auth.commit");
-  }, [user]);
   const { activeCall } = useCall();
   const queryClient = useQueryClient();
   const currentInstallation = useQuery({
@@ -156,8 +148,6 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
   });
   const colors = useColors();
   const pathname = usePathname();
-  const diagnosticNavigationRef = useNavigationContainerRef();
-  const diagnosticPreviousAccount = useRef(user?.id);
   const splashDismissed = useRef(false);
   const navigationReadyUserId = useRef<string | null>(null);
   const handledCallNotificationResponses = useRef(new Set<string>());
@@ -252,7 +242,7 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
       !isRecoveryFlow &&
       user &&
       (user.role === "admin" || user.approvalStatus === "approved") &&
-      (Platform.OS !== "ios" || !user.needsProfile) &&
+      !user.needsProfile &&
       (onboardingPaths.includes(pathname) || (pathname === "/agreement" && !providerNeedsAgreement))
     ) {
       redirectHref = "/(tabs)";
@@ -411,22 +401,6 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
   );
   navigationReadyUserId.current = startup.readyUserId;
   const showingWelcome = startup.showWelcome;
-  if (iosLoginDiagnosticsEnabled) {
-    try {
-      const destination = navigationDiagnosticCategory(redirectHref);
-      const gateReason: NavigationDiagnosticReason = !redirectHref ? "none"
-        : destination === "login" && !user ? "unauthenticated"
-        : destination === "tabs" ? "authenticated-tabs"
-        : destination === "verification" || destination === "profile" ||
-          destination === "agreement" || destination === "callback-device" ? destination
-        : "other";
-      recordRootNavigation({
-        currentRoute: navigationDiagnosticCategory(pathname), destination, gateReason,
-        showingWelcome, accountIdentityChanged: diagnosticPreviousAccount.current !== user?.id,
-      }, diagnosticNavigationRef.current?.getRootState()?.routes.find((route) => route.name === "(tabs)")?.key);
-      diagnosticPreviousAccount.current = user?.id;
-    } catch { /* Observing navigation must never affect the root render. */ }
-  }
   const canDismissSplash = fontsReady && (showingWelcome || redirectHref === null);
 
   useEffect(() => {
@@ -436,10 +410,8 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
   }, [canDismissSplash]);
 
   if (showingWelcome) {
-    if (user) loginDiagnostic("root.welcome.render");
     return <BrandedLoading />;
   }
-  if (user && redirectHref) loginDiagnostic("root.redirect.render");
 
   return (
     <>
@@ -515,7 +487,7 @@ function RootLayoutNav({ fontsReady }: { fontsReady: boolean }) {
           options={{ headerShown: false, gestureEnabled: false }}
         />
       </Stack>
-      {redirectHref && <IOSDiagnosticRedirect href={redirectHref} />}
+      {redirectHref && <Redirect href={redirectHref} />}
       {user && <IncomingCallOverlay />}
       {user && <ActiveCallHost />}
     </>
@@ -564,9 +536,5 @@ function NormalRootLayout() {
 }
 
 export default function RootLayout() {
-  return (
-    <IOSLoginDiagnosticGate>
-      <NormalRootLayout />
-    </IOSLoginDiagnosticGate>
-  );
+  return <NormalRootLayout />;
 }

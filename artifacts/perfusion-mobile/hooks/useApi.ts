@@ -3,7 +3,6 @@ import { Platform } from "react-native";
 import { fetchWithTimeout, resolveRequestTimeoutMs } from "@/lib/request-timeout";
 import { notifySessionUnauthorized } from "@/lib/session-events";
 import { mobileRequestHeaders } from "@/lib/request-headers";
-import { loginDiagnostic } from "@/lib/ios-login-diagnostics";
 
 const COOKIE_KEY = "perfusion_session_cookie";
 
@@ -40,14 +39,7 @@ export async function storeCookie(cookie: string): Promise<void> {
     _webCookie = cookie;
     return;
   }
-  loginDiagnostic("session.secure.begin");
-  try {
-    await SecureStore.setItemAsync(COOKIE_KEY, cookie);
-    loginDiagnostic("session.secure.end");
-  } catch (error) {
-    loginDiagnostic("session.secure.failed");
-    throw error;
-  }
+  await SecureStore.setItemAsync(COOKIE_KEY, cookie);
 }
 
 export async function clearCookie(): Promise<void> {

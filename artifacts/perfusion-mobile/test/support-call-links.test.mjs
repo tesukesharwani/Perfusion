@@ -48,7 +48,7 @@ function fixture({ source, devices = [] } = {}) {
   };
   const colors = { primary: "coral", destructive: "red", mutedForeground: "gray" };
   const mocks = {
-    react: { ...React, useCallback: callback => callback, useState: initial => {
+    react: { ...React, useCallback: callback => callback, useRef: initial => ({ current: initial }), useState: initial => {
       const index = stateIndex++;
       if (!(index in state)) state[index] = initial;
       return [state[index], value => { state[index] = value; }];
@@ -68,7 +68,6 @@ function fixture({ source, devices = [] } = {}) {
     "@/components/BrandMark": { BrandMark: "BrandMark" },
     "@/components/KeyboardAwareScrollViewCompat": { KeyboardAwareScrollViewCompat: "ScrollView" },
     "@/lib/push-device": { getPushDeviceId: async () => "fixture-installation" },
-    "@/lib/ios-login-diagnostics": { loginDiagnostic() {}, recordNavigationRequest() {} },
   };
   const cache = {};
   function load(path) {

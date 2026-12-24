@@ -29,19 +29,15 @@ import { BRAND_GRADIENT, designTokens } from "@/constants/designTokens";
 import { cardShadow } from "@/constants/nativeShadows";
 import { Booking, isSeekerRole } from "@/lib/mobile-models";
 import { useAdaptivePollInterval } from "@/hooks/useAdaptivePollInterval";
-import { loginDiagnostic, recordLoginLifecycle } from "@/lib/ios-login-diagnostics";
 
 function useConsultations(role?: string, userId?: string, active = true) {
   const pollInterval = useAdaptivePollInterval(15_000, active);
   return useQuery<Booking[]>({
     queryKey: ["consultations", role, userId],
     queryFn: async ({ signal }) => {
-      loginDiagnostic("dashboard.query.begin");
       const endpoint = role === "provider" ? "/api/provider/bookings" : "/api/bookings";
       const response = await apiFetch(endpoint, { signal });
-      loginDiagnostic("dashboard.query.response");
       if (!response.ok) {
-        loginDiagnostic("dashboard.query.failed");
         throw new Error("Unable to load consultations");
       }
       return response.json();
@@ -60,14 +56,6 @@ function greeting() {
 }
 
 export default function DashboardScreen() {
-  loginDiagnostic("dashboard.render");
-  React.useEffect(() => { loginDiagnostic("dashboard.commit"); }, []);
-  const diagnosticInstance = React.useRef(0);
-  React.useEffect(() => {
-    const instance = recordLoginLifecycle("dashboard.mount");
-    diagnosticInstance.current = instance;
-    return () => { recordLoginLifecycle("dashboard.unmount", instance); };
-  }, []);
   const palette = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -77,12 +65,8 @@ export default function DashboardScreen() {
   const reminderPollInterval = useAdaptivePollInterval(15_000, seeker && screenActive);
   const missedCalls = useMissedCallInbox(user?.id, screenActive);
   const consultations = useConsultations(user?.role, user?.id, screenActive);
-  if (consultations.isError) loginDiagnostic("dashboard.query.failed");
   const [remindersOpen, setRemindersOpen] = React.useState(false);
   const [iosRemindersMounted, setIOSRemindersMounted] = React.useState(false);
-  React.useEffect(() => {
-    recordLoginLifecycle("dashboard.reminders", diagnosticInstance.current, remindersOpen);
-  }, [remindersOpen]);
   const callbackReminders = useQuery<Array<{ bookingId: string; patientName: string; deviceName: string | null; dueAt: string | null }>>({
     queryKey: ["mobile-callback-device-reminders", user?.id],
     enabled: seeker && screenActive,
@@ -94,8 +78,6 @@ export default function DashboardScreen() {
     },
     refetchInterval: reminderPollInterval,
   });
-  loginDiagnostic("dashboard.process.begin");
-  if (consultations.data !== undefined) loginDiagnostic("dashboard.data.begin");
   const bookings = [...(consultations.data || [])]
     .sort((a, b) => {
       const aDate = new Date(a.scheduledDate || a.appointmentSlot || 0).getTime();
@@ -103,8 +85,6 @@ export default function DashboardScreen() {
       return bDate - aDate;
     })
     .slice(0, 20);
-  loginDiagnostic("dashboard.process.end");
-  if (consultations.data !== undefined) loginDiagnostic("dashboard.data.end");
 
   const consultationStatus = useMutation({
     mutationFn: async (booking: Booking) => {
@@ -126,13 +106,11 @@ export default function DashboardScreen() {
     },
   });
 
-  loginDiagnostic("dashboard.summary.begin");
   const liveCount = bookings.filter((item) => ["ongoing", "in_progress", "processing"].includes(item.status)).length;
   const notificationCount = (callbackReminders.data?.length || 0) + (missedCalls.query.data?.unreadCount || 0);
   const name = user?.firstName || user?.name?.split(" ")[0] || "there";
   const date = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
   const hospitalPlace = user?.hospitalAddress || user?.location || user?.city;
-  loginDiagnostic("dashboard.summary.end");
 
   return (
     <>

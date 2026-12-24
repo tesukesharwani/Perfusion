@@ -204,9 +204,9 @@ export default function ForgotPasswordPage() {
                 {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Verify code
               </Button>
               <div className="flex flex-wrap justify-between gap-3">
-                <Button type="button" variant="link" className="h-auto p-0" disabled={busy}
+                <Button type="button" variant="ghost" className="h-auto p-0 text-primary underline-offset-4 hover:underline" disabled={busy}
                   onClick={() => { setStep("email"); setCode(""); setError(null); }}>Change email</Button>
-                <Button type="button" variant="link" className="h-auto p-0" disabled={busy}
+                <Button type="button" variant="ghost" className="h-auto p-0 text-primary underline-offset-4 hover:underline" disabled={busy}
                   onClick={() => requestCode()}>Resend code</Button>
               </div>
             </form>
@@ -236,7 +236,7 @@ export default function ForgotPasswordPage() {
               <Button type="submit" className={primaryAction} disabled={busy}>
                 {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save password
               </Button>
-              <Button type="button" variant="link" disabled={busy} onClick={() => finishRecovery(false)}>Skip for Now</Button>
+              <Button type="button" variant="ghost" className="h-auto p-0 text-primary underline-offset-4 hover:underline" disabled={busy} onClick={() => finishRecovery(false)}>Skip for Now</Button>
             </form>
           )}
         </CardContent>
